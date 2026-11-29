@@ -628,7 +628,7 @@
     return ok;
   }
   async function summon(id, text, mode) {
-    if (id === "letter") return letter(text);
+    if (id === "letter") { const DY = window.ORDO_DAY; if (DY && DY.letterSeen && DY.letterSeen(text)) return null; return letter(text); }     // 29.11: прочитаний лист пуш не відкриває вдруге
     if (id === "moment") { const DY = window.ORDO_DAY; return DY && DY.playMomentId ? DY.playMomentId(text) : null; }
     if (id === "supreme" && mode === "legend") return morningSupreme();
     if (id === "xfer") { const T = window.ORDO_TREASURY; return T && T.xfer ? T.xfer(text) : null; }     // миттєва вість про переказ

@@ -1001,7 +1001,7 @@ window.ORDO_START = function () {
     else { const [y, m] = key.split("-").map(Number); pk = m === 1 ? `${y - 1}-12` : `${y}-${pad(m - 1)}`; }
     const P = peek(kind, pk);
     if (!P || !P.res || !P.items.length) return C.recap.none;
-    const pct = pctOf(P), aw = tierFor(kind === "y" ? D.TITLES : D.MEDALS, pct);
+    const pct = pctOf(P), aw = awardOf(kind, pk, P);
     return fill(C.recap[aw.tier] || C.recap.none, { medal: aw.name, pct: `${pct}%` });
   }
   function seneschal() {
@@ -1011,7 +1011,7 @@ window.ORDO_START = function () {
     let t;
     if (!P || !P.items.length) t = S.none;
     else if (P.items.every((it) => complete(it))) t = S.all;
-    else if (left === 0) t = S.review;
+    else if (left === 0 || earlyOK("m", M)) t = S.review;
     else t = fill(S.progress, { done: P.items.filter((it) => complete(it)).length, total: P.items.length, days: `${left} ${daysWord(left)}` });
     return medallion(S, { head: "plume", look: S.look }, t);
   }
@@ -1095,7 +1095,7 @@ window.ORDO_START = function () {
     if (!P || !P.items.length) return head() + `<p class="st-empty">Цілей на ${monthName(mk)} не ставилось.</p>`;
     const done = P.items.filter((it) => P.res ? P.res[it.id] : complete(it)).length, today = todayKey();
     let h = head(`<em>${done} з ${P.items.length}</em>`);
-    if (P.res) { const a = tierFor(D.MEDALS, pctOf(P)); h += `<div class="gl-award tier-${a.tier} st-award"><svg><use href="#medal"/></svg><div><b>${a.name}</b><span>${pctOf(P)}% цілей місяця</span></div></div>`; }
+    if (P.res) { const a = awardOf("m", mk, P); h += `<div class="gl-award tier-${a.tier} st-award"><svg><use href="#medal"/></svg><div><b>${a.name}</b><span>${pctOf(P)}% цілей місяця</span></div></div>`; }
     h += P.items.map((it) => {
       const days = goalDays(it), t = tyOf(it); let cells = "";
       for (let i = 1; i <= N; i++) {
@@ -1115,7 +1115,7 @@ window.ORDO_START = function () {
       const mk = `${Y}-${pad(m)}`, P = G.m[mk];
       if (mk > curMk || !P || !P.items.length) { cells += `<i class="ym ym-f"></i>`; continue; }
       const done = P.items.filter((it) => P.res ? P.res[it.id] : complete(it)).length;
-      const tier = P.res ? tierFor(D.MEDALS, pctOf(P)).tier : "";
+      const tier = P.res ? awardOf("m", mk, P).tier : "";
       cells += `<i class="ym ${tier ? `ym-t tier-${tier}` : "ym-p"}${mk === curMk ? " ym-now" : ""}" data-mk="${mk}">${done}/${P.items.length}</i>`;
     }
     let h = `<div class="st-h st-h--goals"><span>Цілі</span></div>
@@ -1196,17 +1196,22 @@ window.ORDO_START = function () {
   const uid = () => Math.random().toString(36).slice(2, 9);
   const pctOf = (P) => { const n = P.items.length; if (!n || !P.res) return 0; return Math.round(100 * P.items.filter((i) => P.res[i.id]).length / n); };
   const tierFor = (list, pct) => list.find((x) => pct >= x.min) || list[list.length - 1];
+  /* 30.11.2026: нагороду періоду може визначити Claude після розмови з власником (вміст AWARDS["m:2026-11"] = { name, text }) —
+     тоді медаль не з відсотка, а з вердикту; відсоток лишається чесним поруч. REVIEW_EARLY["m:…"|"y:…"] — ревю до кінця періоду. */
+  const awardOf = (kind, key, P) => { const list = kind === "y" ? D.TITLES : D.MEDALS, o = (D.AWARDS || {})[kind + ":" + key];
+    const a = o && list.find((x) => x.name === o.name); return a ? Object.assign({}, a, { text: o.text || a.text, by: true }) : tierFor(list, pctOf(P)); };
+  const earlyOK = (kind, key) => !!(D.REVIEW_EARLY || {})[kind + ":" + key];
   const periodLabel = (kind, key) => kind === "y" ? `${key} рік` : `${monthName(key)} ${key.slice(0, 4)}`;
 
   function pendingTasks() {
     const now = new Date(), Y = String(now.getFullYear()), M = monthKey(now), tasks = [];
     Object.keys(G.m).sort().forEach((k) => {
       const P = G.m[k];
-      if (P.items.length && !P.res && k < M) tasks.push({ t: "review", kind: "m", key: k });
+      if (P.items.length && !P.res && (k < M || (k === M && earlyOK("m", k)))) tasks.push({ t: "review", kind: "m", key: k });
     });
     Object.keys(G.y).sort().forEach((k) => {
       const P = G.y[k];
-      if (P.items.length && !P.res && k < Y) tasks.push({ t: "review", kind: "y", key: k });
+      if (P.items.length && !P.res && (k < Y || (k === Y && earlyOK("y", k)))) tasks.push({ t: "review", kind: "y", key: k });
     });
     const py = peek("y", Y);
     if ((!py || (!py.items.length && !py.skip)) && now.getMonth() < 11) tasks.push({ t: "entry", kind: "y", key: Y });
@@ -1533,8 +1538,8 @@ window.ORDO_START = function () {
       const P = peek(kind, key), reviewed = !!(P && P.res), items = P ? P.items : [];
       const due = pend.find((t) => t.t === "review" && t.kind === kind && t.key === key);
       const pct = reviewed ? pctOf(P) : 0;
-      const award = reviewed ? tierFor(kind === "y" ? D.TITLES : D.MEDALS, pct) : null;
-      const when = kind === "y" ? "ревю 1 січня" : `ревю 1 ${MONTHS[+key.slice(5) % 12]}`;
+      const award = reviewed ? awardOf(kind, key, P) : null;
+      const when = earlyOK(kind, key) ? "ревю відкрито" : kind === "y" ? "ревю 1 січня" : `ревю 1 ${MONTHS[+key.slice(5) % 12]}`;
       const doneN = items.filter((it) => reviewed ? P.res[it.id] : complete(it)).length;
       let h = `<section class="gl-sec">
         <div class="gl-sec__head"><span class="gl-sec__kind">${kind === "y" ? "Цілі року" : "Цілі місяця"}</span><span class="gl-sec__name">${periodLabel(kind, key)}</span>
@@ -1571,9 +1576,9 @@ window.ORDO_START = function () {
     h += `<section class="gl-sec"><div class="gl-sec__head"><span class="gl-sec__kind">Зал нагород</span></div>`;
     if (!earned.length && !titles.length) h += `<p class="gl-empty">Перша нагорода зʼявиться після першого ревю.</p>`;
     else {
-      h += `<div class="gl-hall">` + earned.map((k) => { const p = pctOf(G.m[k]); const a = tierFor(D.MEDALS, p);
+      h += `<div class="gl-hall">` + earned.map((k) => { const p = pctOf(G.m[k]); const a = awardOf("m", k, G.m[k]);
         return `<div class="gl-hall__it tier-${a.tier}"><svg><use href="#medal"/></svg><b>${monthName(k)}</b><span>${p}%</span></div>`; }).join("") +
-        titles.map((k) => { const p = pctOf(G.y[k]); const a = tierFor(D.TITLES, p);
+        titles.map((k) => { const p = pctOf(G.y[k]); const a = awardOf("y", k, G.y[k]);
         return `<div class="gl-hall__it gl-hall__it--year tier-${a.tier}"><svg><use href="#medal"/></svg><b>${k}</b><span>${a.name}</span></div>`; }).join("") + `</div>`;
     }
     h += `</section>`;
@@ -1935,7 +1940,7 @@ window.ORDO_START = function () {
   }
   function resultScene(kind, key) {
     return new Promise(async (resolve) => {
-      const P = peek(kind, key), pct = pctOf(P), aw = tierFor(kind === "y" ? D.TITLES : D.MEDALS, pct);
+      const P = peek(kind, key), pct = pctOf(P), aw = awardOf(kind, key, P), good = aw.by ? !["iron", "ash"].includes(aw.tier) : pct >= 50;
       const k = $("rsKicker"); if (k) k.textContent = kind === "y" ? `${key} рік · звання` : `${monthName(key)} · підсумок`;
       const fill = $("rsFill"), num = $("rsPct"), med = $("rsMedal"), nm = $("rsName"), tx = $("rsText"), okb = $("rsOk");
       const R = $("riteResult");
@@ -1954,8 +1959,8 @@ window.ORDO_START = function () {
       await new Promise((r) => { (function f(now) { const x = Math.min(1, (now - t0) / dur); if (num) num.textContent = Math.round((1 - Math.pow(1 - x, 3)) * pct) + "%"; if (x < 1) requestAnimationFrame(f); else r(); })(t0); });
       await wait(500);
       if (R) R.classList.add("s2");            /* медаль */
-      FX.play(pct >= 50 ? "medal" : "sign", true); FX.buzz("heavy");
-      if (pct >= 50) sparks("rsSparks", 22);
+      FX.play(good ? "medal" : "sign", true); FX.buzz("heavy");
+      if (good) sparks("rsSparks", 22);
       await wait(1600);
       if (R) R.classList.add("s3");            /* назва і текст */
       await wait(1800);

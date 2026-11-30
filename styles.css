@@ -2431,3 +2431,11 @@ body::after{opacity:.9;background-image:
 .fold-h{cursor:pointer;position:relative;padding-right:24px!important;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .fold-h::after{content:"";position:absolute;right:6px;top:50%;width:7px;height:7px;border-right:1.5px solid var(--ash);border-bottom:1.5px solid var(--ash);transform:translateY(-75%) rotate(45deg);transition:transform .2s}
 .fold-h.is-shut::after{transform:translateY(-50%) rotate(-45deg)}
+/* 30.11.2026: ціль у вікні «Цілі на …» — тап відкриває повний редактор; рідкість кольором */
+.entry__list li.en-it{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.entry__list li.en-it{position:relative;padding-right:22px}.entry__list li.en-it::after{content:"›";position:absolute;right:4px;top:50%;transform:translateY(-50%);color:var(--ash);font-size:20px}
+.entry__list li.en-it.rar-common em{color:var(--ash)}
+.entry__list li.en-it.rar-legend em{color:var(--q-legend)}
+.entry__list li.en-it.rar-myth em{color:var(--q-myth)}
+.entry__list li.en-it.rar-sing em{color:var(--q-sing,#7ff3ff)}
+.gs-fresh{margin:-4px 0 12px}

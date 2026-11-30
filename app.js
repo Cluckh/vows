@@ -1630,8 +1630,10 @@ window.ORDO_START = function () {
     $("scrim") && $("scrim").classList.add("open");
     $("gSheet") && $("gSheet").classList.add("open");
   }
+  let gsOnClose = null;
   function closeGoalSheet() {
-    gsOpen = false; gsComposer = null;
+    const wasOpen = gsOpen; gsOpen = false; gsComposer = null;
+    if (wasOpen && gsOnClose) try { gsOnClose(); } catch (e) {}
     $("gSheet") && $("gSheet").classList.remove("open");
     if (!document.querySelector(".sheet.open, .confirm.open")) $("scrim") && $("scrim").classList.remove("open");
   }
@@ -1651,8 +1653,8 @@ window.ORDO_START = function () {
     }
     const it = P.items.find((i) => i.id === gs.id); if (!it) { closeGoalSheet(); return; }
     const t = tyOf(it), locked = !!P.res;
-    let h = `<div class="gs-kicker">${locked ? "Запечатано · " : ""}${lbl}</div>
-      <div class="gs-title rar-${it.rar || "rare"}">${esc(it.t)}</div>`;
+    let h = `<div class="gs-kicker">${locked ? "Запечатано · " : gs.fresh ? "Ціль додано · " : ""}${lbl}</div>
+      <div class="gs-title rar-${it.rar || "rare"}">${esc(it.t)}</div>${gs.fresh && !locked ? `<p class="cmp__hint gs-fresh">Налаштуй рідкість, джерело даних і привʼязку — або просто закрий: усе це можна змінити й пізніше.</p>` : ""}`;
     if (!locked) h += `<div class="cmp__types gs-types">${Object.keys(GT).map((k) => `<button type="button" data-gty="${k}" class="${k === t ? "is-on" : ""}">${GT[k].name}</button>`).join("")}</div>`;
     if (!locked) { const E = window.ORDO_ECON, RN = Object.assign({ common: "звичайна", rare: "рідкісна", legend: "легендарна", myth: "міфічна" }, gs.kind === "y" && !P.items.some((x) => x.rar === "sing" && x.id !== it.id) ? { sing: "сингулярна" } : {}), ek = gs.kind === "y" ? "year" : "month";   // сингулярна — лише річна й одна на рік (30.11.2026)
       if (E) { const DY = window.ORDO_DAY, law = (r) => DY && DY.goalLaw ? DY.goalLaw(gs.kind, gs.key, P.items.map((x) => (x.id === it.id ? Object.assign({}, x, { rar: r }) : x)), Object.assign({}, it, { rar: r })) : 1;
@@ -1726,7 +1728,7 @@ window.ORDO_START = function () {
     if (act === "create") {
       const n = gsComposer && gsComposer.read(); if (!n) { FX.buzz("light"); return; }
       P.items.push(n); settle(n, gs.kind, gs.key); saveG(); FX.play("add", true); FX.buzz("medium");
-      closeGoalSheet(); renderGoals(); updateGoalsDot(); return;
+      gs.id = n.id; gs.fresh = true; renderGoalSheet(); renderGoals(); updateGoalsDot(); return;    // 30.11: одразу повне налаштування — рідкість, дані, привʼязка
     }
     if (!it || P.res) return;
     const stp = e.target.closest("[data-step]");
@@ -1816,6 +1818,7 @@ window.ORDO_START = function () {
     RITE.forEach((s) => { const el = $(s); if (el && s !== id) el.classList.remove("show"); });
     const el = $(id); if (el) { void el.offsetWidth; el.classList.add("show"); }
   }
+  const RARN = { common: "звичайна", rare: "рідкісна", legend: "легендарна", myth: "міфічна", sing: "сингулярна" };
   function entryTask(kind, key) {
     return new Promise(async (resolve) => {
       const P = per(kind, key), C = D.COUNCIL;
@@ -1832,12 +1835,12 @@ window.ORDO_START = function () {
       const ti = $("enTitle"); if (ti) ti.textContent = kind === "y" ? `Цілі на ${key} рік` : `Цілі на ${monthName(key)}`;
       const le = $("enLead"); if (le) le.textContent = kind === "y"
         ? (key === "2026" ? "До кінця 2026. По одній; тип підкажу з тексту. 31 грудня ти чесно відмітиш кожну, і рік отримає звання."
-                          : "На весь рік. По одній; тип підкажу з тексту. 31 грудня ти чесно відмітиш кожну, і рік отримає звання.")
-        : `Весь ${monthName(key)}. По одній; тип підкажу з тексту. Останнього числа — ревю й медаль.`;
+                          : "На весь рік. Тап по доданій — рідкість (і сингулярна), дані, привʼязка. По одній; тип підкажу з тексту. 31 грудня ти чесно відмітиш кожну, і рік отримає звання.")
+        : `Весь ${monthName(key)}. По одній; тип підкажу з тексту. Тап по доданій — рідкість, дані, привʼязка. Останнього числа — ревю й медаль.`;
       const list = $("enList"), done = $("enDone"), cmpBox = $("enComposer");
       const cmp = composer(cmpBox);
       const draw = (anim) => {
-        if (list) list.innerHTML = P.items.map((it, i) => `<li class="${anim && i === P.items.length - 1 ? "is-new" : ""}"><div><span>${esc(it.t)}</span><em>${GT[tyOf(it)].name}${tyOf(it) === "count" || tyOf(it) === "vows" ? ` · ${fmtN(it.target)}` : tyOf(it) === "measure" ? ` · ${OPS[it.op]} ${fmtN(it.target)}` : tyOf(it) === "stages" ? ` · ${it.parts.length} ${pluralUk(it.parts.length, ["частина", "частини", "частин"])}` : ""}</em></div></li>`).join("");
+        if (list) list.innerHTML = P.items.map((it, i) => `<li class="en-it rar-${it.rar || "rare"}${anim && i === P.items.length - 1 ? " is-new" : ""}" data-eid="${it.id}" role="button"><div><span>${esc(it.t)}</span><em>${RARN[it.rar || "rare"]} · ${GT[tyOf(it)].name}${tyOf(it) === "count" || tyOf(it) === "vows" ? ` · ${fmtN(it.target)}` : tyOf(it) === "measure" ? ` · ${OPS[it.op]} ${fmtN(it.target)}` : tyOf(it) === "stages" ? ` · ${it.parts.length} ${pluralUk(it.parts.length, ["частина", "частини", "частин"])}` : ""}</em></div></li>`).join("");
         if (done) done.hidden = !P.items.length;
       };
       draw(false);
@@ -1858,7 +1861,9 @@ window.ORDO_START = function () {
       const onAdd = () => add();
       const onDone = () => { FX.play("yes", true); FX.buzz("medium"); finish(false, C && fill(pickR(C.done), { n: `${P.items.length} ${pluralUk(P.items.length, ["ціль", "цілі", "цілей"])}` })); };
       const onLater = () => { FX.buzz("light"); finish(true, C && pickR(C.later)); };
-      const cleanup = () => { $("enAdd").removeEventListener("click", onAdd); done.removeEventListener("click", onDone); $("enLater").removeEventListener("click", onLater); const a = document.activeElement; if (a && a.blur) a.blur(); };
+      const onPick = (e) => { const li = e.target.closest("[data-eid]"); if (!li) return; gsOnClose = () => draw(false); openGoalSheet(kind, key, li.dataset.eid); };
+      list && list.addEventListener("click", onPick);
+      const cleanup = () => { list && list.removeEventListener("click", onPick); gsOnClose = null; if (gsOpen) closeGoalSheet(); $("enAdd").removeEventListener("click", onAdd); done.removeEventListener("click", onDone); $("enLater").removeEventListener("click", onLater); const a = document.activeElement; if (a && a.blur) a.blur(); };
       $("enAdd").addEventListener("click", onAdd); done.addEventListener("click", onDone); $("enLater").addEventListener("click", onLater);
       riteShow("riteEntry");
     });

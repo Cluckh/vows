@@ -2446,3 +2446,8 @@ body::after{opacity:.9;background-image:
 .gs-ren textarea{width:100%;font:inherit;font-family:var(--f-serif);font-size:19px;color:var(--bone);background:rgba(0,0,0,.35);border:1px solid var(--gold);border-radius:12px;padding:10px 12px;resize:none}
 .gs-ren__b{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .gs-ren__b .btn{margin:0}
+/* 30.11.2026: коментар до цілі */
+.gs-note{width:100%;font:inherit;font-size:14.5px;line-height:1.4;color:var(--bone);background:rgba(0,0,0,.3);border:1px solid var(--edge-soft);border-radius:12px;padding:9px 12px;margin:0 0 12px;resize:vertical;min-height:52px}
+.gs-note:focus{outline:none;border-color:var(--gold)}
+.gs-note-ro{font-style:italic;color:var(--ash);margin:-4px 0 12px}
+.gl-cm{display:block;font-family:var(--f-serif);font-style:italic;font-size:13.5px;line-height:1.35;color:var(--ash);margin:2px 0 3px;white-space:pre-line}

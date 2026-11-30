@@ -110,7 +110,8 @@
       default: return k === t.start;
     }
   }
-  function repText(t) {
+  function repText(t) { const b = repText0(t); return b && t.end && t.rep && t.rep.f !== "none" && t.end >= today() ? `${b} · до ${human(t.end)}` : b; }     // 30.11: справа до числа
+  function repText0(t) {
     const r = t.rep || { f: "none" }, n = r.n || 1;
     if (r.f === "day") return n > 1 ? `кожні ${n} дні` : "щодня";
     if (r.f === "wd") return "у будні";
@@ -2306,6 +2307,7 @@
         ${r.f === "week" ? `<div class="dy-f"><label>Дні</label><div class="dy-chips dy-chips--days" data-dk="days">${[1, 2, 3, 4, 5, 6, 7].map((i) => `<button type="button" data-dv="${i}" class="${(r.days && r.days.length ? r.days : [wd(d.start)]).includes(i) ? "is-on" : ""}">${WD[i]}</button>`).join("")}</div></div>` : ""}
         ${["day", "week", "month"].includes(r.f) ? `<div class="dy-f dy-f--row"><label>Кожні</label><input class="dy-in dy-in--n" id="dsE" inputmode="numeric" value="${r.n || 1}"><span class="dy-unit">${r.f === "day" ? "дн." : r.f === "week" ? "тиж." : "міс."}</span></div>` : ""}
         <div class="dy-f dy-f--row"><label>${r.f === "none" ? "Дата" : "Починаючи з"}</label><input class="dy-in" id="dsD" type="date" value="${d.start}"></div>
+        ${r.f !== "none" ? `<div class="dy-f dy-f--row"><label>До</label><input class="dy-in" id="dsF" type="date" value="${d.end || ""}" min="${d.start}"><span class="dy-unit">${d.end ? `останній раз — ${human(d.end)}` : "порожньо — без кінця"}</span></div>` : ""}
         <div class="dy-f dy-f--row"><label>Час</label><input class="dy-in" id="dsH" type="time" value="${d.time || ""}"></div>
         <div class="dy-f"><label>Нотатка</label><textarea class="dy-in dy-in--note" id="dsO" rows="2" placeholder="деталі, норма, що саме">${esc(d.notes || "")}</textarea></div>
         <div class="dy-f"><label>Рідкість</label><div class="dy-chips dy-chips--wrap dy-rar" data-dk="diff">${Object.keys(ECON.task).map((v) => `<button type="button" data-dv="${v}" class="rar-${v}${rarOf(d) === v ? " is-on" : ""}">${RARN[v]} · ${ECON.task[v][0]} досв · ${ECON.task[v][1]} зол</button>`).join("")}</div>${lawNote(d, sh.id && S.tasks[sh.id])}</div>
@@ -2626,6 +2628,7 @@
     if ($("dsP")) d.step = numIn(v("dsP")) || 1;
     if ($("dsE")) d.rep.n = Math.max(1, Math.round(numIn(v("dsE")) || 1));
     if ($("dsD") && v("dsD")) d.start = v("dsD");
+    if ($("dsF")) { const e = v("dsF"); if (e) d.end = e; else delete d.end; }            // 30.11.2026: повторювана справа до якогось числа (включно)
     if ($("dsH")) d.time = v("dsH") || "";
     if ($("dsO")) d.notes = v("dsO").trim();
     if ($("dsAN")) { d.app = Object.assign({}, appOf(d), { n: appKey(v("dsAN")) }); }
@@ -2712,6 +2715,8 @@
       readDraft(); const d = sh.draft;
       if (!d.t) { const i = $("dsT"); if (i) i.focus(); return; }
       if (d.type === "count" && !(d.target > 0)) { const i = $("dsN"); if (i) i.focus(); return; }
+      if (!d.rep || d.rep.f === "none") delete d.end;
+      else if (d.end && d.end < d.start) { toast("Дата «до» раніша за початок"); const i = $("dsF"); if (i) i.focus(); return; }
       if (srcOf(d) === "bank" && !(d.bank && d.bank.cats.length)) { toast("Обери хоча б одну категорію витрат"); return; }
       if (srcOf(d) === "app") { const a = appOf(d); if (!a.n) { const i = $("dsAN"); if (i) i.focus(); return; } if (!a.lim && !(a.min > 0) && d.type !== "count") { const i = $("dsAM"); if (i) i.focus(); return; } d.src = "app"; d.app = a; }
       const nid = sh.id || uid(), old = sh.id && S.tasks[sh.id], y = add(today(), -1);

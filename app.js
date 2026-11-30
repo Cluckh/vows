@@ -1544,7 +1544,7 @@ window.ORDO_START = function () {
             : `<span class="gl-mark gl-mark--btn gl-mark--${t}"></span>`;
           const ms = t === "measure" && !reviewed ? msState(it) : null;
           return `<li class="gl-it gl-it--${st} gl-ty-${t} rar-${it.rar || "rare"}${ms ? ` gl-ms-${ms}` : ""}" data-open="${kind}|${key}|${it.id}">${mark}
-            <div class="gl-body"><span class="gl-t">${esc(it.t)}</span>${detailHTML(it, kind, key, reviewed)}</div>
+            <div class="gl-body"><span class="gl-t">${esc(it.t)}</span>${it.note ? `<span class="gl-cm">${esc(it.note)}</span>` : ""}${detailHTML(it, kind, key, reviewed)}</div>
             <span class="gl-ty">${GT[t].name}</span></li>`;
         }).join("") + `</ul>`;
       } else if (!reviewed) h += `<p class="gl-empty">${kind === "y" ? "Цілі року ще не задано." : "Цілі місяця ще не задано."}</p>`;
@@ -1651,6 +1651,8 @@ window.ORDO_START = function () {
       : `<div class="gs-kicker">${locked ? "Запечатано · " : gs.fresh ? "Ціль додано · " : ""}${lbl}</div>
       ${!locked && gs.ren ? `<div class="gs-ren"><textarea id="gsRen" rows="2" maxlength="140">${esc(it.t)}</textarea><div class="gs-ren__b"><button class="btn btn--gold" type="button" data-gs="renok">Зберегти</button><button class="btn btn--ghost" type="button" data-gs="rencancel">Скасувати</button></div></div>`
         : `<div class="gs-title rar-${it.rar || "rare"}">${esc(it.t)}${locked ? "" : `<button type="button" class="gs-pen" data-gs="ren" aria-label="Перейменувати ціль"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4Z M14 6l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>`}</div>`}${gs.fresh && !locked ? `<p class="cmp__hint gs-fresh">Налаштуй рідкість, джерело даних і привʼязку — або просто закрий: усе це можна змінити й пізніше.</p>` : ""}`;
+    /* 30.11.2026: коментар до цілі — що саме, як рахується, навіщо */
+    h += locked ? (it.note ? `<p class="gs-note-ro">${esc(it.note)}</p>` : "") : `<textarea class="gs-note" id="gsNote" rows="2" maxlength="400" placeholder="Коментар: що саме, як рахую, навіщо">${esc(it.note || "")}</textarea>`;
     if (!locked) h += `<div class="cmp__types gs-types">${Object.keys(GT).map((k) => `<button type="button" data-gty="${k}" class="${k === t ? "is-on" : ""}">${GT[k].name}</button>`).join("")}</div>`;
     if (!locked) { const E = window.ORDO_ECON, RN = Object.assign({ common: "звичайна", rare: "рідкісна", legend: "легендарна", myth: "міфічна" }, gs.kind === "y" && !P.items.some((x) => x.rar === "sing" && x.id !== it.id) ? { sing: "сингулярна" } : {}), ek = gs.kind === "y" ? "year" : "month";   // сингулярна — лише річна й одна на рік (30.11.2026)
       if (E) { const DY = window.ORDO_DAY, law = (r) => DY && DY.goalLaw ? DY.goalLaw(gs.kind, gs.key, (draft ? P.items.concat([it]) : P.items).map((x) => (x.id === it.id ? Object.assign({}, x, { rar: r }) : x)), Object.assign({}, it, { rar: r })) : 1;
@@ -1812,6 +1814,7 @@ window.ORDO_START = function () {
   on("gSheet", "change", (e) => {
     if (!gs || (!gs.id && !gs.draft)) return;
     const P = per(gs.kind, gs.key), it = gs.draft || P.items.find((i) => i.id === gs.id); if (!it || (P.res && !gs.draft)) return;
+    if (e.target.id === "gsNote") { const v = e.target.value.trim(); if (v) it.note = v; else delete it.note; if (!gs.draft) { saveG(); renderGoals(); } return; }
     if (e.target.id === "gsTarget") { const v = numIn(e.target.value); if (v > 0) { it.target = v; if (tyOf(it) === "vows") unDone(it); gsAfter(it); } return; }
     const pc = e.target.closest("[data-pcur]");
     if (pc) { const p = it.parts.find((x) => x.id === pc.dataset.pcur); const v = numIn(pc.value); if (p) { p.cur = v || 0; if (pagesPart(p) && p.pfrom && window.ORDO_DAY) { const [a, b] = periodOf(gs.key); p.pbase = Math.max(0, p.cur - window.ORDO_DAY.periodPages(p.pfrom > a ? p.pfrom : a, b)); } p.done = partDone(p) ? (p.done || todayKey()) : null; gsAfter(it); } }
@@ -1819,6 +1822,7 @@ window.ORDO_START = function () {
   /* чернетка нової цілі: назва пишеться — тип і число вгадуються (поки тип не вибрано вручну), джерело даних підказується за назвою */
   let gsGuessT = 0;
   on("gSheet", "input", (e) => {
+    if (gs && gs.draft && e.target.id === "gsNote") { const v = e.target.value.trim(); if (v) gs.draft.note = v; else delete gs.draft.note; return; }
     if (!gs || !gs.draft || e.target.id !== "gsNewT") return;
     const d = gs.draft; d.t = e.target.value;
     clearTimeout(gsGuessT); gsGuessT = setTimeout(() => {

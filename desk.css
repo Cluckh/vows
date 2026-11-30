@@ -104,3 +104,7 @@
 #goalsBody>.sty-card .sty-gate{margin-top:0}
 #goalsBody>.sty-card .sty-map{height:520px}
 #goalsBody>.sty-card .sty-map{grid-column:1;grid-row:1}#goalsBody>.sty-card .sty-tl{grid-column:1;grid-row:2}#goalsBody>.sty-card .sty-gate{grid-column:2;grid-row:1/span 2}
+#goalsBody>.sty-card>.gl-fold-h{grid-column:1/-1}
+#goalsBody>.sty-card.is-shut{display:block}
+#goalsBody>.sty-card>.gl-fold-h{grid-row:1}
+#goalsBody>.sty-card .sty-map{grid-row:2}#goalsBody>.sty-card .sty-tl{grid-row:3}#goalsBody>.sty-card .sty-gate{grid-row:2/span 2}

@@ -985,6 +985,8 @@ window.ORDO_START = function () {
     if (senSay && Date.now() - senSay.at < 10 * 60000) return medallion(S, { head: "plume", look: S.look }, senSay.t, "md--voice");
     const M = monthKey(), P = G.m[M], left = daysIn(M) - new Date().getDate() + 1;            // ревю — зранку 1-го
     let t;
+    if (P && P.res) { const n = new Date(); n.setDate(1); n.setMonth(n.getMonth() + 1); const PN = G.m[monthKey(n)];   // місяць уже підсумовано — інтендант дивиться в наступний
+      return medallion(S, { head: "plume", look: S.look }, PN && PN.items.length ? `${monthName(monthKey(n))[0].toUpperCase() + monthName(monthKey(n)).slice(1)}: ${PN.items.length} ${pluralUk(PN.items.length, ["ціль", "цілі", "цілей"])} у книзі. Облік почнеться першого.` : `${monthName(monthKey(n))[0].toUpperCase() + monthName(monthKey(n)).slice(1)} ще порожній. Поклич Командора — і я відкрию нову сторінку обліку.`); }
     if (!P || !P.items.length) t = S.none;
     else if (P.items.every((it) => complete(it))) t = S.all;
     else if (left === 0 || earlyOK("m", M)) t = S.review;
@@ -1515,6 +1517,9 @@ window.ORDO_START = function () {
     const now = new Date(), Y = String(now.getFullYear()), M = monthKey(now);
     const sub = $("glSub"); if (sub) sub.textContent = "ставляться й підсумовуються зранку 1-го";
     const pend = pendingTasks();
+    /* 30.11.2026: блоки «Курсу» згортаються тапом по заголовку; вибір пам'ятає цей пристрій. Без вибору — згорнуті підсумовані періоди й довідка */
+    const FOLD = LS.get("ordo.k.glFold", {}) || {};
+    const shut = (id, def) => (id in FOLD ? FOLD[id] : def) ? " is-shut" : "";
     const section = (kind, key) => {
       const P = peek(kind, key), reviewed = !!(P && P.res), items = P ? P.items : [];
       const due = pend.find((t) => t.t === "review" && t.kind === kind && t.key === key);
@@ -1522,8 +1527,8 @@ window.ORDO_START = function () {
       const award = reviewed ? awardOf(kind, key, P) : null;
       const when = earlyOK(kind, key) ? "ревю відкрито" : kind === "y" ? "ревю 1 січня" : `ревю 1 ${MONTHS[+key.slice(5) % 12]}`;
       const doneN = items.filter((it) => reviewed ? P.res[it.id] : complete(it)).length;
-      let h = `<section class="gl-sec">
-        <div class="gl-sec__head"><span class="gl-sec__kind">${kind === "y" ? "Цілі року" : "Цілі місяця"}</span><span class="gl-sec__name">${periodLabel(kind, key)}</span>
+      let h = `<section class="gl-sec${shut(kind + ":" + key, reviewed)}" data-fold="${kind}:${key}">
+        <div class="gl-sec__head gl-fold-h"><span class="gl-sec__kind">${kind === "y" ? "Цілі року" : "Цілі місяця"}</span><span class="gl-sec__name">${periodLabel(kind, key)}</span>
         <span class="gl-sec__meta">${reviewed ? `${pct}%` : items.length ? `${doneN}/${items.length} · ${when}` : ""}</span></div>`;
       if (award) h += `<div class="gl-award tier-${award.tier}"><svg><use href="#medal"/></svg><div><b>${award.name}</b><span>${award.text}</span></div></div>`;
       if (items.length) {
@@ -1543,18 +1548,23 @@ window.ORDO_START = function () {
             <span class="gl-ty">${GT[t].name}</span></li>`;
         }).join("") + `</ul>`;
       } else if (!reviewed) h += `<p class="gl-empty">${kind === "y" ? "Цілі року ще не задано." : "Цілі місяця ще не задано."}</p>`;
+      if (!reviewed && !items.length && D.COUNCIL && window.ORDO_HALL && (key > (kind === "y" ? Y : M) || (D.ENTRY_EARLY || {})[kind + ":" + key]))
+        h += `<button class="btn btn--gold gl-review" type="button" data-cmd="${kind}|${key}">Визначити з Командором</button>`;
       if (!reviewed) {
         h += `<button class="gl-new" type="button" data-new="${kind}|${key}"><svg><use href="#i-plus"/></svg>Нова ціль</button>`;
         if (due) h += `<button class="btn btn--gold gl-review" type="button" data-review="${kind}|${key}">Провести ревю</button>`;
       }
       return h + `</section>`;
     };
-    let h = seneschal() + section("m", M) + section("y", Y);
+    /* наступний місяць — уже наприкінці поточного, якщо Командор кличе раніше (ENTRY_EARLY) або цілі вже є; коли поточний підсумовано — він нагорі */
+    const nd = new Date(now.getFullYear(), now.getMonth() + 1, 1), N = monthKey(nd), pn = peek("m", N), pmC = peek("m", M);
+    const showN = !!((D.ENTRY_EARLY || {})["m:" + N] || (pn && pn.items.length));
+    let h = seneschal() + (showN && pmC && pmC.res ? section("m", N) + section("m", M) : section("m", M) + (showN ? section("m", N) : "")) + section("y", Y);
     pend.filter((t) => t.t === "review" && !(t.kind === "m" && t.key === M) && !(t.kind === "y" && t.key === Y)).forEach((t) => { h += section(t.kind, t.key); });
 
     const earned = Object.keys(G.m).sort().filter((k) => G.m[k].res && G.m[k].items.length);
     const titles = Object.keys(G.y).sort().filter((k) => G.y[k].res && G.y[k].items.length);
-    h += `<section class="gl-sec"><div class="gl-sec__head"><span class="gl-sec__kind">Зал нагород</span></div>`;
+    h += `<section class="gl-sec${shut("hall", false)}" data-fold="hall"><div class="gl-sec__head gl-fold-h"><span class="gl-sec__kind">Зал нагород</span><span class="gl-sec__name"></span></div>`;
     if (!earned.length && !titles.length) h += `<p class="gl-empty">Перша нагорода зʼявиться після першого ревю.</p>`;
     else {
       h += `<div class="gl-hall">` + earned.map((k) => { const p = pctOf(G.m[k]); const a = awardOf("m", k, G.m[k]);
@@ -1564,13 +1574,20 @@ window.ORDO_START = function () {
     }
     h += `</section>`;
     const tbl = (list) => list.map((x) => `<li class="tier-${x.tier}"><svg><use href="#medal"/></svg><span class="gl-ref__n">${x.name}</span><span class="gl-ref__p">${x.min === 100 ? "100%" : `від ${x.min}%`}</span></li>`).join("");
-    h += `<section class="gl-sec"><div class="gl-sec__head"><span class="gl-sec__kind">Медалі місяця</span></div><ul class="gl-ref">${tbl(D.MEDALS)}</ul>
+    h += `<section class="gl-sec${shut("ref", true)}" data-fold="ref"><div class="gl-sec__head gl-fold-h"><span class="gl-sec__kind">Медалі й звання</span><span class="gl-sec__name"></span></div><div class="gl-sec__head gl-sec__head--sub"><span class="gl-sec__kind">Медалі місяця</span></div><ul class="gl-ref">${tbl(D.MEDALS)}</ul>
       <div class="gl-sec__head gl-sec__head--sub"><span class="gl-sec__kind">Звання року</span></div><ul class="gl-ref">${tbl(D.TITLES)}</ul>
       <p class="gl-note">Нагороду визначає відсоток виконаних цілей. Тап по цілі — прогрес, значення й тип. Цілі можна правити до ревю; після — вони запечатуються.</p></section>`;
-    box.innerHTML = tzHTML("goals") + (window.ORDO_STORY ? window.ORDO_STORY.cardHTML() : "") + h;
+    let sty = window.ORDO_STORY ? window.ORDO_STORY.cardHTML() : "";
+    if (sty) { const p = window.ORDO_STORY.period(), g0 = p && ((D.STORY || {}).gates || []).find((x) => x.period === p.id), g = g0 && window.ORDO_STORY.gate(g0.id);
+      sty = sty.replace('<div class="sty-card" data-sty="1">', `<div class="sty-card${shut("sty", false)}" data-sty="1" data-fold="sty"><div class="gl-sec__head gl-fold-h"><span class="gl-sec__kind">Маршрут</span><span class="gl-sec__name">${esc((p && p.t) || "")}</span><span class="gl-sec__meta">${g && !g.over ? `місії ${g.done}/${g.need}` : ""}</span></div>`); }
+    box.innerHTML = tzHTML("goals") + sty + h;
   }
 
   on("goalsBody", "click", (e) => {
+    const fh = e.target.closest(".gl-fold-h"), fb = fh && fh.closest("[data-fold]");
+    if (fb) { const F = LS.get("ordo.k.glFold", {}) || {}, sh = !fb.classList.contains("is-shut"); F[fb.dataset.fold] = sh; LS.set("ordo.k.glFold", F); fb.classList.toggle("is-shut", sh); FX.buzz("light"); return; }
+    const cm = e.target.closest("[data-cmd]");
+    if (cm) { LS.set("ordo.k.entryGo", Date.now()); LS.del("ordo.k.entryAsk"); const t = pendingTasks().filter((x) => x.t === "entry"); if (t.length) runQueue(t); return; }
     const dn = e.target.closest("[data-done]");
     if (dn) {
       const [kind, key, id] = dn.dataset.done.split("|"), P = peek(kind, key), it = P && P.items.find((i) => i.id === id);

@@ -202,22 +202,32 @@ window.ORDO_START = function () {
     const MUSIC_VOL = .15;   // фон: ~на 8–10 дБ тихіше за звуки дій
     let M = null;
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
+    /* 30.11.2026 «Стала»: генеративний sci-fi — пади, арпеджіо синтезатора, пульсуючий бас, радіосигнали замість дзвонів; уночі — без арпеджіо */
     function chordAt(t) {
-      const len = night ? 15 + Math.random() * 4 : 10 + Math.random() * 3;
-      const notes = CH[M.ch].slice(); if (Math.random() < .45) notes.push(notes[0] + 12);
-      notes.forEach((m) => voice(N(m), t, len + 5, night ? .03 : .036, M.pad, 3.5, 5));
-      if (Math.random() < (night ? .35 : .7)) {
-        const k = 1 + Math.floor(Math.random() * (night ? 1 : 3));
-        for (let i = 0; i < k; i++) bellAt(N(pick(BELLS)), t + 2 + Math.random() * (len - 3));
+      const len = night ? 15 + Math.random() * 4 : 8 + Math.random() * 2;
+      const notes = CH[M.ch].slice();
+      notes.forEach((m) => voice(N(m), t, len + 4, night ? .028 : .03, M.pad, 2.5, 4));
+      if (!night) {
+        const step = .3, arp = notes.concat(notes.map((m) => m + 12)), pat = Math.random() < .5 ? [0, 1, 2, 3, 4, 5, 4, 2] : [0, 2, 1, 3, 2, 4, 3, 5];
+        for (let i = 0, x = t + 1; x < t + len - .5; i++, x += step) synthAt(N(arp[pat[i % pat.length]]), x, i % 4 === 0 ? .016 : .011);
+        for (let x = t + 1; x < t + len; x += step * 2) bassAt(N(notes[0] - 12), x);
       }
+      if (Math.random() < (night ? .35 : .6)) bellAt(N(pick(BELLS)), t + 1 + Math.random() * (len - 2));
       M.ch = pick(NEXT[M.ch]);
       return len;
     }
-    function bellAt(f, t) {
-      [[1, 1], [2.01, .32], [2.76, .14], [4.1, .05]].forEach(([r, g], i) => {
-        const o = ac.createOscillator(), a = ac.createGain(); o.frequency.value = f * r;
-        env(a.gain, t, .004, g * .022, 5.5 / (1 + i * .6)); o.connect(a); a.connect(M.bells); o.start(t); o.stop(t + 6);
-      });
+    function synthAt(f, t, g) {
+      const o = ac.createOscillator(), a = ac.createGain(), lp = ac.createBiquadFilter();
+      o.type = "sawtooth"; o.frequency.value = f; lp.type = "lowpass"; lp.frequency.value = 1400 + Math.random() * 900; lp.Q.value = 4;
+      env(a.gain, t, .006, g, .28); o.connect(lp); lp.connect(a); a.connect(M.bells); o.start(t); o.stop(t + .6);
+    }
+    function bassAt(f, t) {
+      const o = ac.createOscillator(), a = ac.createGain(); o.type = "triangle"; o.frequency.value = f;
+      env(a.gain, t, .01, .05, .35); o.connect(a); a.connect(M.pad); o.start(t); o.stop(t + .6);
+    }
+    function bellAt(f, t) {      // радіосигнал: два короткі «піпи» з відлунням
+      [0, .16].forEach((d) => { const o = ac.createOscillator(), a = ac.createGain(); o.type = "sine"; o.frequency.value = f * 1.5;
+        env(a.gain, t + d, .003, .02, .5); o.connect(a); a.connect(M.bells); o.start(t + d); o.stop(t + d + 1); });
     }
     function tick() {
       if (!M) return;

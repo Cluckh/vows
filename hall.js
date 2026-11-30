@@ -663,7 +663,15 @@
     if (id === "supreme" && mode === "legend") return morningSupreme();
     if (id === "xfer") { const T = window.ORDO_TREASURY; return T && T.xfer ? T.xfer(text) : null; }     // миттєва вість про переказ
     /* Інтендант і Каллі (вісті глашатая, напр. зі Трюму): сказав — і зала зачиняється; раніше такий виклик мовчки губився */
-    if (id === "seneschal" || id === "chronicler") { stage(id); if (text && (await say(text)) === "closed") return; close(); return; }
+    if (id === "chronicler") {          // 30.11.2026: Каллі — власне меню (розділи життя, архів слів)
+      const C = D().CHRONICLER || {}; stage(id); if (text && (await say(text)) === "closed") return;
+      for (;;) { const o = (lifeNext(C) ? [["life", (C.menu || {}).life || "Розкажи про себе"]] : []).concat(hasArch("chronicler") ? [["arch", "Наш журнал розмов"]] : []).concat([["bye", "Дякую, Каллі"]]);
+        if (o.length === 1) { close(); return; }
+        const i = await ask("Ще щось для журналу?", o.map((x) => x[1]), "hall__acts--list"); if (i === "closed") return;
+        if (o[i][0] === "life") { if (!(await lifeTalk(C))) return; stage(id); continue; }
+        if (o[i][0] === "arch") { if (!(await archiveMenu("chronicler"))) return; stage(id); continue; }
+        close(); return; } }
+    if (id === "seneschal") { stage(id); if (text && (await say(text)) === "closed") return; close(); return; }
     const K = D().KEEPERS || {}; if (!K[id]) return;
     const v = (D().VOWS || []).find((x) => x.id === id);
     show(v ? { id, icon: v.icon } : SUPREME);

@@ -832,7 +832,7 @@ window.ORDO_START = function () {
       if (window.ORDO_DAY && window.ORDO_DAY.lohConfirm) window.ORDO_DAY.lohConfirm();     // вмикає повзунок у вікні — випадково не спрацює
     }
     b.addEventListener("pointerdown", (e) => { if (e.button > 0 || t0) return; t0 = performance.now(); b.classList.add("is-charging"); raf = requestAnimationFrame(frame); beatT = setTimeout(beat, 650); });
-    b.addEventListener("pointerup", () => { if (!t0) return; const dt = performance.now() - t0; stop(); t0 = 0; if (dt < TAP && window.ORDO_HALL) window.ORDO_HALL.panic(); });
+    b.addEventListener("pointerup", () => { if (!t0) return; const dt = performance.now() - t0; stop(); t0 = 0; if (dt < TAP && window.ORDO_HALL) window.ORDO_HALL.commander(); });     // 30.11.2026: тап — розмова з Командором; «мені важко» — всередині меню
     ["pointercancel", "pointerleave"].forEach((ev) => b.addEventListener(ev, () => { if (t0) { stop(); t0 = 0; } }));
     b.addEventListener("contextmenu", (e) => e.preventDefault());
     b.addEventListener("click", (e) => { if (e.detail === 0 && window.ORDO_HALL) window.ORDO_HALL.panic(); });   // клавіатура

@@ -683,10 +683,12 @@
       const goalsK = (() => { const E = D().ENTRY_EARLY || {}, G = (() => { try { return JSON.parse(localStorage.getItem("ordo.goals") || "{}"); } catch (e) { return {}; } })();
         return Object.keys(E).map((x) => x.split(":")).find(([kd, k]) => kd === "m" && !(((G.m || {})[k] || {}).items || []).length) || null; })();
       const MN = ["січень", "лютий", "березень", "квітень", "травень", "червень", "липень", "серпень", "вересень", "жовтень", "листопад", "грудень"];
-      const o = (goalsK ? [["goals", `Визначити цілі на ${MN[+goalsK[1].slice(5) - 1]}`]] : []).concat(lifeNext(K.supreme) ? [["life", (K.supreme.menu || {}).life || "Розкажіть про себе"]] : []).concat(tales.length ? [["tale", "Розкажи історію"]] : []).concat(hasArch("supreme") ? [["arch", "Твої слова для мене"]] : []).concat([["bye", "Дякую, Командоре"]]);
+      const o = (goalsK ? [["goals", `Визначити цілі на ${MN[+goalsK[1].slice(5) - 1]}`]] : []).concat([["word", "Що скажете сьогодні?"]]).concat(lifeNext(K.supreme) ? [["life", (K.supreme.menu || {}).life || "Розкажіть про себе"]] : []).concat(tales.length ? [["tale", "Розкажіть історію"]] : []).concat(hasArch("supreme") ? [["arch", "Що ви мені казали"]] : []).concat([["hard", "Мені важко — тривожний протокол"], ["bye", "Дякую, Командоре"]]);
       const i = await ask(pick(MENU_Q), o.map((x) => x[1]), o.length > 2 ? "hall__acts--list" : "hall__acts--row");
       if (i === "closed") return;
       if (o[i][0] === "life") { if (!(await lifeTalk(K.supreme))) return; show(SUPREME); continue; }
+      if (o[i][0] === "word") { const L = K.supreme.lines || []; if (L.length && (await say(fresh("keeper.supreme", L, 6).v)) === "closed") return; continue; }
+      if (o[i][0] === "hard") { close(); setTimeout(() => panic(), 450); return; }
       if (o[i][0] === "goals") { try { localStorage.setItem("ordo.k.entryGo", JSON.stringify(Date.now())); localStorage.removeItem("ordo.k.entryAsk"); } catch (e) {} close(); setTimeout(() => document.dispatchEvent(new Event("visibilitychange")), 600); return; }
       if (o[i][0] === "tale") { if (!(await runDialog(fresh("tale.supreme", tales, 4).v))) return; continue; }
       if (o[i][0] === "arch") { if (!(await archiveMenu("supreme"))) return; show(SUPREME); continue; }
@@ -714,5 +716,9 @@
   }
   const choose = (text, options, cls) => ask(text, options, cls || (options.length > 2 ? "hall__acts--list" : "hall__acts--row"));
 
-  window.ORDO_HALL = { stage, say, choose, runDialog, figure, panic, callKeeper, fall, morningSupreme, council, verdict, summon, letter, card, isOpen, close, fresh, gainAt };
+  /* 30.11.2026: тап по символу — розмова з Командором (вість, якщо є, або її слово; далі меню) */
+  async function commander() { const DY = window.ORDO_DAY, n = DY && DY.newsFor ? DY.newsFor("supreme") : null, K = D().KEEPERS || {};
+    if (n) { DY.heard("supreme"); show(SUPREME); if ((await say(n.t)) === "closed") return; if (n.n && n.n.length && !(await runDialog({ n: n.n }))) return; return summon("supreme"); }
+    const L = (K.supreme && K.supreme.lines) || []; return summon("supreme", L.length ? fresh("keeper.supreme", L, 6).v : "Я на містку, пілоте. Про що поговоримо?"); }
+  window.ORDO_HALL = { commander, stage, say, choose, runDialog, figure, panic, callKeeper, fall, morningSupreme, council, verdict, summon, letter, card, isOpen, close, fresh, gainAt };
 })();

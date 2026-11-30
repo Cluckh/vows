@@ -2392,3 +2392,23 @@ body::after{opacity:.9;background-image:
 .oath__ms.is-all{color:var(--ash-2)}
 .oath__sub .win+.oath__ms{margin-left:8px}
 .kc__more{font-family:var(--f-mono);font-size:11px;color:var(--ash-2);opacity:.8}
+/* позначка виконаної цілі — ромб, без квадрата навколо */
+.gl-it--yes .gl-mark--btn{background:none;box-shadow:none;border:0}
+.gl-it--yes .gl-mark--btn::before{background:var(--gold-2);border-color:var(--gold-2);opacity:1;box-shadow:0 0 10px rgba(143,208,255,.7)}
+/* офіцер протоколу — фото замість шолома (табло) і в шторці протоколу */
+.oath__kp img{width:30px;height:30px;border-radius:50%;object-fit:cover;object-position:50% 20%;border:1px solid var(--edge);opacity:.9}
+.oath__kp{opacity:1}
+#shKeeper{display:flex;align-items:center;gap:12px;text-align:left;padding:10px 14px}
+#shKeeper[hidden]{display:none}
+.sh-kp{width:46px;height:46px;border-radius:50%;object-fit:cover;object-position:50% 20%;border:1.5px solid var(--gold-2);box-shadow:0 0 12px rgba(143,208,255,.35);flex:none}
+#shKeeper span{display:flex;flex-direction:column;gap:2px}
+#shKeeper em{font-style:normal;font-family:var(--f-mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--gold-2)}
+#shKeeper b{font-size:15px;color:var(--bone)}
+/* точки маршруту — події етапу */
+.sty-tl{list-style:none;margin:12px 0 0;padding:0 0 0 14px;border-left:1px dashed rgba(143,208,255,.35);display:flex;flex-direction:column;gap:9px}
+.sty-tl li{position:relative}
+.sty-tl li::before{content:"";position:absolute;left:-19px;top:5px;width:9px;height:9px;border-radius:50%;background:#03050b;border:1.5px solid rgba(196,230,255,.7)}
+.sty-tl li.is-past::before{background:var(--gold-2);border-color:#fff}
+.sty-tl li.is-on::before{background:#fff;box-shadow:0 0 10px #8fd0ff}
+.sty-tl b{display:block;font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;color:var(--gold-2);font-weight:500}
+.sty-tl span{font-size:13px;color:var(--ash);line-height:1.4}

@@ -70,6 +70,7 @@
     return `<div class="sty-card" data-sty="1"><div class="sty-map" style="background-image:url(${esc(p.map)})">${mapSVG(p, false)}
         <div class="sty-map__cap"><span class="sty-kicker">Маршрут «Сталої» · ${idx === 0 ? "передстарт" : `етап ${idx} з ${St.periods.length - 1}`}</span><b>${esc(p.t)}</b><em>${esc(p.sub)}</em></div>
         <ol class="sty-legs">${St.periods.map((q, i) => `<li class="${q === p ? "is-on" : q.to < today() ? "is-past" : ""}" title="${esc(q.t)}"><i></i></li>`).join("")}</ol></div>
+      ${p.stops.some((s) => s.ev) ? `<ol class="sty-tl">${p.stops.map((s) => `<li class="${s.d < today() ? "is-past" : s.d === today() ? "is-on" : ""}"><b>${esc(human(s.d))} · ${esc(s.t)}</b><span>${esc(s.ev || "")}</span></li>`).join("")}</ol>` : ""}
       ${gateHTML(gateOf(p))}</div>`;
   }
   function miniHTML() {

@@ -643,9 +643,14 @@
     if (v) return callKeeper(id);
     const tales = K.supreme.tales || [];
     for (;;) {
-      const o = (tales.length ? [["tale", "Розкажи історію"]] : []).concat(hasArch("supreme") ? [["arch", "Твої слова для мене"]] : []).concat([["bye", "Дякую, Командоре"]]);
+      /* 30.11.2026: цілі наступного місяця — коли власник сам скаже Командору (вміст ENTRY_EARLY) */
+      const goalsK = (() => { const E = D().ENTRY_EARLY || {}, G = (() => { try { return JSON.parse(localStorage.getItem("ordo.goals") || "{}"); } catch (e) { return {}; } })();
+        return Object.keys(E).map((x) => x.split(":")).find(([kd, k]) => kd === "m" && !(((G.m || {})[k] || {}).items || []).length) || null; })();
+      const MN = ["січень", "лютий", "березень", "квітень", "травень", "червень", "липень", "серпень", "вересень", "жовтень", "листопад", "грудень"];
+      const o = (goalsK ? [["goals", `Визначити цілі на ${MN[+goalsK[1].slice(5) - 1]}`]] : []).concat(tales.length ? [["tale", "Розкажи історію"]] : []).concat(hasArch("supreme") ? [["arch", "Твої слова для мене"]] : []).concat([["bye", "Дякую, Командоре"]]);
       const i = await ask(pick(MENU_Q), o.map((x) => x[1]), o.length > 2 ? "hall__acts--list" : "hall__acts--row");
       if (i === "closed") return;
+      if (o[i][0] === "goals") { try { localStorage.setItem("ordo.k.entryGo", JSON.stringify(Date.now())); localStorage.removeItem("ordo.k.entryAsk"); } catch (e) {} close(); setTimeout(() => document.dispatchEvent(new Event("visibilitychange")), 600); return; }
       if (o[i][0] === "tale") { if (!(await runDialog(fresh("tale.supreme", tales, 4).v))) return; continue; }
       if (o[i][0] === "arch") { if (!(await archiveMenu("supreme"))) return; show(SUPREME); continue; }
       close(); return;

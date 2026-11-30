@@ -103,3 +103,4 @@
 #goalsBody>.sty-card{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);column-gap:34px;align-items:start}
 #goalsBody>.sty-card .sty-gate{margin-top:0}
 #goalsBody>.sty-card .sty-map{height:520px}
+#goalsBody>.sty-card .sty-map{grid-column:1;grid-row:1}#goalsBody>.sty-card .sty-tl{grid-column:1;grid-row:2}#goalsBody>.sty-card .sty-gate{grid-column:2;grid-row:1/span 2}

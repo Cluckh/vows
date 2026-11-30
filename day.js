@@ -890,7 +890,7 @@
       (P.items || []).forEach((it) => { if (it.done && it.done >= XP_START_DAY) { const [xp, gold] = ECON[kind === "y" ? "year" : "month"][it.rar || "rare"], m = goalLaw(kind, key, P.items, it); X.e[`g:${it.id}`] = { d: it.done, xp: Math.round(xp * m), gold: Math.round(gold * m), src: "goal", why: it.t }; } });
       if (P.res && P.items && P.items.length) {
         const pct = Math.round(100 * P.items.filter((i) => P.res[i.id]).length / P.items.length);
-        const when = kind === "y" ? `${key}-12-31` : endOfMonth(`${key}-01`);
+        const end0 = kind === "y" ? `${key}-12-31` : endOfMonth(`${key}-01`), when = P.at && P.at < end0 ? P.at : end0;      // ревю раніше строку — датоване днем ревю (30.11.2026)
         if (when >= XP_START_DAY && pct > 0) X.e[`gm:${kind}${key}`] = { d: when, xp: kind === "y" ? pct * 6 : pct * 2, src: "goal", why: kind === "y" ? `ревю ${key} року` : "ревю місяця" };
       }
     }));

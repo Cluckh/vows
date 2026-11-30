@@ -174,19 +174,19 @@ window.ORDO_START = function () {
 
     const N = (m) => 440 * Math.pow(2, (m - 69) / 12);
     const S = {
-      /* звичайні кліки (вкладки, перемикачі, додавання, вікно) — без звуку: відгук дає вібрація */
+      /* 30.11.2026 «Стала»: тихі м'які тони замість дзвонів, валторн і хору; звичайні кліки — без звуку (вібрація) */
       open:   () => scroll(0, .032, .42, true),    // сувій розгортається
       fold:   () => scroll(0, .026, .28, false),   // і згортається
-      over:   () => { bell(N(52), 0, 2.2, .035, .5); bell(N(51), .08, 2.4, .025, .5); },
-      reset:  () => { thud(0, .07); bell(N(43), .05, 4.5, .05, .6); },
-      date:   () => { bell(N(50), 0, 5.5, .06, .7); bell(N(62), .02, 4, .02, .7); },
-      quote:  () => [62, 65, 69, 74].forEach((m, i) => harp(N(m), i * .16, .04, 3)),
-      sign:   () => { bell(N(79), 0, 2.6, .03); harp(N(74), .2, .04, 2.4); },
-      yes:    () => { harp(N(74), 0, .021); harp(N(78), .1, .017); soft(N(86), .2, 1.8, .01); },
-      no:     () => soft(N(57), 0, 1.3, .026),
-      ms:     () => { choir([N(62), N(66), N(69), N(74)], 0, 4.5, .05); [74, 78, 81, 86].forEach((m, i) => bell(N(m), .25 + i * .14, 3.2, .028)); },
-      medal:  () => { horn(N(55), 0, .5, .045); horn(N(60), .42, .5, .045); horn(N(64), .84, 1.6, .05); choir([N(48), N(55), N(64)], .84, 3.5, .04); bell(N(88), 1.2, 3, .02); },
-      year:   () => { thud(0, .12); bell(N(38), 0, 7, .08, .8); horn(N(50), .5, 1.2, .045); horn(N(57), 1.1, 2.2, .05); choir([N(50), N(57), N(62), N(66)], .9, 6, .05); [74, 78, 81, 86, 90].forEach((m, i) => bell(N(m), 1.4 + i * .22, 4, .025)); }
+      over:   () => { soft(N(57), 0, 1.6, .02); soft(N(55), .12, 1.8, .016); },
+      reset:  () => { thud(0, .04); soft(N(45), .05, 2.5, .03); },
+      date:   () => { soft(N(62), 0, 3, .03); soft(N(69), .18, 3, .02); soft(N(74), .36, 3, .015); },
+      quote:  () => [69, 74, 76, 81].forEach((m, i) => harp(N(m), i * .18, .025, 2.5)),
+      sign:   () => { harp(N(76), 0, .025, 2); soft(N(81), .2, 2, .012); },
+      yes:    () => { harp(N(74), 0, .018); harp(N(79), .12, .015); soft(N(86), .24, 1.4, .008); },
+      no:     () => soft(N(55), 0, 1.2, .02),
+      ms:     () => [62, 66, 69, 74, 78].forEach((m, i) => soft(N(m), i * .16, 2.6, .022)),
+      medal:  () => { [60, 64, 67, 72].forEach((m, i) => harp(N(m), i * .14, .03, 3)); soft(N(48), 0, 3.5, .025); soft(N(84), .7, 3, .01); },
+      year:   () => { [55, 59, 62, 67, 71, 74].forEach((m, i) => harp(N(m), i * .16, .03, 3.5)); soft(N(43), 0, 5, .035); },
     };
     function play(name, g) {
       if (!enabled || !S[name]) return;
@@ -203,25 +203,35 @@ window.ORDO_START = function () {
     let M = null;
     const pick = (a) => a[Math.floor(Math.random() * a.length)];
     /* 30.11.2026 «Стала»: генеративний sci-fi — пади, арпеджіо синтезатора, пульсуючий бас, радіосигнали замість дзвонів; уночі — без арпеджіо */
-    function chordAt(t) {
-      const len = night ? 15 + Math.random() * 4 : 8 + Math.random() * 2;
-      const notes = CH[M.ch].slice();
-      notes.forEach((m, i) => padAt(N(m) * (i === 0 ? .5 : 1), t, len + 3, night ? .018 : .022));
+    function chordAt(t) {      // lofi space: повільно, електропіаніно, м'який бас і хет, септакорди
+      const beat = .8, len = night ? 15 + Math.random() * 4 : beat * 12;
+      const notes = CH[M.ch].slice().concat([CH[M.ch][0] + 10]);
+      notes.slice(0, 3).forEach((m, i) => padAt(N(m) * (i === 0 ? .5 : 1), t, len + 3, night ? .012 : .014));
       if (!night) {
-        const step = .3, arp = notes.concat(notes.map((m) => m + 12)), pat = Math.random() < .5 ? [0, 1, 2, 3, 4, 5, 4, 2] : [0, 2, 1, 3, 2, 4, 3, 5];
-        for (let i = 0, x = t + 1; x < t + len - .5; i++, x += step) synthAt(N(arp[pat[i % pat.length]]), x, i % 4 === 0 ? .034 : .024);
-        for (let x = t + 1; x < t + len; x += step * 2) bassAt(N(notes[0] - 12), x);
+        for (let b = 0; b < 12; b++) { const x = t + b * beat;
+          if (b % 4 === 0) { notes.forEach((m, i) => epAt(N(m), x + i * .03, .02)); bassAt(N(notes[0] - 12), x); }
+          if (b % 4 === 2 && Math.random() < .7) epAt(N(pick(notes) + 12), x + .2, .016);
+          if (b % 2 === 1) hatAt(x); }
       }
-      if (Math.random() < (night ? .35 : .6)) bellAt(N(pick(BELLS)), t + 1 + Math.random() * (len - 2));
+      if (Math.random() < (night ? .3 : .35)) bellAt(N(pick(BELLS)), t + 1 + Math.random() * (len - 2));
       M.ch = pick(NEXT[M.ch]);
       return len;
     }
-    function padAt(f, t, dur, vol) {      // синт-пад: три розстроєні пилки крізь фільтр, що повільно «дихає» (замість хору)
+    function padAt(f, t, dur, vol) {      // синт-пад: три розстроєні пилки крізь фільтр, що повільно «дихає»
       const lp = ac.createBiquadFilter(), g = ac.createGain(); lp.type = "lowpass"; lp.Q.value = 2;
-      lp.frequency.setValueAtTime(500, t); lp.frequency.linearRampToValueAtTime(1600 + Math.random() * 800, t + dur * .5); lp.frequency.linearRampToValueAtTime(600, t + dur);
+      lp.frequency.setValueAtTime(400, t); lp.frequency.linearRampToValueAtTime(900 + Math.random() * 300, t + dur * .5); lp.frequency.linearRampToValueAtTime(500, t + dur);
       g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 2.2); g.gain.setValueAtTime(vol, t + dur - 3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       [-12, 0, 12].forEach((c) => { const o = ac.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; o.detune.value = c + (Math.random() - .5) * 4; o.connect(lp); o.start(t); o.stop(t + dur + .1); });
       lp.connect(g); g.connect(M.pad);
+    }
+    function epAt(f, t, g) {     // «електропіаніно»: синус + трикутник, м'яка атака, довге затухання
+      const lp = ac.createBiquadFilter(), a = ac.createGain(); lp.type = "lowpass"; lp.frequency.value = 1500;
+      [["sine", 1], ["triangle", .35]].forEach(([ty, k]) => { const o = ac.createOscillator(), og = ac.createGain(); o.type = ty; o.frequency.value = f * (ty === "triangle" ? 2 : 1); og.gain.value = k; o.connect(og); og.connect(lp); o.start(t); o.stop(t + 2.2); });
+      env(a.gain, t, .015, g, 2); lp.connect(a); a.connect(M.bells);
+    }
+    function hatAt(t) {
+      const n = ac.createBufferSource(), hp = ac.createBiquadFilter(), a = ac.createGain(); n.buffer = M.noise; hp.type = "highpass"; hp.frequency.value = 6500;
+      env(a.gain, t, .002, .006, .07); n.connect(hp); hp.connect(a); a.connect(M.bells); n.start(t); n.stop(t + .1);
     }
     function synthAt(f, t, g) {
       const o = ac.createOscillator(), a = ac.createGain(), lp = ac.createBiquadFilter();
@@ -230,7 +240,7 @@ window.ORDO_START = function () {
     }
     function bassAt(f, t) {
       const o = ac.createOscillator(), a = ac.createGain(); o.type = "triangle"; o.frequency.value = f;
-      env(a.gain, t, .01, .09, .35); o.connect(a); a.connect(M.pad); o.start(t); o.stop(t + .6);
+      env(a.gain, t, .02, .07, .6); o.connect(a); a.connect(M.pad); o.start(t); o.stop(t + .6);
     }
     function bellAt(f, t) {      // радіосигнал: два короткі «піпи» з відлунням
       [0, .16].forEach((d) => { const o = ac.createOscillator(), a = ac.createGain(); o.type = "sine"; o.frequency.value = f * 1.5;
@@ -257,7 +267,9 @@ window.ORDO_START = function () {
         const o = c.createOscillator(), a = c.createGain(); o.type = ty; o.frequency.value = N(m); o.detune.value = (Math.random() - .5) * 6; a.gain.value = g;
         o.connect(a); a.connect(dl); o.start(t); srcs.push(o);
       });
-      M = { out, lp, pad, bells, srcs, ch: "i", next: t + .5, timer: null };
+      const noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * (Math.random() < .0008 ? 6 : 1);
+      { const v = c.createBufferSource(), bp = c.createBiquadFilter(), vg = c.createGain(); v.buffer = noise; v.loop = true; bp.type = "bandpass"; bp.frequency.value = 2800; bp.Q.value = .6; vg.gain.value = .0035; v.connect(bp); bp.connect(vg); vg.connect(out); v.start(t); srcs.push(v); }   // вініл
+      M = { out, lp, pad, bells, srcs, ch: "i", next: t + .5, timer: null, noise };
       if (!force) tick();
     }
     function musicStop() {
@@ -636,7 +648,7 @@ window.ORDO_START = function () {
         `<span class="oath__icon"><svg><use href="#i-${v.icon}"></use></svg></span>` +
         `<span class="oath__body"><span class="oath__name">${v.name}</span><span class="oath__sub">${sub}</span></span>` +
         `<span class="oath__count"><span class="oath__num" data-n="${s}">${s}</span><span class="oath__unit">${daysWord(s)}</span></span>` +
-        (D.KEEPERS && D.KEEPERS[v.id] ? `<span class="oath__kp${nf(v.id) ? ` has-news rar-${nf(v.id).rar}` : ""}" data-kp="${v.id}" role="button" aria-label="Покликати офіцера: ${D.KEEPERS[v.id].name}"><svg><use href="#i-helm"></use></svg></span>` : "") +
+        (D.KEEPERS && D.KEEPERS[v.id] ? `<span class="oath__kp${nf(v.id) ? ` has-news rar-${nf(v.id).rar}` : ""}" data-kp="${v.id}" role="button" aria-label="Покликати офіцера: ${D.KEEPERS[v.id].name}">${D.KEEPERS[v.id].art ? `<img src="${D.KEEPERS[v.id].art}" alt="">` : `<svg><use href="#i-helm"></use></svg>`}</span>` : "") +
         `<span class="oath__ring" style="width:${prog}%"></span>`;
       btn.addEventListener("click", (e) => {
         const pill = e.target.closest && e.target.closest("[data-mark]");
@@ -752,7 +764,7 @@ window.ORDO_START = function () {
     }
   });
   function openSheet(id) {
-    { const kb = $("shKeeper"), K = D.KEEPERS && D.KEEPERS[id]; if (kb) { kb.hidden = !K; if (K) kb.textContent = `Покликати: ${K.name}`; } }
+    { const kb = $("shKeeper"), K = D.KEEPERS && D.KEEPERS[id]; if (kb) { kb.hidden = !K; if (K) kb.innerHTML = `${K.art ? `<img class="sh-kp" src="${K.art}" alt="">` : ""}<span><em>${K.title || "офіцер протоколу"}</em><b>${K.name}</b></span>`; } }
     sheetVow = id; fillSheet();
     const has = !!(D.CODEX && D.CODEX[id]);
     const cx = $("shCodex"); if (cx) { cx.textContent = has ? D.CODEX[id] : ""; cx.scrollTop = 0; }
@@ -1236,9 +1248,10 @@ window.ORDO_START = function () {
     if ((!py || (!py.items.length && !py.skip)) && now.getMonth() < 11) tasks.push({ t: "entry", kind: "y", key: Y });
     /* 30.11.2026: цілі наступного місяця — раніше строку (вміст ENTRY_EARLY), після «Готовий» Командору; «Ще ні» — спитає знову за 3 год */
     Object.keys(D.ENTRY_EARLY || {}).forEach((ek) => { const [kd, k] = ek.split(":"); if (kd !== "m" || k <= M) return; const P = peek("m", k);
-      if ((!P || (!P.items.length && !P.skip)) && Date.now() - (LS.get("ordo.k.entryAsk", 0) || 0) > 3 * 3600e3 && (!window.ORDO_STORY || !window.ORDO_STORY.onbDone || window.ORDO_STORY.onbDone())) tasks.push({ t: "entry", kind: "m", key: k }); });
+      if ((!P || (!P.items.length && !P.skip)) && Date.now() - (LS.get("ordo.k.entryGo", 0) || 0) < 3600e3) tasks.push({ t: "entry", kind: "m", key: k }); });
     const pm = peek("m", M);
-    if ((!pm || (!pm.items.length && !pm.skip)) && now.getDate() <= 20) tasks.push({ t: "entry", kind: "m", key: M });
+    const manualM = !!(D.ENTRY_EARLY || {})["m:" + M];     // цілі цього місяця — лише коли власник покличе Командора («Визначити цілі»)
+    if ((!pm || (!pm.items.length && !pm.skip)) && now.getDate() <= 20 && (!manualM || Date.now() - (LS.get("ordo.k.entryGo", 0) || 0) < 3600e3) && !tasks.some((x) => x.t === "entry" && x.key === M)) tasks.push({ t: "entry", kind: "m", key: M });
     return tasks;
   }
   function updateGoalsDot() { const d = $("goalsDot"); if (d) d.hidden = !pendingTasks().some((t) => t.t === "review"); }

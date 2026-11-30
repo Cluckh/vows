@@ -1624,7 +1624,7 @@ window.ORDO_START = function () {
   /* --------------------------------------------------------- шторка цілі -- */
   let gs = null, gsOpen = false, gsComposer = null;
   function openGoalSheet(kind, key, id) {
-    gs = { kind, key, id }; gsOpen = true;
+    gs = { kind, key, id, draft: id ? null : { id: uid(), t: "", type: "once", rar: "rare" } }; gsOpen = true;     // 30.11: нова ціль — чернетка в повному редакторі
     renderGoalSheet();
     FX.play("open", true); FX.buzz("light");
     $("scrim") && $("scrim").classList.add("open");
@@ -1643,22 +1643,17 @@ window.ORDO_START = function () {
   function renderGoalSheet() {
     const body = $("gsBody"); if (!body || !gs) return;
     const P = per(gs.kind, gs.key), lbl = periodLabel(gs.kind, gs.key);
-    if (!gs.id) {
-      body.innerHTML = `<div class="gs-kicker">Нова ціль · ${lbl}</div><div class="cmp" id="gsCmp"></div>
-        <button class="btn btn--gold" type="button" data-gs="create">Додати ціль</button>
-        <button class="btn btn--ghost" type="button" data-gs="close">Скасувати</button>`;
-      gsComposer = composer($("gsCmp"));
-      setTimeout(() => gsComposer && gsComposer.focus(), 350);
-      return;
-    }
-    const it = P.items.find((i) => i.id === gs.id); if (!it) { closeGoalSheet(); return; }
-    const t = tyOf(it), locked = !!P.res;
-    let h = `<div class="gs-kicker">${locked ? "Запечатано · " : gs.fresh ? "Ціль додано · " : ""}${lbl}</div>
+    const draft = !!gs.draft, it = gs.draft || P.items.find((i) => i.id === gs.id); if (!it) { closeGoalSheet(); return; }
+    const t = tyOf(it), locked = !!P.res && !draft;
+    /* збереження фокусу/курсора поля назви чернетки між перерендерами */
+    const fa = document.activeElement, keepF = fa && fa.id === "gsNewT" ? [fa.selectionStart, fa.selectionEnd] : null;
+    let h = draft ? `<div class="gs-kicker">Нова ціль · ${lbl}</div><textarea class="cmp__t gs-newt" id="gsNewT" rows="2" maxlength="140" placeholder="Одна ціль — коротко і вимірно">${esc(it.t)}</textarea>`
+      : `<div class="gs-kicker">${locked ? "Запечатано · " : gs.fresh ? "Ціль додано · " : ""}${lbl}</div>
       ${!locked && gs.ren ? `<div class="gs-ren"><textarea id="gsRen" rows="2" maxlength="140">${esc(it.t)}</textarea><div class="gs-ren__b"><button class="btn btn--gold" type="button" data-gs="renok">Зберегти</button><button class="btn btn--ghost" type="button" data-gs="rencancel">Скасувати</button></div></div>`
         : `<div class="gs-title rar-${it.rar || "rare"}">${esc(it.t)}${locked ? "" : `<button type="button" class="gs-pen" data-gs="ren" aria-label="Перейменувати ціль"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4Z M14 6l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>`}</div>`}${gs.fresh && !locked ? `<p class="cmp__hint gs-fresh">Налаштуй рідкість, джерело даних і привʼязку — або просто закрий: усе це можна змінити й пізніше.</p>` : ""}`;
     if (!locked) h += `<div class="cmp__types gs-types">${Object.keys(GT).map((k) => `<button type="button" data-gty="${k}" class="${k === t ? "is-on" : ""}">${GT[k].name}</button>`).join("")}</div>`;
     if (!locked) { const E = window.ORDO_ECON, RN = Object.assign({ common: "звичайна", rare: "рідкісна", legend: "легендарна", myth: "міфічна" }, gs.kind === "y" && !P.items.some((x) => x.rar === "sing" && x.id !== it.id) ? { sing: "сингулярна" } : {}), ek = gs.kind === "y" ? "year" : "month";   // сингулярна — лише річна й одна на рік (30.11.2026)
-      if (E) { const DY = window.ORDO_DAY, law = (r) => DY && DY.goalLaw ? DY.goalLaw(gs.kind, gs.key, P.items.map((x) => (x.id === it.id ? Object.assign({}, x, { rar: r }) : x)), Object.assign({}, it, { rar: r })) : 1;
+      if (E) { const DY = window.ORDO_DAY, law = (r) => DY && DY.goalLaw ? DY.goalLaw(gs.kind, gs.key, (draft ? P.items.concat([it]) : P.items).map((x) => (x.id === it.id ? Object.assign({}, x, { rar: r }) : x)), Object.assign({}, it, { rar: r })) : 1;
         const m = law(it.rar || "rare"), [xp, gold] = E[ek][it.rar || "rare"].map((v) => Math.round(v * m)), old = it.done && it.done < "2026-10-26";
         h += `<div class="gs-h">Рідкість</div><div class="cmp__ops gs-src gs-rar">${Object.keys(RN).map((r) => `<button type="button" data-grar="${r}" class="rar-${r}${(it.rar || "rare") === r ? " is-on" : ""}">${RN[r]} · ${Math.round(E[ek][r][0] * law(r))} досв · ${Math.round(E[ek][r][1] * law(r))} кр</button>`).join("")}</div>${m < 1 ? `<p class="cmp__hint">Закон рідкості: ${it.done ? `ця ${it.rar === "myth" ? "міфічна" : "легендарна"} виконана не першою в ${gs.kind === "y" ? "році" : "місяці"} — ${Math.round(m * 100)}%` : `цього ${gs.kind === "y" ? "року" : "місяця"} вже виконано ${it.rar === "myth" ? "міфічну" : "легендарну"} ціль — наступна платить ${Math.round(m * 100)}%`}, але не менше за ${it.rar === "myth" ? "легендарну" : "рідкісну"}.</p>` : ""}
           <p class="cmp__hint">${old ? "Виконано до 26 жовтня, коли корабель ще не платив досвідом і кредитами, — нагороди за неї нема." : it.done ? `Зараховано: ${xp} досвіду й ${gold} кредитів.` : `Коли виконаєш: ${xp} досвіду й ${gold} кредитів.`}</p>`; } }
@@ -1675,7 +1670,7 @@ window.ORDO_START = function () {
       if (src && src !== "link") h += `<p class="cmp__hint">${src === "jar" ? "Баланс рахунку чи банки з виписки підставляється сам (4 рази на день)." : src === "faith" ? "Дні без жодного зриву за період — рахуються самі, коли день минув." : src === "allvows" ? `Дні без жодного зриву в усіх протоколах${it.from ? " з " + fmtKey(it.from) : ""} — рахуються самі, коли день минув. Відмітки вікон — не зрив.` : src === "journal" ? "Дні, коли віддано доповідь, — рахуються самі." : src === "weight" ? "Вага зі «Здоровʼя» підставляється щодня; середня згладжує коливання води." : src === "poker" ? "Роздачі з HM3 підставляються самі." : src === "mind" ? "Медитації: з листопада — дні, коли у фокусі «Усвідомленість» сумарно набралось 10+ хв; до того — сесії, як було." : src === "pages" ? "Сторінки, прочитані за цей період, — сума приростів зі справи читання (сторінка, до якої дійшов). Не номер сторінки в книжці." : src === "gym" || src === "cardio" ? "Тренування зі Спортвідсіку рахуються самі." : src === "books" ? "Дочитані за період книжки з полиці рахуються самі." : src === "games" ? "Пройдені за період ігри з бібліотеки рахуються самі." : "Дані зі «Здоровʼя» підставляються самі."}</p>`;
     }
     if (!locked) {
-      if (t === "once") h += `<button class="btn ${it.done ? "btn--ghost" : "btn--gold"}" type="button" data-gs="once">${it.done ? "Зняти позначку" : "Виконано"}</button>`;
+      if (t === "once" && !draft) h += `<button class="btn ${it.done ? "btn--ghost" : "btn--gold"}" type="button" data-gs="once">${it.done ? "Зняти позначку" : "Виконано"}</button>`;
       if (t === "count") h += `<div class="gs-row"><input type="text" inputmode="decimal" id="gsVal" placeholder="скільки є зараз"><button class="btn btn--gold" type="button" data-gs="setcur">Записати</button></div>
         <label class="gs-f">Ціль<input type="text" inputmode="decimal" id="gsTarget" value="${it.target || ""}"></label>`;
       if (t === "measure") h += `<div class="gs-row"><input type="text" inputmode="decimal" id="gsVal" placeholder="нове значення"><button class="btn btn--gold" type="button" data-gs="addval">Записати</button></div>
@@ -1691,6 +1686,8 @@ window.ORDO_START = function () {
       }
     }
     const hist = (it.hist || []).slice().reverse().slice(0, 8);
+    if (draft) { h += `<button class="btn btn--gold gs-create" type="button" data-gs="create">Додати ціль</button><button class="btn btn--ghost" type="button" data-gs="close">Скасувати</button>`;
+      body.innerHTML = h; const ta = $("gsNewT"); if (ta) { if (keepF) { ta.focus(); try { ta.setSelectionRange(keepF[0], keepF[1]); } catch (e) {} } else if (!it.t) setTimeout(() => ta.focus(), 350); } return; }
     if (hist.length) h += `<div class="gs-h">Записи</div><ul class="gs-hist">${hist.map((x) => `<li><span>${fmtKey(x.d)}</span><b>${fmtN(x.v)}</b></li>`).join("")}</ul>`;
     if (!locked && it.lost) h = `<div class="gs-kicker">${lbl}</div><div class="gs-title rar-${it.rar || "rare"}">${esc(it.t)}</div>
       <p class="cmp__hint">Провалено достроково ${fmtKey(it.lost)}. Ціль лишається в списку й на ревю рахується як невиконана — відсоток місяця чесний.</p>
@@ -1717,21 +1714,28 @@ window.ORDO_START = function () {
     const box = document.querySelector(`#gSheet [data-stepbox="${key}"]`); if (box && !reduce) box.classList.add("pop");
   }
   function gsAfter(it, msg) {
+    if (gs && gs.draft === it) { FX.buzz("light"); renderGoalSheet(); return; }      // чернетка нової цілі — лише перемалювати
     const closed = settle(it, gs.kind, gs.key); saveG(); if (closed) cheer(it);
     FX.play(closed ? "yes" : "add", true); FX.buzz(closed ? "heavy" : "medium");
     renderGoalSheet(); renderGoals(); if (closed) popGoal(it.id);
   }
   on("gSheet", "click", async (e) => {
     if (!gs) return;
-    const P = per(gs.kind, gs.key), it = gs.id ? P.items.find((i) => i.id === gs.id) : null;
+    const P = per(gs.kind, gs.key), it = gs.draft || (gs.id ? P.items.find((i) => i.id === gs.id) : null);
     const a = e.target.closest("[data-gs]"), act = a && a.dataset.gs;
     if (act === "close") { closeGoalSheet(); return; }
-    if (act === "create") {
-      const n = gsComposer && gsComposer.read(); if (!n) { FX.buzz("light"); return; }
+    if (act === "create" && gs.draft) {
+      const n = gs.draft; n.t = (($("gsNewT") || {}).value || n.t || "").replace(/\s+/g, " ").trim();
+      if (!n.t) { const ta = $("gsNewT"); ta && ta.focus(); FX.buzz("light"); return; }
+      const tt = tyOf(n), tg = $("gsTarget"), tv = tg ? numIn(tg.value) : null; if (tv > 0) n.target = tv;
+      if ((tt === "count" || tt === "measure" || tt === "vows") && !(n.target > 0)) { if (tg) { tg.focus(); tg.classList.add("is-bad"); } FX.buzz("light"); return; }
+      if (tt === "stages" && !(n.parts || []).some((x) => (x.t || "").trim())) { const pt = $("gsPartT"); pt && pt.focus(); FX.buzz("light"); return; }
+      if (tt === "stages") n.parts = n.parts.filter((x) => (x.t || "").trim());
+      gs.draft = null; gs.id = n.id;
       P.items.push(n); settle(n, gs.kind, gs.key); saveG(); FX.play("add", true); FX.buzz("medium");
-      gs.id = n.id; gs.fresh = true; renderGoalSheet(); renderGoals(); updateGoalsDot(); return;    // 30.11: одразу повне налаштування — рідкість, дані, привʼязка
+      closeGoalSheet(); renderGoals(); updateGoalsDot(); popGoal(n.id); return;
     }
-    if (!it || P.res) return;
+    if (!it || (P.res && !gs.draft)) return;
     /* 30.11.2026: перейменувати ціль (і записи в журналі, щоб історія читалась тією ж назвою) */
     if (act === "ren") { gs.ren = true; renderGoalSheet(); setTimeout(() => { const t = $("gsRen"); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 60); return; }
     if (act === "rencancel") { gs.ren = false; renderGoalSheet(); return; }
@@ -1742,7 +1746,7 @@ window.ORDO_START = function () {
     if (stp) { const d = +stp.dataset.step; stepApply(it, stp.dataset.sk, (c) => c + d); return; }
     const gty = e.target.closest("[data-gty]");
     if (gty && gty.dataset.gty !== tyOf(it)) {
-      const nt = gty.dataset.gty, keep = { id: it.id, t: it.t };
+      const nt = gty.dataset.gty, keep = { id: it.id, t: it.t }; if (gs.draft === it) { gs.touched = true; keep.rar = it.rar; }
       if (it.done && nt === "once") keep.done = it.done;
       Object.keys(it).forEach((k) => delete it[k]); Object.assign(it, keep, blankFor(nt, keep.t, null));
       LOG = LOG.filter((x) => !(x.k === "goal" && x.gid === it.id && !it.done)); saveLog();
@@ -1767,7 +1771,7 @@ window.ORDO_START = function () {
       unDone(it); gsAfter(it); return;
     }
     const ptog = e.target.closest("[data-ptog]");
-    if (ptog) { togglePart(gs.kind, gs.key, it.id, ptog.dataset.ptog); return; }
+    if (ptog) { if (gs.draft === it) return; togglePart(gs.kind, gs.key, it.id, ptog.dataset.ptog); return; }
     const prm = e.target.closest("[data-prm]");
     if (prm) { it.parts = it.parts.filter((p) => p.id !== prm.dataset.prm); gsAfter(it); return; }
     if (act === "once") {
@@ -1803,11 +1807,23 @@ window.ORDO_START = function () {
     }
   });
   on("gSheet", "change", (e) => {
-    if (!gs || !gs.id) return;
-    const P = per(gs.kind, gs.key), it = P.items.find((i) => i.id === gs.id); if (!it || P.res) return;
+    if (!gs || (!gs.id && !gs.draft)) return;
+    const P = per(gs.kind, gs.key), it = gs.draft || P.items.find((i) => i.id === gs.id); if (!it || (P.res && !gs.draft)) return;
     if (e.target.id === "gsTarget") { const v = numIn(e.target.value); if (v > 0) { it.target = v; if (tyOf(it) === "vows") unDone(it); gsAfter(it); } return; }
     const pc = e.target.closest("[data-pcur]");
     if (pc) { const p = it.parts.find((x) => x.id === pc.dataset.pcur); const v = numIn(pc.value); if (p) { p.cur = v || 0; if (pagesPart(p) && p.pfrom && window.ORDO_DAY) { const [a, b] = periodOf(gs.key); p.pbase = Math.max(0, p.cur - window.ORDO_DAY.periodPages(p.pfrom > a ? p.pfrom : a, b)); } p.done = partDone(p) ? (p.done || todayKey()) : null; gsAfter(it); } }
+  });
+  /* чернетка нової цілі: назва пишеться — тип і число вгадуються (поки тип не вибрано вручну), джерело даних підказується за назвою */
+  let gsGuessT = 0;
+  on("gSheet", "input", (e) => {
+    if (!gs || !gs.draft || e.target.id !== "gsNewT") return;
+    const d = gs.draft; d.t = e.target.value;
+    clearTimeout(gsGuessT); gsGuessT = setTimeout(() => {
+      if (!gs || gs.draft !== d) return;
+      if (!gs.touched) { const g = guess(d.t || ""), keep = { id: d.id, t: d.t, rar: d.rar };
+        if (g.type !== tyOf(d) || ((g.type === "count" || g.type === "measure" || g.type === "vows") && g.target && g.target !== d.target)) { Object.keys(d).forEach((k) => delete d[k]); Object.assign(d, keep, blankFor(g.type, keep.t, null)); } }
+      renderGoalSheet();
+    }, 450);
   });
   on("gSheet", "keydown", (e) => {
     if (e.key !== "Enter" || !gs) return;

@@ -2522,7 +2522,10 @@ window.ORDO_START = function () {
     if (e.data.type === "ordo-call") pendingCall();
     if (e.data.type === "ordo-open" && e.data.url) openCall(e.data.url);            // старий service worker
   });
-  window.ORDO_API = { pendingCall, D, FX, streak, nextMilestone, todayKey, daysWord, logPush: (e) => { logPush(e); if (TAB === "stats") renderStats(); },
+  /* 30.11.2026: живі цифри протоколу — для «мій протокол» в офіцера */
+  const protoStats = (id) => { const v = vowById(id); if (!v) return null; const s = streak(v), nm = nextMilestone(s), f = faith30(v);
+    return { streak: s, best: bestOf(v), next: nm, left: nm ? nm - s : 0, clean30: f.n, all30: f.all, fell30: f.fell, breaks: oversIn(v), win: v.window ? { used: windowsUsed(v), limit: v.window.limit } : null }; };
+  window.ORDO_API = { pendingCall, D, FX, streak, nextMilestone, todayKey, daysWord, protoStats, logPush: (e) => { logPush(e); if (TAB === "stats") renderStats(); },
     dayState, tab: () => TAB, renderTreasury, showTab, renderStats, dragDismiss, scrimFollow, queueBusy: () => queueBusy,
     openVow: (id) => { if (vowById(id)) openSheet(id); }, openMark: (id) => openMark(id), mealVow, mealInfo, renderBoard,
     goalsSync: () => { settleAll(); updateGoalsDot(); if (TAB === "goals") renderGoals(); } };

@@ -291,9 +291,8 @@
         <h2 class="kc__name">${esc(e.name || "")}</h2><p class="kc__title">${esc(e.title || "")}</p>${e.bio ? `<p class="kc__bio">${esc(e.bio)}</p>` : ""}
         ${e.motto ? `<blockquote class="kc__motto">«${esc(e.motto)}»</blockquote>` : ""}${stat ? `<p class="kc__stat">${stat}</p>` : ""}
         ${e.sign ? `<h3 class="kc__h">Знак</h3><p class="kc__p">${esc(e.sign)}</p>` : ""}
-        ${(() => { const td = new Date(), tk = `${td.getFullYear()}-${String(td.getMonth() + 1).padStart(2, "0")}-${String(td.getDate()).padStart(2, "0")}`;     /* 30.11.2026: біографія відкривається поступово (рядки з from) */
-          const ab = (e.about || []).filter((x) => typeof x === "string" || !x.from || x.from <= tk).map((x) => (typeof x === "string" ? x : x.t)), more = (e.about || []).length - ab.length;
-          return ab.length ? `<h3 class="kc__h">Досьє</h3>${ab.map((t) => `<p class="kc__p">${esc(t)}</p>`).join("")}${more ? `<p class="kc__p kc__more">ще ${more} ${more === 1 ? "рядок" : "рядки"} досьє відкриються згодом</p>` : ""}` : ""; })()}
+        ${(() => { const L = lifeOf(e), h = lifeHeard(e), ab = [typeof e.about[0] === "string" ? e.about[0] : (e.about[0] || {}).t].filter(Boolean).concat(L.filter((c, i) => h.includes(i)).map((c) => c.bio)), more = L.length - L.filter((c, i) => h.includes(i)).length;     /* досьє: перший рядок + те, що сам розповів */
+          return ab.length ? `<h3 class="kc__h">Досьє</h3>${ab.map((t) => `<p class="kc__p">${esc(t)}</p>`).join("")}${more ? `<p class="kc__p kc__more">ще ${more} ${more === 1 ? "сторінка" : more < 5 ? "сторінки" : "сторінок"} досьє — розпитай сам</p>` : ""}` : ""; })()}
         ${hasArch(id) ? `<button class="kc__arch btn btn--line" type="button">Його слова тобі · ${window.ORDO_DAY.archiveFor(id).length}</button>` : ""}
         <button class="kc__back btn btn--ghost" type="button">Повернутись</button>
       </div><button class="kc__x" type="button" aria-label="Закрити"><svg><use href="#i-x"/></svg></button>`;
@@ -527,13 +526,16 @@
     else if (k.talks && k.talks.length && Math.random() < 0.3) {          // інколи офіцер сам заводить розмову
       const t = fresh("talk." + vowId, k.talks, 3); if (!(await runDialog(t.v))) return;
     } else lead = fresh("keeper." + vowId, k.lines, 6).v;
+    const MN = Object.assign({ proto: "Як мій протокол?", life: "Розкажи про себе", gain: "Що мені дає цей стрік?", tale: "Розкажи історію", talk: "Поговорімо", arch: "Що ти мені казав", line: "Ще слово", bye: "Дякую" }, k.menu || {});
     for (;;) {
       const opts = [];
-      if (k.gains && k.gains.length) opts.push(["gain", "Що мені дає цей стрік?"]);
-      if (k.tales && k.tales.length) opts.push(["tale", "Розкажи історію"]);
-      if (k.talks && k.talks.length) opts.push(["talk", "Поговорімо"]);
-      if (hasArch(vowId)) opts.push(["arch", "Що ти мені казав"]);
-      opts.push(["line", "Ще слово, пілоте"], ["bye", "Дякую, пілоте"]);
+      if (k.proto) opts.push(["proto", MN.proto]);
+      if (lifeNext(k)) opts.push(["life", MN.life]);
+      if (k.talks && k.talks.length) opts.push(["talk", MN.talk]);
+      if (k.tales && k.tales.length) opts.push(["tale", MN.tale]);
+      if (k.gains && k.gains.length) opts.push(["gain", MN.gain]);
+      if (hasArch(vowId)) opts.push(["arch", MN.arch]);
+      opts.push(["line", MN.line], ["bye", MN.bye]);
       const i = await ask(lead || pick(MENU_Q), opts.map((o) => o[1]), "hall__acts--list"); lead = null;
       if (i === "closed") return;
       const what = opts[i][0];
@@ -541,6 +543,8 @@
       if (what === "line") { lead = fresh("keeper." + vowId, k.lines, 6).v; continue; }
       let ok = true;
       if (what === "gain") ok = await tellGain(v, k);
+      if (what === "proto") ok = await protoTalk(v, k);
+      if (what === "life") { ok = await lifeTalk(k); if (ok) show({ id: vowId, icon: v.icon }); }
       if (what === "tale") ok = await runDialog(fresh("tale." + vowId, k.tales, 3).v);
       if (what === "talk") ok = await runDialog(fresh("talk." + vowId, k.talks, 3).v);
       if (what === "arch") ok = await archiveMenu(vowId);
@@ -548,6 +552,30 @@
       if ((what === "tale" || what === "talk") && Math.random() < 0.08) await keeperChest(vowId, k);   // зрідка після історії — контейнер від офіцера (не частіше разу на день)
     }
   }
+  /* 30.11.2026: «мій протокол» — офіцер про свій протокол і живий коментар до прогресу; «розкажи про себе» — розділи життя (відкривають досьє) */
+  const fillT = (t, o) => String(t || "").replace(/\{(\w+)\}/g, (_, x) => (o[x] != null ? o[x] : ""));
+  async function protoTalk(v, k) {
+    const P = k.proto, st = API().protoStats ? API().protoStats(v.id) : null; if (!P || !st) return true;
+    const dw = (n) => (API().daysWord ? API().daysWord(n) : "днів"), o = Object.assign({}, st, { dw: dw(st.streak), name: v.name });
+    if ((await say(fillT(P.about, o))) === "closed") return false;
+    const facts = `Зараз ${st.streak} ${dw(st.streak)}, рекорд ${st.best}.${st.next ? ` До віхи ${st.next} — ${st.left} ${dw(st.left)}.` : ""} За 30 діб: ${st.clean30} з ${st.all30} чистих${st.breaks ? `, зривів цього місяця: ${st.breaks}` : ""}.${st.win ? ` Вікна місяця: ${st.win.used} з ${st.win.limit}.` : ""}`;
+    if ((await say(facts)) === "closed") return false;
+    const mood = st.streak === 0 || (st.fell30 && st.streak < 7) ? "fall" : st.next && st.left <= Math.max(3, Math.round(st.next * 0.1)) ? "near" : st.streak >= 30 ? "strong" : "steady";
+    const L = P[mood] || P.steady || []; const t = Array.isArray(L) ? L[Math.floor(Math.random() * L.length)] : L;
+    return t ? (await say(fillT(t, o))) !== "closed" : true;
+  }
+  const lifeKey = (k) => "ordo.hall.life." + (k.who || "x");
+  const lifeHeard = (k) => { try { return JSON.parse(localStorage.getItem(lifeKey(k)) || "[]"); } catch (e) { return []; } };
+  const lifeOf = (k) => ((D().LIFE || {})[k.who] || []);
+  const lifeNext = (k) => { const h = lifeHeard(k); return lifeOf(k).find((c, i) => !h.includes(i)) ? true : false; };
+  async function lifeTalk(k) {
+    const L = lifeOf(k), h = lifeHeard(k), i = L.findIndex((c, j) => !h.includes(j)); if (i < 0) return true;
+    if (!(await runDialog(L[i]))) return false;
+    h.push(i); try { localStorage.setItem(lifeKey(k), JSON.stringify(h)); } catch (e) {}
+    try { window.dispatchEvent(new Event("storage")); } catch (e) {}
+    return (await say(`Досьє оновлено: ${L[i].bio}`)) !== "closed";
+  }
+  window.ORDO_HALL_LIFE = { heard: lifeHeard, of: lifeOf };
   async function keeperChest(vowId, k) {
     const GD = window.ORDO_GOLD, A = API(), day = A.todayKey ? A.todayKey() : new Date().toISOString().slice(0, 10);
     if (!GD || !GD.freeChest || GD.chestUsed("talk:" + day) || (GD.chestOk && !GD.chestOk())) return;
@@ -647,9 +675,10 @@
       const goalsK = (() => { const E = D().ENTRY_EARLY || {}, G = (() => { try { return JSON.parse(localStorage.getItem("ordo.goals") || "{}"); } catch (e) { return {}; } })();
         return Object.keys(E).map((x) => x.split(":")).find(([kd, k]) => kd === "m" && !(((G.m || {})[k] || {}).items || []).length) || null; })();
       const MN = ["січень", "лютий", "березень", "квітень", "травень", "червень", "липень", "серпень", "вересень", "жовтень", "листопад", "грудень"];
-      const o = (goalsK ? [["goals", `Визначити цілі на ${MN[+goalsK[1].slice(5) - 1]}`]] : []).concat(tales.length ? [["tale", "Розкажи історію"]] : []).concat(hasArch("supreme") ? [["arch", "Твої слова для мене"]] : []).concat([["bye", "Дякую, Командоре"]]);
+      const o = (goalsK ? [["goals", `Визначити цілі на ${MN[+goalsK[1].slice(5) - 1]}`]] : []).concat(lifeNext(K.supreme) ? [["life", (K.supreme.menu || {}).life || "Розкажіть про себе"]] : []).concat(tales.length ? [["tale", "Розкажи історію"]] : []).concat(hasArch("supreme") ? [["arch", "Твої слова для мене"]] : []).concat([["bye", "Дякую, Командоре"]]);
       const i = await ask(pick(MENU_Q), o.map((x) => x[1]), o.length > 2 ? "hall__acts--list" : "hall__acts--row");
       if (i === "closed") return;
+      if (o[i][0] === "life") { if (!(await lifeTalk(K.supreme))) return; show(SUPREME); continue; }
       if (o[i][0] === "goals") { try { localStorage.setItem("ordo.k.entryGo", JSON.stringify(Date.now())); localStorage.removeItem("ordo.k.entryAsk"); } catch (e) {} close(); setTimeout(() => document.dispatchEvent(new Event("visibilitychange")), 600); return; }
       if (o[i][0] === "tale") { if (!(await runDialog(fresh("tale.supreme", tales, 4).v))) return; continue; }
       if (o[i][0] === "arch") { if (!(await archiveMenu("supreme"))) return; show(SUPREME); continue; }

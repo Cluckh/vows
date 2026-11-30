@@ -2412,3 +2412,8 @@ body::after{opacity:.9;background-image:
 .sty-tl li.is-on::before{background:#fff;box-shadow:0 0 10px #8fd0ff}
 .sty-tl b{display:block;font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;color:var(--gold-2);font-weight:500}
 .sty-tl span{font-size:13px;color:var(--ash);line-height:1.4}
+/* табличка персонажа в залі: читається на будь-якому фоні */
+.hall__plate{padding:8px 16px 10px;border-radius:14px;background:radial-gradient(120% 140% at 50% 50%,rgba(3,5,11,.72),rgba(3,5,11,.35) 70%,transparent);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.hall__plate b{text-shadow:0 2px 8px rgba(0,0,0,.9)}
+.hall__plate span{text-shadow:0 1px 6px rgba(0,0,0,.9)}
+.hall__plate em{color:#d6e4f7!important;opacity:1!important;text-shadow:0 1px 6px rgba(0,0,0,1),0 0 2px rgba(0,0,0,.9)}

@@ -22,7 +22,7 @@
     return `${t.getFullYear()}-W${p2(1 + Math.round(((t - w1) / 864e5 - 3 + ((w1.getDay() + 6) % 7)) / 7))}`; };
   const fx = (s) => { const A = API(); if (A.FX) { if (A.FX.play) A.FX.play(s); if (A.FX.buzz) A.FX.buzz(s === "yes" ? "medium" : "light"); } };
 
-  const START = "2026-12-01";                                  // нова епоха «Стали» (30.11.2026): кредити, жетони, обладнання й виведення — з нуля від 1 грудня (раніше: 21.11, 8.11)
+  const START = "2026-12-01";                                  // нова епоха «Сталої» (30.11.2026): кредити, жетони, обладнання й виведення — з нуля від 1 грудня (раніше: 21.11, 8.11)
   const START_T = Date.parse(START + "T00:00:00+02:00") / 1000;
   const RN = { common: "звичайна", rare: "рідкісна", legend: "легендарна", myth: "міфічна", sing: "сингулярна" };
   const DROP = { rare: 0.15, legend: 0.4, myth: 1, sing: 1 };          // шанс обладнання за виконаний квест
@@ -256,7 +256,7 @@
       Object.keys(G.own).forEach((id) => { const to = MV[id]; if (to && relic(to)) { if (!G.own[to]) G.own[to] = { at: Date.now(), src: `перековано: ${id}` }; delete G.own[id]; } else if (!relic(id)) delete G.own[id]; });
       const had = Object.keys(G.own || {}).length > 0; G.eq = []; G.eqAt = had ? Date.now() : 0; G.v2 = 1; G.starter = 1; ch = true;     // 26.11: порожній пристрій — eqAt 0, щоб не «зняти» обладнання на інших
     }
-    /* 30.11.2026: нова епоха «Стали» — рівні з нуля (досвід з 1.12), обладнання знято; старі предмети лишаються в даних, але їх нема серед нових (RELICS) */
+    /* 30.11.2026: нова епоха «Сталої» — рівні з нуля (досвід з 1.12), обладнання знято; старі предмети лишаються в даних, але їх нема серед нових (RELICS) */
     if (!G.s2) { G.s2 = 1; G.lv = 1; G.ri = 0; G.eq = []; G.eqAt = Date.now(); G.starter = 1; ch = true; }
     if (!G.starter) { G.starter = 1; const r = grant("ring", "посвята"); if (r) reveals.push(Object.assign(r, { why: "Дар Командора Сольвейг — на початок шляху з реліквіями" })); ch = true; }
     ledger().forEach((x) => {
@@ -438,7 +438,7 @@
   const artKey = (key) => ART[key] || null;
   /* повторний запит — наверх черги: те, що екран показує зараз, вантажиться першим */
   function want(keys) { let n = 0; keys.forEach((k) => { if (k && !ART[k]) { if (WANT.has(k)) WANT.delete(k); else n++; WANT.add(k); } }); if (n) { clearTimeout(wantT); const go = () => { if (artBusy) wantT = setTimeout(go, 800); else loadArts(); }; wantT = setTimeout(go, 500); } }
-  /* 30.11.2026: нова епоха — арти медалей, звань, хроніки, крамниці, сцен і обладнання в стилі «Стали» (ключ «s2…»);
+  /* 30.11.2026: нова епоха — арти медалей, звань, хроніки, крамниці, сцен і обладнання в стилі «Сталої» (ключ «s2…»);
      медалі, отримані до 1.12 (Feats of Strength сезону Ордену), лишаються зі старим артом («ach0» → давній «ach») */
   const S2K = new Set(["ach", "rank", "chron", "shop", "scene", "relic"]);
   const pastAch = (id) => { const A = LS.get("ordo.ach", {}) || {}; return !!(A[id] && A[id] < "2026-12-01"); };
@@ -446,7 +446,7 @@
   const wantAch = (ids) => want(ids.map((id) => (pastAch(id) ? "ach0:" : "ach:") + id));
   const artName = (kind0, id) => { const kind = kind0 === "ach0" ? "ach" : S2K.has(kind0) ? "s2" + kind0 : kind0; let h = 2166136261; const s = kind + ":" + id; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16).padStart(8, "0"); };
   let artBusy = false;
-  const SCENES = ["chest", "chestc", "shop", "treasury", "levelup", "night", "weekchest", "seal", "sealx"];     // seal / sealx — ціла й розбита пломба присяги (з 24.11)
+  const SCENES = ["chest", "chestc", "shop", "treasury", "levelup", "night", "weekchest", "fp", "fpx"];     // seal / sealx — ціла й розбита пломба присяги (з 24.11)
   const scene = (n) => ART["scene:" + n] || null;
   /* звідки арти: з бази (Storage, з 20.11.2026); без входу в базу — зашифровані файли приватного сховища на GitHub, як раніше */
   const CLA = () => window.ORDO_CLOUD && window.ORDO_CLOUD.active() && window.ORDO_CLOUD.artBlob ? window.ORDO_CLOUD : null;

@@ -291,7 +291,9 @@
         <h2 class="kc__name">${esc(e.name || "")}</h2><p class="kc__title">${esc(e.title || "")}</p>${e.bio ? `<p class="kc__bio">${esc(e.bio)}</p>` : ""}
         ${e.motto ? `<blockquote class="kc__motto">«${esc(e.motto)}»</blockquote>` : ""}${stat ? `<p class="kc__stat">${stat}</p>` : ""}
         ${e.sign ? `<h3 class="kc__h">Знак</h3><p class="kc__p">${esc(e.sign)}</p>` : ""}
-        ${(e.about || []).length ? `<h3 class="kc__h">Хто він</h3>${e.about.map((t) => `<p class="kc__p">${esc(t)}</p>`).join("")}` : ""}
+        ${(() => { const td = new Date(), tk = `${td.getFullYear()}-${String(td.getMonth() + 1).padStart(2, "0")}-${String(td.getDate()).padStart(2, "0")}`;     /* 30.11.2026: біографія відкривається поступово (рядки з from) */
+          const ab = (e.about || []).filter((x) => typeof x === "string" || !x.from || x.from <= tk).map((x) => (typeof x === "string" ? x : x.t)), more = (e.about || []).length - ab.length;
+          return ab.length ? `<h3 class="kc__h">Досьє</h3>${ab.map((t) => `<p class="kc__p">${esc(t)}</p>`).join("")}${more ? `<p class="kc__p kc__more">ще ${more} ${more === 1 ? "рядок" : "рядки"} досьє відкриються згодом</p>` : ""}` : ""; })()}
         ${hasArch(id) ? `<button class="kc__arch btn btn--line" type="button">Його слова тобі · ${window.ORDO_DAY.archiveFor(id).length}</button>` : ""}
         <button class="kc__back btn btn--ghost" type="button">Повернутись</button>
       </div><button class="kc__x" type="button" aria-label="Закрити"><svg><use href="#i-x"/></svg></button>`;

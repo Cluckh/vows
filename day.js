@@ -57,6 +57,8 @@
     S.tasks = S.tasks || {}; S.log = S.log || {}; S.wake = S.wake || {}; S.sleep = S.sleep || {}; S.night = S.night || {}; S.journal = S.journal || {};
     Q = LS.get("ordo.quests", null); if (!Q || typeof Q !== "object") Q = {};
     Q.list = Q.list || []; Q.clock = Q.clock || {}; Q.trig = Q.trig || [];
+    /* 30.11.2026: нова епоха — запропоновані й активні квести Ордену знято (в даних лишаються як void з позначкою s2void) */
+    if (!Q.s2) { Q.list.forEach((q) => { if (q.st === "active" || q.st === "offer") { q.st = "void"; q.s2void = 1; } }); Q.s2 = 1; }
     Object.keys(QST).forEach((k) => delete QST[k]); Q.list.forEach((q) => { QST[q.id] = q.st; }); QST.__ready = 1;
     X = LS.get("ordo.xp", null); if (!X || typeof X !== "object") X = {};
     X.e = X.e || {};
@@ -906,7 +908,7 @@
     const F = faithIdx();          // шлях повернення: кожен вірний день із семи після зриву
     for (let k = XP_START_DAY; k < t0; k = add(k, 1)) {
       if (!faithful(F, k)) continue;
-      for (let i = 1; i <= 7; i++) if (F.all.has(add(k, -i))) { X.e[`rt:${k}`] = { d: k, xp: 3, src: "vow", why: `шлях повернення, день ${i}` }; break; }
+      for (let i = 1; i <= 7; i++) if (F.all.has(add(k, -i))) { X.e[`rt:${k}`] = { d: k, xp: 3, src: "vow", why: `повернення на курс, доба ${i}` }; break; }
     }
   }
   /* ПЕРЕНОСИ (з 23.11.2026, власник: «3 переноси зривають ідеальність»): ручні переноси справ рахуються за тижнем дня, З ЯКОГО перенесли,
@@ -1141,7 +1143,7 @@
   const lvGold = (L) => ECON.lvGold(L);
   const chapterOf = (L) => (D().CHRONICLE || []).find((c) => c.pages && c.pages[L]) || null;
   /* групи нагород у Журналі; старі без g — за префіксом */
-  /* 30.11.2026: новий сезон «Стали». Нагороди, отримані до 1.12, — Feats of Strength сезону Ордену (зі старою назвою);
+  /* 30.11.2026: новий сезон «Сталої». Нагороди, отримані до 1.12, — Feats of Strength сезону Ордену (зі старою назвою);
      неотримані — з новими назвами; плюс нагороди експедиції (g: "x"), що рахуються лише від 1.12 */
   const S2 = "2026-12-01";
   const FEATS_N = {"first": "Перший крок", "t50": "Півсотні справ", "t200": "Двісті справ", "t500": "Пʼятсот справ", "pd1": "Чистий день", "pd7": "Тиждень без огріхів", "pd30": "Місяць залізної волі", "early": "Ранній птах", "ch14": "Звичка", "ch30": "Друга натура", "qr": "Перше доручення", "ql": "Легенда", "qm": "Міф", "q10": "Мандрівний лицар", "f10": "Десять вірних днів", "f50": "Пів сотні вірних", "f100": "Сто днів вірності", "f365": "Рік вірності", "rise": "Друге дихання", "fmon": "Місяць без падінь", "j1": "Перша сповідь", "j30": "Літописець себе", "j100": "Сто сторінок душі", "gym10": "Зброярня", "gym50": "Залізний брат", "lv10": "Лицар Хреста", "lv16": "Командор", "mo1": "Вислухав", "mo15": "Уважний брат", "mo50": "Довірений", "mgift": "Дари братів", "mleg": "Свідок легенди", "mmyth": "Бачив видіння", "ml1": "Чесний стіл", "mlg7": "Тиждень по голоду", "mlg30": "Стіл Амвросія", "ml60": "Літопис столу", "sl7": "Сім ранків", "sl30": "Сторож свого сну", "sl100": "Сто світанків", "siren": "Під небом тривоги", "pg100": "Сто сторінок", "pg1k": "Тисяча сторінок", "bk1": "Дочитано", "bk5": "Книжник", "st10": "Десять тисяч", "st10x": "Мандрівник", "st15": "Марш Северина", "qf": "Блискавка", "qf5": "Швидка рука", "qch": "Ланцюг подій", "gp1": "Новий рекорд", "gp10": "Десять рекордів", "gmon": "План місяця", "g100": "Сотня залів", "cd10": "Серце воїна", "gm1": "Перший трофей", "gm5": "Зал трофеїв", "gm10": "Колекціонер світів", "rd12": "Рік читача", "pk10k": "Десять тисяч роздач", "pk100k": "Сто тисяч", "pk500k": "Пів мільйона", "pkday": "Марафон за столом", "sc7": "Тиха голова", "sc30": "Господар уваги", "du30": "Сова-учень", "du100": "Поліглот Ордену", "loh1": "Руки на щиті", "reb1": "Відродження", "pw1": "Ідеальний тиждень", "pw4": "Залізний місяць", "gear5": "У повному обладунку", "ex1": "Вигнання відбуто", "cdi10": "Серце в ритмі", "md10": "Тиша всередині", "md50": "Спокійне серце", "md100": "Сто тиш", "wt10": "Ваги не брешуть", "wt3": "Мінус три", "wt6": "Новий обладунок", "zz7": "Сон воїна", "zz30": "Відпочилий лицар", "gl1": "Перша ціль", "gl10": "Десять цілей", "gl50": "Стратег", "gw1": "Чесна платня", "gw10": "Скарбник"};
@@ -1158,7 +1160,7 @@
     { id: "s2sing", g: "x", ic: "dream", tier: "sing", n: "Сингулярність", h: "Пройти сингулярну місію чи подію", ok: (c) => c.qd("sing") >= 1 || c.singH >= 1, xp: 1000, rar: "sing" },
     { id: "s2launch", g: "x", ic: "bolt", tier: "myth", n: "Старт!", h: "Пройти передстартову підготовку й вилетіти з Землі", ok: (c) => c.s2launch >= 1, xp: 800, rar: "myth" }
   );
-  const ACH_G = [["x", "Експедиція «Стали»"], ["d", "Справи"], ["q", "Квести"], ["v", "Вірність"], ["b", "Доповідь, тіло, звання"], ["w", "Слова офіцерів"], ["m", "Трапеза"], ["s", "Ранки й ночі"], ["r", "Читання"], ["f", "Кроки"], ["a", "Спортвідсік"], ["l", "Бібліотека"], ["p", "Покер"], ["e", "Екран і розум"], ["h", "Тіло й сон"], ["o", "Цілі й трюм"]];
+  const ACH_G = [["x", "Експедиція «Сталої»"], ["d", "Справи"], ["q", "Квести"], ["v", "Вірність"], ["b", "Доповідь, тіло, звання"], ["w", "Слова офіцерів"], ["m", "Трапеза"], ["s", "Ранки й ночі"], ["r", "Читання"], ["f", "Кроки"], ["a", "Спортвідсік"], ["l", "Бібліотека"], ["p", "Покер"], ["e", "Екран і розум"], ["h", "Тіло й сон"], ["o", "Цілі й трюм"]];
   const achG = (a) => a.g || (/^(first|t\d|pd|early|ch)/.test(a.id) ? "d" : /^q/.test(a.id) ? "q" : /^(f\d|rise|fmon)/.test(a.id) ? "v" : "b");
   /* 26.10 — день тестів: досвід і кредити тестових сцен та медалі «Слів офіцерів», здобуті на них, не рахуються (і при злитті — boot.js) */
   const TEST_DAY = "2026-10-26", isTestMo = (id) => /^(t\d?-|test-)/.test(id || "");
@@ -2170,8 +2172,8 @@
         ${nightOpen ? `<ul class="dy-tips dy-tips--night">${tips.map((x) => `<li>${x}</li>`).join("")}</ul>` : ""}`;
     }
     const cb = k === today() ? comeback() : null;
-    if (cb) h += `<div class="dy-ret"><span class="dy-ret__t">Шлях повернення</span><span class="dy-ret__pips">${[1, 2, 3, 4, 5, 6, 7].map((i) => `<i class="${i <= cb.n ? "is-on" : ""}"></i>`).join("")}</span>
-      <span class="dy-ret__s">${cb.today ? "новий стрік почнеться завтра — тримай перший день" : `день ${cb.n + 1} з 7 · новий стрік уже росте`}</span></div>`;
+    if (cb) h += `<div class="dy-ret"><span class="dy-ret__t">Повернення на курс</span><span class="dy-ret__pips">${[1, 2, 3, 4, 5, 6, 7].map((i) => `<i class="${i <= cb.n ? "is-on" : ""}"></i>`).join("")}</span>
+      <span class="dy-ret__s">${cb.today ? "після зриву: 7 чистих діб — і корабель знову на курсі. Перша доба — завтра" : `доба ${cb.n + 1} з 7 без зривів · +3 досвіду щодня · на 7-й — медаль «Друге дихання»`}</span></div>`;
     /* справа «зал» на цей день; якщо відкрита лише кардіо — картка каже про кардіо, а не про план силового дня (і кнопка веде туди ж) */
     const gymLeft = ({ t, r }) => isGym(t) && !isWin(stOf(t, r, k)) && stOf(t, r, k) !== "moved" && stOf(t, r, k) !== "cancel";
     const gymT = its.find((x) => gymLeft(x) && !CARDIO_RE.test(x.t.t || "")) || its.find(gymLeft);
@@ -2953,7 +2955,7 @@
     const lv = levelOf(totalXP()), p = Math.min(1, (lv.xp - lv.from) / (lv.to - lv.from));
     const last14 = []; for (let i = 13; i >= 0; i--) { const k = add(today(), -i); last14.push({ k, xp: Object.values(X.e).filter((e) => e.d === k).reduce((a, e) => a + e.xp, 0) }); }
     const mx = Math.max(50, ...last14.map((x) => x.xp));
-    const qn = (r) => Q.list.filter((q) => q.st === "done" && q.rar === r).length;
+    const qn = (r) => Q.list.filter((q) => q.st === "done" && q.rar === r && (q.end || "") >= "2026-11-30").length;
     const vowMedals = (D().VOWS || []).map((v) => { const s = API().streak ? API().streak(v) : 0; const tiers = [30, 90, 180, 365].filter((n) => s >= n); return tiers.length ? { v, n: tiers[tiers.length - 1] } : null; }).filter(Boolean);
     let h = `<section class="st-sec dy-glory"><div class="st-h">Імпульс</div>
       <div class="dy-g__top">${emblem(lv.ri, "em--big")}<div><b class="dy-g__rank">${esc(lv.rank.name)}</b><span class="dy-g__lv">рівень ${lv.L} · ${fmtN(lv.xp)} досвіду</span>
@@ -2973,7 +2975,7 @@
     if (vowMedals.length) h += `<div class="dy-ach__g"><span>Пломби протоколів</span><em>${vowMedals.length}</em></div>`;
     h += vowMedals.map((m) => `<div class="dy-a is-on dy-a--vow"><svg><use href="#i-${m.v.icon}"/></svg><b>${esc(m.v.name)} · ${m.n}</b><span>пломба протоколу</span></div>`).join("");
     h += `</div><div class="st-h st-h--sub">Шлях звань</div><ol class="dy-ranks">${RANKS.map((r, i) => `<li class="${i < lv.ri ? "is-past" : i === lv.ri ? "is-on" : ""}" data-rank="${i}" role="button">${rankFace(i)}<b>${esc(r.name)}</b><span>з ${r.lv}-го</span></li>`).join("")}</ol>`;
-    const done = Q.list.filter((q) => q.st === "done").slice(-6).reverse();
+    const done = Q.list.filter((q) => q.st === "done" && (q.end || "") >= "2026-11-30").slice(-6).reverse();
     if (done.length) h += `<div class="st-h st-h--sub">Хроніка квестів</div><ul class="dy-qlog">${done.map((q) => `<li class="dy-q--${q.rar}"><b><i class="dy-qlog__ok">✓</i>${esc(q.t)}</b><span>${human(q.end)} · ${qRew(q)}</span></li>`).join("")}</ul>`;
     return h + `</section>`;
   }
@@ -3043,7 +3045,7 @@
     return (K[L.from] || {}).name || "Командор";
   }
   function letterCard(k) {
-    const L = letterFor(k); if (!L) return "";
+    const L = letterFor(k); if (!L || L.id <= "2026-11-30") return "";          // листи Ордену — лише в Архіві Ордену (Журнал)
     const kind = ltKind(L), what = kind === "month" ? "звіт місяця" : kind === "week" ? "звіт тижня" : "лист";
     if (ltRead(L.id)) return `<button type="button" class="dy-letter is-read" data-dletter="${esc(L.id)}"><span>✉</span><b>${esc(L.title || "Лист корабля")}</b><em>${what} · прочитано — перечитати</em></button>`;
     const task = kind ? reviewTask(kind, L.id) : null;

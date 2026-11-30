@@ -414,7 +414,7 @@ window.ORDO_START = function () {
       if (b) { x.broken = b; x.auto = 1; x.mt = Date.now(); ch = true; logPush({ k: "pledge", t: x.t, d: b, st: "broken" }); } });
     if (ch) plSave(P);
   }
-  const plSeal = (broken, cls) => { const G = window.ORDO_GOLD, im = G && G.scene && G.scene(broken ? "sealx" : "seal");
+  const plSeal = (broken, cls) => { const G = window.ORDO_GOLD, im = G && G.scene && G.scene(broken ? "fpx" : "fp");
     return im ? `<img class="pl-seal ${cls || ""}" src="${im}" alt="">` : `<svg class="pl-seal pl-seal--svg${broken ? " is-broken" : ""} ${cls || ""}"><use href="#i-wax"/></svg>`; };
   const plStat = (x) => x.broken ? `зламано ${fmtKey(x.broken)} · тримав ${plDays(x.from || x.d, x.broken) - 1} ${plWord(plDays(x.from || x.d, x.broken) - 1)}` : `${plDays(x.from || x.d, todayKey())} ${plWord(plDays(x.from || x.d, todayKey()))}`;
   function renderPledges() {
@@ -434,11 +434,11 @@ window.ORDO_START = function () {
         ${L.length ? `<ul class="pl-list">${L.map((x) => `<li class="${x.broken ? "is-broken" : ""}">${plSeal(!!x.broken, "pl-seal--big")}<div><p class="pl-t">${esc(x.t)}</p>${x.why ? `<p class="pl-why">${esc(x.why)}</p>` : ""}
           <p class="pl-sig">${esc(x.sig || "")}<span>${fmtKey(x.d)}${x.vow && vowById(x.vow) ? ` · ${esc(vowById(x.vow).name)}` : ""}</span></p><p class="pl-st">${esc(plStat(x))}</p>
           <div class="pl-acts"><button type="button" data-plhide="${x.id}">${x.hide ? "показувати у вкладці" : "сховати з вкладки"}</button>${x.broken ? "" : `<button type="button" class="is-bad" data-plbreak="${x.id}">зламав</button><button type="button" data-pldel="${x.id}">видалити</button>`}</div></div></li>`).join("")}</ul>`
-          : `<p class="pl-empty">Записка собі з підписом і пломбою. Тримається, поки не зламаєш — а зламану вже не відновиш.</p>`}
+          : `<p class="pl-empty">Записка собі, підтверджена відбитком пальця. Тримається, поки не зламаєш — а зламану вже не відновиш.</p>`}
         <div class="pl-new"><textarea class="dy-in" id="plT" rows="2" maxlength="200" placeholder="присяга — коротко, твоїми словами"></textarea>
           <div class="pl-row"><input class="dy-in" id="plS" maxlength="40" placeholder="підпис" value="${esc(sig)}">
           <select class="dy-in" id="plV"><option value="">без протоколу</option>${D.VOWS.map((v) => `<option value="${v.id}">ламається з протоколом: ${esc(v.name)}</option>`).join("")}</select></div>
-          <button type="button" class="btn btn--gold" data-pladd="1">Поставити пломбу</button></div>
+          <button type="button" class="btn btn--gold" data-pladd="1">Прикласти палець</button></div>
         <button type="button" class="btn btn--ghost" data-plclose="1">Закрити</button></div>`;
     };
     m.onclick = (e) => {
@@ -453,7 +453,7 @@ window.ORDO_START = function () {
           draw(); requestAnimationFrame(() => m.classList.add("open")); });
         return; }
       if (b) { const x = P.list[b.dataset.plbreak]; if (!x || x.broken) return;
-        if (!confirm(`Зламати присягу «${x.t}»? Назад її не повернеш — пломба лишиться розбитою.`)) return;
+        if (!confirm(`Зламати присягу «${x.t}»? Назад її не повернеш — відбиток лишиться перекресленим.`)) return;
         x.broken = todayKey(); x.mt = Date.now(); plSave(P); logPush({ k: "pledge", t: x.t, d: x.broken, st: "broken" }); FX.play("no", true); FX.buzz("heavy"); draw(); renderPledges(); return; }
       if (e.target.closest("[data-pladd]")) {
         const t = ($("plT").value || "").trim(), sg = ($("plS").value || "").trim(), v = $("plV").value || null; if (!t) { $("plT").focus(); return; }
@@ -576,7 +576,7 @@ window.ORDO_START = function () {
   /* ---- рідкісні знаки дня ---- */
   function daySigns() {
     const signs = [], marks = [100, 50, 30, 10, 3, 1];
-    /* 30.11.2026: брифінг «Стали» — щоранку етап подорожі: доба етапу й сюжетні місії */
+    /* 30.11.2026: брифінг «Сталої» — щоранку етап подорожі: доба етапу й сюжетні місії */
     { const STY = window.ORDO_STORY, p = STY && STY.period ? STY.period() : null;
       if (p) { const dd = (a, b) => Math.round((Date.parse(b + "T12:00:00") - Date.parse(a + "T12:00:00")) / 864e5), t0 = todayKey(), from = p.id === "p0" ? "2026-12-01" : p.from;
         const G = (window.ORDO_DATA.STORY.gates || []).find((g) => g.period === p.id), g = G && STY.gate ? STY.gate(G.id) : null, pre = t0 < from;
@@ -617,21 +617,17 @@ window.ORDO_START = function () {
       const s = streak(v), nm = nextMilestone(s);
       const prog = nm ? Math.min(100, (s / nm) * 100) : 100;
       const frozen = !!(v.window && todayMark(v));
+      /* 30.11.2026: лаконічно — віха як чіп «◎ 500 · 106 д»; без «ціль» і «вірних» */
+      const ms = nm ? `<span class="oath__ms" title="наступна віха"><i></i>${nm}<em>${nm - s} д</em></span>` : `<span class="oath__ms is-all"><i></i>усі віхи</span>`;
       let sub;
-      if (v.window) {
-        const tail = frozen ? `<span class="oath__frost">сьогодні заморожено</span>` : nm ? `ціль ${nm}` : "усі віхи";
-        sub = `<span class="win" data-mark="${v.id}" role="button" aria-label="Відмітити вікно">${winPill(v)}</span><span class="oath__tail">${tail}</span>`;
-      } else {
-        sub = nm ? `ціль ${nm} · ще ${nm - s} ${daysWord(nm - s)}` : "усі віхи взято";
-      }
-      const f30 = faith30(v);                      // підказка, не головне: лише поки стрік молодий після зриву
-      if (f30.fell && s < 30 && f30.n - s >= 3) sub = (v.window ? sub : nm ? `ще ${nm - s} ${daysWord(nm - s)}` : sub) + ` <span class="oath__faith">· вірних ${f30.n}/${f30.all}</span>`;   // коротко, щоб рядок не переносився: ціль видно зі смуги
+      if (v.window) sub = `<span class="win" data-mark="${v.id}" role="button" aria-label="Відмітити вікно">${winPill(v)}</span>${frozen ? `<span class="oath__frost">сьогодні заморожено</span>` : ms}`;
+      else sub = ms;
       const li = document.createElement("li");
       const btn = document.createElement("div");
       btn.className = "oath" + (frozen ? " oath--frozen" : ""); btn.setAttribute("role", "button"); btn.tabIndex = 0; btn.dataset.id = v.id;
       btn.innerHTML =
         `<span class="oath__icon"><svg><use href="#i-${v.icon}"></use></svg></span>` +
-        `<span class="oath__body"><span class="oath__name">${v.name}</span><span class="oath__sub">${v.alt ? `<em class="oath__alt">${v.alt}</em>` : ""}${sub}</span></span>` +
+        `<span class="oath__body"><span class="oath__name">${v.name}</span><span class="oath__sub">${sub}</span></span>` +
         `<span class="oath__count"><span class="oath__num" data-n="${s}">${s}</span><span class="oath__unit">${daysWord(s)}</span></span>` +
         (D.KEEPERS && D.KEEPERS[v.id] ? `<span class="oath__kp${nf(v.id) ? ` has-news rar-${nf(v.id).rar}` : ""}" data-kp="${v.id}" role="button" aria-label="Покликати офіцера: ${D.KEEPERS[v.id].name}"><svg><use href="#i-helm"></use></svg></span>` : "") +
         `<span class="oath__ring" style="width:${prog}%"></span>`;

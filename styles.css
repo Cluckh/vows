@@ -2384,3 +2384,11 @@ body::after{opacity:.9;background-image:
 .oa-sheet__txt p{font-size:15px;line-height:1.5;color:#eadfc6;margin:10px 0}
 .oa__c{list-style:none;margin:4px 0 8px;padding-left:10px;border-left:2px solid rgba(205,185,138,.3)}
 .oa__c li{font-size:13.5px;color:#cbbd9c;margin:4px 0}
+/* віха протоколу — чіп */
+.oath__ms{display:inline-flex;align-items:center;gap:6px;font-family:var(--f-mono);font-size:11.5px;color:var(--gold-2);letter-spacing:.02em}
+.oath__ms i{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--gold-2);box-shadow:0 0 6px rgba(143,208,255,.6);position:relative}
+.oath__ms i::after{content:"";position:absolute;inset:2px;border-radius:50%;background:var(--gold-2)}
+.oath__ms em{font-style:normal;color:var(--ash-2);padding-left:6px;border-left:1px solid var(--edge)}
+.oath__ms.is-all{color:var(--ash-2)}
+.oath__sub .win+.oath__ms{margin-left:8px}
+.kc__more{font-family:var(--f-mono);font-size:11px;color:var(--ash-2);opacity:.8}

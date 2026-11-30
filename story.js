@@ -55,7 +55,7 @@
       <div class="sty-ship" style="left:${sx}%;top:${sy}%"><i></i><svg viewBox="-3 -3 6 6"><path d="M0 -2.6 L1.6 1.8 L0 1 L-1.6 1.8 Z"/></svg></div></div>`;
   }
 
-  /* --- картка для «Курсу» (і коротка для «Вахти») --- */
+  /* --- картка для «Курсу» (і коротка для «Доби») --- */
   function gateHTML(g) {
     if (!g) return "";
     const state = g.passed ? (g.over || today() >= S().start ? "Старт підтверджено" : "Умову виконано — старт 31 грудня") : g.over ? "Не встигли — етап зсувається" : `${g.done} з ${g.need} · лишилось ${g.left} ${g.left === 1 ? "доба" : g.left < 5 ? "доби" : "діб"}`;
@@ -68,7 +68,7 @@
     const p = period(); if (!p) return "";
     const St = S(), idx = St.periods.indexOf(p);
     return `<div class="sty-card" data-sty="1"><div class="sty-map" style="background-image:url(${esc(p.map)})">${mapSVG(p, false)}
-        <div class="sty-map__cap"><span class="sty-kicker">Маршрут «Стали» · ${idx === 0 ? "передстарт" : `етап ${idx} з ${St.periods.length - 1}`}</span><b>${esc(p.t)}</b><em>${esc(p.sub)}</em></div>
+        <div class="sty-map__cap"><span class="sty-kicker">Маршрут «Сталої» · ${idx === 0 ? "передстарт" : `етап ${idx} з ${St.periods.length - 1}`}</span><b>${esc(p.t)}</b><em>${esc(p.sub)}</em></div>
         <ol class="sty-legs">${St.periods.map((q, i) => `<li class="${q === p ? "is-on" : q.to < today() ? "is-past" : ""}" title="${esc(q.t)}"><i></i></li>`).join("")}</ol></div>
       ${gateHTML(gateOf(p))}</div>`;
   }

@@ -1,14 +1,14 @@
 {
-  "name": "Орден обітниць",
-  "short_name": "Орден",
-  "description": "Стріки обітниць — лічильники чистих днів.",
+  "name": "Стала",
+  "short_name": "Стала",
+  "description": "Корабель «Стала»: протоколи, вахти й курс експедиції 2027.",
   "lang": "uk",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0a0b11",
-  "theme_color": "#0a0b11",
+  "background_color": "#03050b",
+  "theme_color": "#03050b",
   "icons": [
     {
       "src": "icon-192.png",

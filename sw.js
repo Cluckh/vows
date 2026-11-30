@@ -3,23 +3,15 @@
    тож нова версія приходить одразу після деплою; кеш — запасний для офлайну.
    Версію бампати при кожній зміні (+1 до номера нижче): так телефон дізнається
    про оновлення й тихо перезавантажить додаток. */
-const CACHE = "ordo-v312";
+const CACHE = "ordo-v314";
 const ASSETS = [
-  "./", "./index.html", "./styles.css", "./desk.css", "./app.js", "./hall.js", "./day.js", "./treasury.js", "./gold.js", "./arm.js", "./boot.js", "./sb.js", "./cloud.js", "./vault.json",
-  "./manifest.webmanifest", "./art/bg-dusk.webp", "./art/bg-night.webp",
-  "./art/p/a0.webp", "./art/p/a0f.webp", "./art/p/a1.webp", "./art/p/a2.webp", "./art/p/a3.webp", "./art/p/a4.webp", "./art/p/a5.webp",
-  "./art/p/a6.webp", "./art/p/a7.webp", "./art/p/a8.webp", "./art/p/a9.webp", "./art/p/letter.webp", "./art/p/hall-day.webp", "./art/p/hall-night.webp",
+  "./", "./index.html", "./styles.css", "./desk.css", "./app.js", "./hall.js", "./day.js", "./treasury.js", "./gold.js", "./arm.js", "./boot.js", "./story.js", "./sb.js", "./cloud.js", "./vault.json",
+  "./manifest.webmanifest", "./art/s/bg-day.webp", "./art/s/bg-night.webp",
+  "./art/s/commander.webp", "./art/s/commander-full.webp", "./art/s/doctor.webp", "./art/s/navigator.webp", "./art/s/engineer.webp", "./art/s/alien.webp",
+  "./art/s/quartermaster.webp", "./art/s/ai.webp", "./art/s/narrator.webp", "./art/s/letter.webp", "./art/s/hall-day.webp", "./art/s/hall-night.webp",
+  "./art/s/map-0.webp", "./art/s/map-1.webp", "./art/s/map-2.webp", "./art/s/map-3.webp", "./art/s/map-4.webp",
   "./icon-180.png", "./icon-192.png", "./icon-512.png",
-  "./fonts/CormorantSC-500-cyrillic.woff2",
-  "./fonts/CormorantSC-500-latin.woff2",
-  "./fonts/CormorantSC-600-cyrillic.woff2",
-  "./fonts/CormorantSC-600-latin.woff2",
-  "./fonts/CormorantSC-700-cyrillic.woff2",
-  "./fonts/CormorantSC-700-latin.woff2",
-  "./fonts/EBGaramond-500-cyrillic.woff2",
-  "./fonts/EBGaramond-500-latin.woff2",
-  "./fonts/EBGaramond-500i-cyrillic.woff2",
-  "./fonts/EBGaramond-500i-latin.woff2"
+  "./fonts/Exo2-cyrillic.woff2", "./fonts/Exo2-latin.woff2", "./fonts/Exo2i-cyrillic.woff2", "./fonts/Exo2i-latin.woff2", "./fonts/Mono-cyrillic.woff2", "./fonts/Mono-latin.woff2"
 ];
 
 self.addEventListener("install", (e) => {

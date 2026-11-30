@@ -1,12 +1,12 @@
 /* ============================================================================
    ORDO — ворота і сховище.
-   1) Вміст Ордену (обітниці, Кодекс, цитати, запечатаний сувій) лежить у
+   1) Вміст корабля (протоколи, Кодекс, цитати, запечатаний сувій) лежить у
       публічному репозиторії лише як шифр — vault.json (AES-256-GCM).
       Ключ вмісту зберігається в приватному репозиторії; телефон отримує його
       один раз за токеном доступу GitHub і далі тримає в себе.
-   2) Твої дані (літопис, цілі, рекорди) автоматично копіюються в приватний
-      репозиторій, зашифровані ТВОЇМ ключем Ордену (PBKDF2-SHA256, 600 000
-      ітерацій → AES-256-GCM). Ключ Ордену не покидає телефон: ні GitHub,
+   2) Твої дані (журнал, цілі, рекорди) автоматично копіюються в приватний
+      репозиторій, зашифровані ТВОЇМ ключем корабля (PBKDF2-SHA256, 600 000
+      ітерацій → AES-256-GCM). Ключ корабля не покидає телефон: ні GitHub,
       ні будь-хто інший копію не прочитає.
    ========================================================================== */
 (function () {
@@ -97,7 +97,7 @@
      Синк між пристроями — база (cloud.js). Тут — зашифрована резервна копія всього стану в приватне сховище
      (раз на день — для відновлення) та злиття mergeData: ним база обʼєднує дані при першому вході.
      Налаштування пристрою (звук, музика, сьогоднішній ритуал) не синхронізуються. */
-  /* лише налаштування пристрою; усе інше — спільний стан Ордену (зокрема ранковий вступ і черга цитат: відкрив на телефоні — комп уже знає) */
+  /* лише налаштування пристрою; усе інше — спільний стан корабля (зокрема ранковий вступ і черга цитат: відкрив на телефоні — комп уже знає) */
   const LOCAL_ONLY = ["ordo.statsMode", "ordo.ver", "ordo.sound", "ordo.music"];
   const DATA_KEY = (k) => k.startsWith("ordo.") && !k.startsWith("ordo.k.") && !k.startsWith("ordo.bk.") && !LOCAL_ONLY.includes(k);
   function snapshot() {
@@ -181,7 +181,7 @@
       const later = (x, y) => (String(x || "") > String(y || "") ? x : y) || undefined;        // позначки «сьогодні вже показано» — пізніша дата
       out["ordo.day"] = JSON.stringify(Object.assign({}, b, a, { tasks, log, wake, night, journal, sleep, pick, ban: Object.assign({}, b.ban, a.ban), ltOff: later(a.ltOff, b.ltOff), slAsk: later(a.slAsk, b.slAsk), ev: Object.assign({}, b.ev, a.ev), loh: Object.assign({}, b.loh, a.loh), lt: Object.assign({}, b.lt, a.lt), mom: Object.assign({}, b.mom, a.mom), heard: Object.assign({}, b.heard, a.heard), arch: Object.assign({}, b.arch, a.arch) }));
     }
-    if (L["ordo.exiles"] || R["ordo.exiles"]) {        // Вигнані: та сама людина — новіша правка (mt)
+    if (L["ordo.exiles"] || R["ordo.exiles"]) {        // Заглушені: та сама людина — новіша правка (mt)
       const a = P(L, "ordo.exiles", {}), b = P(R, "ordo.exiles", {}), list = Object.assign({}, b.list, a.list);
       Object.keys(b.list || {}).forEach((id) => { const x = (a.list || {})[id], y = b.list[id]; if (x && (y.mt || 0) > (x.mt || 0)) list[id] = y; });
       out["ordo.exiles"] = JSON.stringify({ list });
@@ -216,19 +216,19 @@
       const tseen = new Set(), trig = [].concat(b.trig || [], a.trig || []).filter((t) => { const k = tbase(t); if (tdone[k] || tseen.has(k)) return false; tseen.add(k); return true; });
       out["ordo.quests"] = JSON.stringify(Object.assign({}, b, a, { list, clock, trig, tdone }));
     }
-    if (L["ordo.gold"] || R["ordo.gold"]) {            // золото: виведення й покупки — обʼєднуємо; «прийшло» сильніше за «скасовано», а те — за «в дорозі»
+    if (L["ordo.gold"] || R["ordo.gold"]) {            // кредити: виведення й покупки — обʼєднуємо; «прийшло» сильніше за «скасовано», а те — за «в дорозі»
       const a = P(L, "ordo.gold", {}), b = P(R, "ordo.gold", {}), go = Object.assign({}, b.out, a.out), rk = { done: 3, cancel: 2, pending: 1 };
       Object.keys(b.out || {}).forEach((k) => { if (a.out && a.out[k] && (rk[b.out[k].st] || 0) > (rk[a.out[k].st] || 0)) go[k] = b.out[k]; });
       const un = (k) => Object.assign({}, b[k], a[k]), own = un("own"); Object.keys(b.own || {}).forEach((k) => { if (a.own && a.own[k] && b.own[k].at < a.own[k].at) own[k] = b.own[k]; });
       const eqs = (b.eqAt || 0) > (a.eqAt || 0) ? { eq: b.eq, eqAt: b.eqAt } : { eq: a.eq || b.eq || [], eqAt: a.eqAt || b.eqAt };
       const uns = un("uns"); Object.keys(b.uns || {}).forEach((k) => { if (a.uns && a.uns[k] && a.uns[k].st === "ask" && b.uns[k].st !== "ask") uns[k] = b.uns[k]; });   // відповідь сильніша за «ще не питали»
-      const seenE = ((b.seenE || {}).at || 0) > ((a.seenE || {}).at || 0) ? b.seenE : a.seenE || b.seenE;        // «+N золота» вже показано — новіший запис
+      const seenE = ((b.seenE || {}).at || 0) > ((a.seenE || {}).at || 0) ? b.seenE : a.seenE || b.seenE;        // «+N кредитів» вже показано — новіший запис
       const G2 = Object.assign({}, b, a, seenE ? { seenE } : {}, { out: go, inc: un("inc"), bon: un("bon"), proc: un("proc"), tk: un("tk"), use: un("use"), wk: un("wk"), uns, own, elix: Object.assign({}, b.elix, a.elix), v2: a.v2 || b.v2, starter: a.starter || b.starter,
         lv: Math.max(a.lv || 0, b.lv || 0) || undefined, ri: Math.max(a.ri || 0, b.ri || 0) || undefined }, eqs);
       if (window.ORDO_GOLD && window.ORDO_GOLD.purge) window.ORDO_GOLD.purge(G2);      // тестові покупки 26.10 не воскресають з іншого пристрою
       out["ordo.gold"] = JSON.stringify(G2);
     }
-    /* Зброярня й бібліотека: правки вправ, ігор і книжок — новіша за часом (mt); вибір дня A/B — новіший */
+    /* Спортвідсік й бібліотека: правки вправ, ігор і книжок — новіша за часом (mt); вибір дня A/B — новіший */
     const byMt = (x, y) => { const o = Object.assign({}, y, x); Object.keys(y || {}).forEach((k) => { if (x && x[k] && ((y[k] || {}).mt || 0) > ((x[k] || {}).mt || 0)) o[k] = y[k]; }); return o; };
     if (L["ordo.arm"] || R["ordo.arm"]) {
       const a = P(L, "ordo.arm", {}), b = P(R, "ordo.arm", {}), next = ((b.next || {}).at || 0) > ((a.next || {}).at || 0) ? b.next : a.next || b.next;
@@ -319,7 +319,7 @@
   ["pointerdown", "keydown", "touchstart", "wheel", "scroll"].forEach((ev) => window.addEventListener(ev, () => { inputAt = Date.now(); }, { passive: true, capture: true }));
   /* чекає спокійної миті: нічого не відкрито, і 5 с жодного дотику чи прокрутки — тоді свіже з іншого пристрою зʼявляється саме, без згортання */
   function reloadWhenCalm() {
-    /* 20.11.2026: і перед миттєвим перезапуском — модулі ще можуть встигнути записати старий стан (так стерлось виведення золота) — тож зливаємо */
+    /* 20.11.2026: і перед миттєвим перезапуском — модулі ще можуть встигнути записати старий стан (так стерлось виведення кредитів) — тож зливаємо */
     reloadPending = true; guardWrites();
     if (document.hidden || (calm() && (Date.now() - visAt < 15e3 || !document.hasFocus()))) { location.reload(); return; }
     clearInterval(idleT); idleT = setInterval(() => { if (reloadPending && calm() && Date.now() - inputAt > 5000) location.reload(); }, 1000);
@@ -344,7 +344,7 @@
   function gate(html) {
     let g = $("gate");
     if (!g) { g = document.createElement("div"); g.id = "gate"; g.className = "gate"; document.body.appendChild(g); }
-    g.innerHTML = `<div class="gate__in"><svg class="gate__sigil"><use href="#sigil"/></svg><div class="gate__title">Ворота Ордену</div>${html}</div>`;
+    g.innerHTML = `<div class="gate__in"><svg class="gate__sigil"><use href="#sigil"/></svg><div class="gate__title">Ворота корабля</div>${html}</div>`;
     g.removeAttribute("hidden");
     return g;
   }
@@ -353,7 +353,7 @@
   const btnBusy = (b, on, label) => { if (!b) return; b.disabled = on; if (label) b.textContent = label; };
 
   function stepToken(vault) {
-    gate(`<p class="gate__lead">Вміст Ордену зашифровано. Щоб відчинити його на цьому телефоні й увімкнути автоматичні копії, встав токен доступу GitHub або <b>ключ вмісту</b> з іншого пристрою (там: Сховище → «Скопіювати ключ вмісту»).</p>
+    gate(`<p class="gate__lead">Вміст корабля зашифровано. Щоб відчинити його на цьому телефоні й увімкнути автоматичні копії, встав токен доступу GitHub або <b>ключ вмісту</b> з іншого пристрою (там: Сховище → «Скопіювати ключ вмісту»).</p>
       <label class="gate__f"><span>Токен доступу</span><input id="gtToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label>
       <p class="gate__msg" id="gtMsg" hidden></p>
       <button class="btn btn--gold" id="gtNext" type="button">Далі</button>`);
@@ -389,10 +389,10 @@
     const exists = !!latest;
     let at = ""; try { at = exists ? new Date(JSON.parse(latest).at).toLocaleString("uk-UA", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : ""; } catch (e) {}
     gate(exists
-      ? `<p class="gate__lead">Знайдено зашифровану копію твоїх даних від <b>${esc(at)}</b>. Введи свій ключ Ордену.</p>
-         <label class="gate__f"><span>Ключ Ордену</span><input id="gtPass" type="password" autocomplete="current-password"></label>`
-      : `<p class="gate__lead">Придумай <b>ключ Ордену</b> — ним шифруються копії твоїх даних. Він лишається тільки на цьому телефоні. Запиши його в Паролі чи Нотатки: без нього копію не відкрити нікому, навіть тобі.</p>
-         <label class="gate__f"><span>Ключ Ордену</span><input id="gtPass" type="password" autocomplete="new-password"></label>
+      ? `<p class="gate__lead">Знайдено зашифровану копію твоїх даних від <b>${esc(at)}</b>. Введи свій ключ корабля.</p>
+         <label class="gate__f"><span>Ключ корабля</span><input id="gtPass" type="password" autocomplete="current-password"></label>`
+      : `<p class="gate__lead">Придумай <b>ключ корабля</b> — ним шифруються копії твоїх даних. Він лишається тільки на цьому телефоні. Запиши його в Паролі чи Нотатки: без нього копію не відкрити нікому, навіть тобі.</p>
+         <label class="gate__f"><span>Ключ корабля</span><input id="gtPass" type="password" autocomplete="new-password"></label>
          <label class="gate__f"><span>Ще раз</span><input id="gtPass2" type="password" autocomplete="new-password"></label>`) ;
     $("gate").querySelector(".gate__in").insertAdjacentHTML("beforeend", `<p class="gate__msg" id="gtMsg" hidden></p><button class="btn btn--gold" id="gtOpen" type="button">Відчинити</button>`);
     const go = async () => {
@@ -427,9 +427,9 @@
   function status(s) { if (statusEl) renderVault(); const ic = $("vaultBtn"); if (ic) ic.classList.toggle("is-err", s === "err" || !!LS.get("ordo.bk.err", null)); }
   const when = (ms) => { const d = new Date(ms), now = new Date(); const t = d.toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" });
     return day(d) === day(now) ? `сьогодні о ${t}` : `${d.toLocaleDateString("uk-UA", { day: "numeric", month: "long" })} о ${t}`; };
-  /* ------------------------------------------- вісті від храмовників (Web Push) --
+  /* ------------------------------------------- вісті від офіцерів (Web Push) --
      Телефон дає адресу для пушів; вона лягає в приватне сховище (push/<пристрій>.json),
-     звідки храмовники за розкладом надсилають вісті. Ключ VAPID — публічний. */
+     звідки офіцери за розкладом надсилають вісті. Ключ VAPID — публічний. */
   const VAPID = "BDgQcIZGuPq3BAL1TPuHIn1D1qvNMQqS1aID5slOlJ9pXEwg7-nJoTuCe-Ig8F6M7_XQxm5ab4OLdBbpaI2XXXQ";
   const unb64u = (s) => unb64(s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4));
   const pushCan = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
@@ -438,7 +438,7 @@
   /* діагностика для відправника: версія service worker, додатка й останній виклик */
   async function diag() {
     let sw = ""; try { sw = (await caches.keys()).filter((k) => /^ordo-v\d+$/.test(k)).join(","); } catch (e) {}
-    /* для глашатая: дати найближчих віх (сьогоднішня теж) і чи є цілі місяця — без літопису */
+    /* для глашатая: дати найближчих віх (сьогоднішня теж) і чи є цілі місяця — без журналу */
     const A = window.ORDO_API, next = [], ky = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     try { const t = new Date();
       A.D.VOWS.forEach((v) => { const st = A.streak(v), m = (A.D.MILESTONES || []).find((x) => x >= st); if (m) next.push({ v: v.id, n: m, d: ky(new Date(t.getFullYear(), t.getMonth(), t.getDate() + m - st)) }); }); } catch (e) {}
@@ -454,7 +454,7 @@
     LS.set("ordo.k.push", { ep: j.endpoint, at: Date.now(), dg: JSON.stringify(dg) });
   }
   async function pushEnable() {
-    if (!pushCan()) { alert(standalone() ? "Цей пристрій не вміє приймати вісті." : "Вісті працюють лише в Ордені, відкритому з іконки на головному екрані."); return; }
+    if (!pushCan()) { alert(standalone() ? "Цей пристрій не вміє приймати вісті." : "Вісті працюють лише в кораблі, відкритому з іконки на головному екрані."); return; }
     const perm = await Notification.requestPermission();      // має бути першим кроком після тапу
     if (perm !== "granted") { alert("Сповіщення не дозволені. Їх можна ввімкнути в Параметрах → Сповіщення → Vows."); return; }
     const reg = await navigator.serviceWorker.ready;
@@ -476,7 +476,7 @@
       /* перший запуск після переїзду на базу — адресу кладемо в базу, навіть якщо вона та сама */
       if (sub && (sub.endpoint !== was.ep || JSON.stringify(await diag()) !== was.dg || (was.to || "gh") !== cl)) { await pushSave(sub); LS.set("ordo.k.push", Object.assign(LS.get("ordo.k.push", {}), { to: cl })); } } catch (e) {}
   }
-  /* скринька вістей: глашатай кладе кожну вість у push/inbox.json — Орден сам її забирає при відкритті.
+  /* капсула вістей: глашатай кладе кожну вість у push/inbox.json — корабель сам її забирає при відкритті.
      Не залежить від того, чи iOS передав виклик зі сповіщення */
   let inboxAt = 0, inboxWait = 0, inboxT = 0;
   /* ключ виклику — його параметри (той самий на всіх пристроях); показані виклики лежать у синхронізованому «ordo.calls» */
@@ -499,7 +499,7 @@
       if (window.ORDO_API && window.ORDO_API.pendingCall) window.ORDO_API.pendingCall();
     } catch (e) {}
   }
-  /* пульс: коли востаннє відпрацювала кожна ланка (писар, скарбниця, глашатай, здоровʼя, покер) */
+  /* пульс: коли востаннє відпрацювала кожна ланка (писар, трюм, глашатай, здоровʼя, покер) */
   let herald = null, heraldAt = 0;
   function pulseHTML() {
     const now = Date.now(), t = day(), y = day(new Date(now - 864e5)), hr = new Date().getHours() * 60 + new Date().getMinutes();
@@ -510,9 +510,9 @@
     const d = herald && herald.done ? herald.done : null;
     const mDue = hr >= 13 * 60, eDue = hr >= 22 * 60 + 30;
     const hOk = d && (!mDue || d[`${t}:morning`]) && (eDue ? d[`${t}:evening`] : d[`${y}:evening`]);
-    return `<div class="vt-h">Пульс Ордену</div><ul class="vt-pulse">
+    return `<div class="vt-h">Пульс корабля</div><ul class="vt-pulse">
       ${row("Писар", age(drop && drop.at) < 30, drop && drop.at ? `останній запис ${ago(drop.at)}` : "ще не писав", age(drop && drop.at) < 54)}
-      ${row("Скарбниця", age(bank && bank.at) < 8, bank && bank.at ? `виписка ${ago(bank.at)}` : "виписки ще немає", age(bank && bank.at) < 26)}
+      ${row("Трюм", age(bank && bank.at) < 8, bank && bank.at ? `виписка ${ago(bank.at)}` : "виписки ще немає", age(bank && bank.at) < 26)}
       ${row("Глашатай", !!hOk, !d ? "перевіряю…" : `ранок ${d[`${t}:morning`] ? "✓" : mDue ? "✗" : "—"} · вечір ${eDue ? (d[`${t}:evening`] ? "✓" : "✗") : (d[`${y}:evening`] ? "✓ учора" : "✗ учора")}`, !d)}
       ${row("Здоровʼя", age(hl && hl.at) < 30, hl && hl.at ? `дані ${ago(hl.at)}` : "даних ще немає", age(hl && hl.at) < 54)}
       ${row("Покер", true, pk && pk.at ? `дані ${ago(pk.at)}` : "даних ще немає")}
@@ -536,7 +536,7 @@
     const cloud = !CL ? "" : CL.active()
       ? `<div class="vt-cloud"><p class="vt-lead"><b>База:</b> увімкнено · ${esc(CL.user() || "")}</p><div class="vt-row"><span class="vt-st ${cs.status === "err" ? "is-err" : "is-ok"}">${cs.status === "err" ? "помилка: " + esc(cs.err || "") : cs.status === "saving" ? "записую…" : cs.pend ? `чекає відправки: ${cs.pend}` : "усе синхронізовано"}</span></div>
           <button class="btn btn--ghost" type="button" data-vt="cloudout">Вийти з бази на цьому пристрої</button></div>`
-      : `<div class="vt-cloud"><p class="vt-lead"><b>База Ордену</b> — миттєвий синк телефона й компа без дублів. Увійди на кожному пристрої один раз.</p>
+      : `<div class="vt-cloud"><p class="vt-lead"><b>База корабля</b> — миттєвий синк телефона й компа без дублів. Увійди на кожному пристрої один раз.</p>
           <form id="vtForm" onsubmit="return false" style="display:contents">
           <input class="dy-in" id="vtMail" name="email" type="email" autocomplete="username" autocapitalize="off" placeholder="пошта">
           <input class="dy-in" id="vtPw" name="password" type="password" autocomplete="current-password" placeholder="пароль (від 10 символів)">
@@ -544,7 +544,7 @@
           <button class="btn btn--gold" type="button" data-vt="cloudin">Увійти</button>
           <button class="btn btn--line" type="button" data-vt="cloudup">Перший раз — створити пароль</button>
           <p class="vt-lead" id="vtCloudMsg"></p></div>`;
-    box.innerHTML = cloud + `<p class="vt-lead">${CL && CL.active() ? "Резервна копія раз на день іде й у приватне сховище — зашифрована твоїм ключем Ордену." : "Без входу в базу дані живуть лише на цьому пристрої: синку між телефоном і компом нема. Резервна копія все одно йде в приватне сховище."}</p>
+    box.innerHTML = cloud + `<p class="vt-lead">${CL && CL.active() ? "Резервна копія раз на день іде й у приватне сховище — зашифрована твоїм ключем корабля." : "Без входу в базу дані живуть лише на цьому пристрої: синку між телефоном і компом нема. Резервна копія все одно йде в приватне сховище."}</p>
       <div class="vt-row">${line}</div>
       ${pulseHTML()}
       <button class="btn btn--gold" type="button" data-vt="now">Зберегти копію зараз</button>
@@ -552,8 +552,8 @@
       <div id="vtList"></div>
       <button class="btn btn--line" type="button" data-vt="file">Зберегти копію у файл</button>
       <label class="btn btn--ghost vt-file">Відновити з файлу<input type="file" accept=".json,application/json" id="vtImport" hidden></label>
-      <div class="vt-push"><span class="vt-st ${pushOn() ? "is-ok" : ""}">${pushOn() ? "вісті від храмовників увімкнено" : "вісті від храмовників вимкнено"}</span>
-        <button class="btn ${pushOn() ? "btn--ghost" : "btn--line"}" type="button" data-vt="${pushOn() ? "pushoff" : "push"}">${pushOn() ? "Вимкнути вісті" : "Увімкнути вісті від храмовників"}</button></div>
+      <div class="vt-push"><span class="vt-st ${pushOn() ? "is-ok" : ""}">${pushOn() ? "вісті від офіцерів увімкнено" : "вісті від офіцерів вимкнено"}</span>
+        <button class="btn ${pushOn() ? "btn--ghost" : "btn--line"}" type="button" data-vt="${pushOn() ? "pushoff" : "push"}">${pushOn() ? "Вимкнути вісті" : "Увімкнути вісті від офіцерів"}</button></div>
       <button class="btn btn--ghost" type="button" data-vt="token">Оновити токен</button>
       <button class="btn btn--ghost" type="button" data-vt="ckey">Скопіювати ключ вмісту — для іншого пристрою</button>
       ${CL && CL.active() ? `<button class="btn btn--ghost" type="button" data-vt="resync">Звірити з базою — якщо числа на пристроях різні</button>` : ""}
@@ -597,16 +597,16 @@
       if (act === "push") { a.disabled = true; try { await pushEnable(); } catch (err) { alert("Не вдалося ввімкнути вісті: " + (err && err.message || err)); } renderVault(); return; }
       if (act === "pushoff") { a.disabled = true; await pushDisable(); renderVault(); return; }
       if (act === "resync") {                                                         // пристрій = база (невідправлене своє лишається)
-        if (!confirm("Привести цей пристрій точно до стану бази? Те, що ще не відправлене, лишиться. Після звірки Орден перезапуститься.")) return;
+        if (!confirm("Привести цей пристрій точно до стану бази? Те, що ще не відправлене, лишиться. Після звірки корабель перезапуститься.")) return;
         a.disabled = true; a.textContent = "Звіряю…";
         try { const r = await window.ORDO_CLOUD.resyncAll(); if (!r || !r.ok) throw new Error("база недоступна"); a.textContent = `Звірено (змін: ${r.changed}) — перезапускаю…`; setTimeout(() => location.reload(), 700); }
         catch (err) { a.disabled = false; a.textContent = "Не вдалося звірити — спробуй ще раз"; }
         return;
       }
-      if (act === "ckey") {                                                          // ключ вмісту — відчинити Орден на іншому пристрої без GitHub
+      if (act === "ckey") {                                                          // ключ вмісту — відчинити корабель на іншому пристрої без GitHub
         const v = LS.get(K.content, null); if (!v) return;
-        if (!confirm("Це ключ до всього вмісту Ордену. Вставляй його лише на своєму пристрої й нікому не пересилай. Скопіювати?")) return;
-        try { await navigator.clipboard.writeText(v); a.textContent = "Ключ скопійовано — встав у «Ворота Ордену» на іншому пристрої"; } catch (err) { prompt("Скопіюй ключ вмісту:", v); }
+        if (!confirm("Це ключ до всього вмісту корабля. Вставляй його лише на своєму пристрої й нікому не пересилай. Скопіювати?")) return;
+        try { await navigator.clipboard.writeText(v); a.textContent = "Ключ скопійовано — встав у «Ворота корабля» на іншому пристрої"; } catch (err) { prompt("Скопіюй ключ вмісту:", v); }
         return;
       }
       if (act === "ingurl" || act === "ingtok") {
@@ -630,7 +630,7 @@
       if (act === "file") {
         const b = await makeBackup(), name = `orden-${day()}.json`;
         const file = new File([b.file], name, { type: "application/json" });
-        if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: "Копія Ордену" }); } catch (err) {} }
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: "Копія корабля" }); } catch (err) {} }
         else { const u = URL.createObjectURL(file), l = document.createElement("a"); l.href = u; l.download = name; l.click(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
         return;
       }
@@ -649,7 +649,7 @@
     });
     m.addEventListener("change", async (e) => {
       if (e.target.id !== "vtImport" || !e.target.files[0]) return;
-      try { await restoreFrom(await e.target.files[0].text(), "з файлу"); } catch (err) { alert("Цей файл не відкривається твоїм ключем Ордену."); }
+      try { await restoreFrom(await e.target.files[0].text(), "з файлу"); } catch (err) { alert("Цей файл не відкривається твоїм ключем корабля."); }
       e.target.value = "";
     });
   }
@@ -661,7 +661,7 @@
     const vb = $("vaultBtn"); if (vb) vb.addEventListener("click", openVault);
     wireVault(); status(); setTimeout(pushRefresh, 4000); setTimeout(checkInbox, 1200);
     setInterval(() => { if (!document.hidden) syncNow("now"); }, 5 * 60e3);           // резервна копія (сама вирішує, чи вже час)
-    /* будь-який запис даних Ордену — за ~0,35 с він уже їде в базу, а звідти на інші пристрої */
+    /* будь-який запис даних корабля — за ~0,35 с він уже їде в базу, а звідти на інші пристрої */
     const set0 = Storage.prototype.setItem;
     Storage.prototype.setItem = function (k, v) {
       const r = set0.call(this, k, v);
@@ -676,7 +676,7 @@
       else checkInbox();
     });
   }
-  /* зашифровані ключем сховища файли приватного репозиторію (скарбниця, писар): прочитати / записати */
+  /* зашифровані ключем сховища файли приватного репозиторію (трюм, писар): прочитати / записати */
   async function readSealed(path) {
     const raw = LS.get(K.content, null); if (!raw || !token()) return null;
     const txt = await gh(path, { raw: true }); if (!txt) return null;
@@ -688,45 +688,45 @@
   /* сцени (події, моменти, квести) чекають, поки синхронізація не скаже, що вже бачено на іншому пристрої */
   window.ORDO_VAULT = { callKey, callShown, fresh, hold: () => reloadPending, backupNow, syncNow, open: openVault, pushDiag: () => setTimeout(pushRefresh, 1500), readSealed, seal: sealObj, unseal: unsealObj };
 
-  /* пристрій ще жодного разу не входив у базу (новий чи очищений браузер) — не стартуємо порожній Орден (вітальний сценарій «Цілі на рік»
+  /* пристрій ще жодного разу не входив у базу (новий чи очищений браузер) — не стартуємо порожній корабель (вітальний сценарій «Цілі на рік»
      поверх справжніх даних); спершу вхід у базу, після нього — перезапуск. «Без бази» — лише свідомо, дрібним посиланням */
   function cloudGate(data) {
-    gate(`<p class="gate__lead">Вміст відчинено. Тепер увійди в базу Ордену — звідти прийдуть усі твої дані.</p>
+    gate(`<p class="gate__lead">Вміст відчинено. Тепер увійди в базу корабля — звідти прийдуть усі твої дані.</p>
       <button class="btn btn--gold" id="gtCloud" type="button">Увійти в базу</button>
       <button class="btn btn--ghost" id="gtLocal" type="button">Продовжити без бази (лише цей пристрій)</button>`);
-    wireVault();                                                                    // кнопки Сховища живуть і до старту Ордену
+    wireVault();                                                                    // кнопки Сховища живуть і до старту корабля
     const up = () => { const m = $("vaultModal"); if (m) m.style.zIndex = "300"; openVault(); };      // Сховище — над воротами
     $("gtCloud").addEventListener("click", up);
-    $("gtLocal").addEventListener("click", () => { if (confirm("Без бази Орден на цьому пристрої почнеться з нуля й не бачитиме даних з телефона. Точно?")) { LS.set("ordo.k.localOnly", 1); const m = $("vaultModal"); if (m) m.classList.remove("open"); start(data); } });
+    $("gtLocal").addEventListener("click", () => { if (confirm("Без бази корабель на цьому пристрої почнеться з нуля й не бачитиме даних з телефона. Точно?")) { LS.set("ordo.k.localOnly", 1); const m = $("vaultModal"); if (m) m.classList.remove("open"); start(data); } });
     setTimeout(up, 300);
   }
   async function afterUnlock(data) {
     const CL = window.ORDO_CLOUD; let cloudOk = false;
     if (CL && navigator.onLine !== false) { const r = await Promise.race([CL.init(mergeData).catch(() => ({ active: false })), new Promise((res) => setTimeout(() => res({ active: CL.active() }), 6000))]); cloudOk = !!(r && r.active); }
     if (cloudOk) { location.reload(); return; }                                    // база вже знає цей пристрій — чистий старт зі свіжими даними
-    /* 26.11: ще не увійшов у базу — НЕ стартуємо порожній Орден (він вважав пристрій новим і починав вітальний сценарій «Цілі на рік»):
+    /* 26.11: ще не увійшов у базу — НЕ стартуємо порожній корабель (він вважав пристрій новим і починав вітальний сценарій «Цілі на рік»):
        спершу вхід у базу, після входу — перезапуск, і дані приходять звідти */
     cloudGate(data);
   }
   async function boot() {
     let vault;
     try { vault = await loadVault(); }
-    catch (e) { gate(`<p class="gate__lead">Не вдалося завантажити Орден. Перевір зʼєднання і відкрий знову.</p>`); return; }
+    catch (e) { gate(`<p class="gate__lead">Не вдалося завантажити корабель. Перевір зʼєднання і відкрий знову.</p>`); return; }
     const data = await unlockContent(vault);
     if (data) {
       /* синк — лише через базу (cloud.js): записи замість цілих знімків, живі підписки; перед стартом — свіже з бази (не довше 6 с). GitHub — лише резервна копія */
       const CL = window.ORDO_CLOUD;
       let r = null;
       if (CL && navigator.onLine !== false) { r = await Promise.race([CL.init(mergeData).catch(() => ({ active: false })), new Promise((res) => setTimeout(() => res({ active: CL.active() }), 6000))]); cloudOn = !!(r && r.active); }
-      /* 25.11.2026: модулі (золото, Зброярня, скарбниця, книжки) читають свій стан ще під час завантаження сторінки — до того, як база
-         принесла свіже з іншого пристрою. Тож комп відкривав учорашню скриню вдруге. Прийшло нове перед стартом — один чистий перезапуск
+      /* 25.11.2026: модулі (кредити, Спортвідсік, трюм, книжки) читають свій стан ще під час завантаження сторінки — до того, як база
+         принесла свіже з іншого пристрою. Тож комп відкривав учорашню контейнер вдруге. Прийшло нове перед стартом — один чистий перезапуск
          (не частіше ніж раз на 30 с, щоб не зациклитись) */
       if (cloudOn && CL.active() && r && r.changed && r.changed.length) {
         let last = 0; try { last = +sessionStorage.getItem("ordo.bootReload") || 0; } catch (e) {}
         if (Date.now() - last > 30e3) { try { sessionStorage.setItem("ordo.bootReload", String(Date.now())); } catch (e) {} location.reload(); return; }
       }
       if (CL && !CL.active() && !LS.get("ordo.k.cloud.init", 0) && !LS.get("ordo.k.localOnly", 0)) { cloudGate(data); return; }
-      start(data); setTimeout(() => syncNow("now"), 20e3);      // резервна копія — у фоні, коли Орден уже відкритий
+      start(data); setTimeout(() => syncNow("now"), 20e3);      // резервна копія — у фоні, коли корабель уже відкритий
       if (!(CL && CL.active()) && LS.get("ordo.k.cloudAsk", "") !== day()) setTimeout(() => { LS.set("ordo.k.cloudAsk", day()); openVault(); }, 2600);   // ще не увійшов у базу — раз на день нагадати
       return;
     }

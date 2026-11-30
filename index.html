@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
-<title>Орден обітниць</title>
+<title>Стала</title>
 <meta name="theme-color" content="#0a0b11">
 <meta name="robots" content="noindex,nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Орден">
+<meta name="apple-mobile-web-app-title" content="Стала">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
@@ -17,8 +17,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/CormorantSC-700-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/EBGaramond-500i-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=118">
-<link rel="stylesheet" href="desk.css?v=4" media="(min-width:1100px)">
+<link rel="stylesheet" href="styles.css?v=119">
+<link rel="stylesheet" href="desk.css?v=6" media="(min-width:1100px)">
 </head>
 <body>
 <div class="scene" aria-hidden="true"><i class="scene__dusk"></i><i class="scene__night"></i></div>
@@ -30,79 +30,29 @@
   <defs>
     <symbol id="sigil" viewBox="0 0 100 100">
       <g class="halo" style="transform-box:fill-box;transform-origin:center">
-        <g fill="none" stroke="var(--gold)" stroke-width="1.4" stroke-linecap="round" opacity=".85">
-          <path d="M50 5 V14"/><path d="M34 9 l3 8"/><path d="M66 9 l-3 8"/>
-          <path d="M22 19 l5 7"/><path d="M78 19 l-5 7"/>
-          <path d="M12 33 l7 5"/><path d="M88 33 l-7 5"/>
-        </g>
+        <g fill="var(--gold-2)" opacity=".8"><circle cx="50" cy="6" r="1.1"/><circle cx="80" cy="16" r=".9"/><circle cx="92" cy="44" r="1"/><circle cx="20" cy="16" r=".9"/><circle cx="8" cy="44" r="1"/><circle cx="86" cy="76" r=".8"/><circle cx="14" cy="76" r=".8"/></g>
       </g>
-      <!-- щит -->
-      <path d="M50 22 L78 30 V52 C78 68 65 78 50 86 C35 78 22 68 22 52 V30 Z"
-            fill="rgba(205,163,73,.05)" stroke="var(--gold)" stroke-width="1.8" stroke-linejoin="round"/>
-      <path d="M50 28 L72 34 V52 C72 64 62 72 50 79 C38 72 28 64 28 52 V34 Z"
-            fill="none" stroke="var(--gold)" stroke-width=".7" opacity=".5"/>
-      <!-- меч-хрест -->
-      <g stroke="var(--gold-2)" stroke-width="2.2" stroke-linecap="round">
-        <path d="M50 31 V72"/>
-        <path d="M40 44 H60"/>
+      <!-- «Стала»: квантовий символ — ядро й три орбіти -->
+      <g fill="none" stroke="var(--gold)" stroke-width="1.8">
+        <ellipse cx="50" cy="52" rx="38" ry="13.5"/>
+        <ellipse cx="50" cy="52" rx="38" ry="13.5" transform="rotate(60 50 52)"/>
+        <ellipse cx="50" cy="52" rx="38" ry="13.5" transform="rotate(-60 50 52)"/>
       </g>
-      <circle cx="50" cy="30" r="2.4" fill="var(--gold-2)"/>
-      <path d="M50 72 l3.5 5 -3.5 3 -3.5 -3 Z" fill="var(--gold-2)"/>
+      <circle cx="50" cy="52" r="24" fill="none" stroke="var(--gold)" stroke-width=".6" opacity=".35"/>
+      <circle cx="50" cy="52" r="7.5" fill="rgba(77,163,255,.18)" stroke="var(--gold-2)" stroke-width="1.6"/>
+      <circle cx="50" cy="52" r="3.2" fill="var(--halo)"/>
+      <g fill="var(--gold-2)"><circle cx="88" cy="52" r="2.4"/><circle cx="31" cy="19.1" r="2.2"/><circle cx="31" cy="84.9" r="2.2"/></g>
     </symbol>
 
     <!-- іконки: гравірна лінія 1.4, currentColor -->
-    <symbol id="i-goblet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M5.2 3.4h13.6"/>
-      <path d="M5.7 3.4c.3 5.2 2.8 8.3 6.3 8.3s6-3.1 6.3-8.3"/>
-      <path d="M7.6 6.9c1.4.6 2.8.8 4.4.8s3-.2 4.4-.8" opacity=".45"/>
-      <path d="M12 11.7v6.9"/>
-      <path d="M12 13.8l.9.9-.9.9-.9-.9Z" fill="currentColor"/>
-      <path d="M8.6 20.4c.9-1.1 2.1-1.8 3.4-1.8s2.5.7 3.4 1.8"/>
-      <path d="M7.8 20.6h8.4"/>
-    </symbol>
-    <symbol id="i-smoke" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M11.4 19.2c-2.6-1.8 1.9-3.6-.2-6.3s1.8-4.5.9-8.1"/>
-      <path d="M15.2 17.6c-1.5-1.2 1.2-2.4.1-4.2s1-2.6.4-4.4"/>
-      <path d="M8 15.4c-1.1-.9.7-1.9-.2-3.3"/>
-      <path d="M6.5 21h11" opacity=".45"/>
-    </symbol>
-    <symbol id="i-coin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="8.6"/>
-      <circle cx="12" cy="12" r="6.4" opacity=".45"/>
-      <path d="M12 8.3v7.4M8.3 12h7.4"/>
-      <path d="M10.9 8.3h2.2M10.9 15.7h2.2M8.3 10.9v2.2M15.7 10.9v2.2"/>
-    </symbol>
-    <symbol id="i-seal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="3.2" y="5.6" width="17.6" height="12.8" rx="1.6"/>
-      <path d="M3.6 6.2 12 12.4l8.4-6.2"/>
-      <path d="M3.6 17.8l6-4.8M20.4 17.8l-6-4.8" opacity=".45"/>
-      <circle cx="12" cy="13.3" r="2.7" fill="currentColor" stroke="none"/>
-      <path d="M12 11.9v2.8M10.6 13.3h2.8" stroke="#0a0b11" stroke-width="1.1"/>
-    </symbol>
-    <symbol id="i-lily" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M12 2.8c-2.3 2.6-2.6 6.3 0 9.9 2.6-3.6 2.3-7.3 0-9.9Z"/>
-      <path d="M10.7 13.4C9.9 9.9 6.9 8.3 4.9 9.9c-1.6 1.3-.8 3.9 1.2 3.9.9 0 1.5-.6 1.4-1.4"/>
-      <path d="M13.3 13.4c.8-3.5 3.8-5.1 5.8-3.5 1.6 1.3.8 3.9-1.2 3.9-.9 0-1.5-.6-1.4-1.4"/>
-      <path d="M7.6 13.6h8.8"/>
-      <path d="M12 13.6v3.2"/>
-      <path d="M12 15.6c-.6 2.1-1.9 3.6-3.8 4.6M12 15.6c.6 2.1 1.9 3.6 3.8 4.6"/>
-    </symbol>
-    <symbol id="i-dice" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M12 3.1l7.9 4.4v9L12 20.9l-7.9-4.4v-9Z"/>
-      <path d="M4.1 7.5 12 11.9l7.9-4.4M12 11.9v9" opacity=".6"/>
-      <ellipse cx="12" cy="7.5" rx="1.25" ry=".75" fill="currentColor" stroke="none"/>
-      <circle cx="7" cy="11.6" r=".85" fill="currentColor" stroke="none"/>
-      <circle cx="9.1" cy="16.4" r=".85" fill="currentColor" stroke="none"/>
-      <circle cx="14.3" cy="12.3" r=".85" fill="currentColor" stroke="none"/>
-      <circle cx="15.9" cy="14.4" r=".85" fill="currentColor" stroke="none"/>
-      <circle cx="17.5" cy="16.5" r=".85" fill="currentColor" stroke="none"/>
-    </symbol>
-    <symbol id="i-feast" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M6.4 3v4.6a2.3 2.3 0 0 0 4.6 0V3"/>
-      <path d="M8.7 3v4.3"/>
-      <path d="M8.7 9.9V21"/>
-      <path d="M16.6 21V3c2.3.9 3.3 3.4 3.3 6.4 0 2.4-1.1 3.8-3.3 3.8"/>
-    </symbol>
+    <symbol id="i-force" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18.5c0-5 4-9.5 9-9.5s9 4.5 9 9.5"/><path d="M6.6 18.5c0-3.1 2.4-5.8 5.4-5.8s5.4 2.7 5.4 5.8" opacity=".55"/><circle cx="12" cy="18.5" r="1.4" fill="currentColor"/><path d="M2.5 18.5h19"/><path d="M12 3.5v2.5M5.5 6l1.5 1.8M18.5 6L17 7.8" opacity=".5"/></symbol>
+    <symbol id="i-goblet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8l8 4.6v9.2l-8 4.6-8-4.6V7.4z"/><circle cx="12" cy="12" r="3.2"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/><path d="M12 5.6v3M12 15.4v3M6.5 8.8l2.6 1.5M14.9 13.7l2.6 1.5M6.5 15.2l2.6-1.5M14.9 10.3l2.6-1.5" opacity=".55"/></symbol>
+    <symbol id="i-smoke" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.3" cy="12" r="4.3"/><circle cx="16.8" cy="12" r="3.2"/><path d="M12.6 11.1h1M12.6 12.9h1"/><path d="M3 5.5c2-1.3 4-1.3 6 0s4 1.3 6 0 4-1.3 6 0" opacity=".5"/><path d="M3 19.5c2-1.3 4-1.3 6 0s4 1.3 6 0" opacity=".5"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="M15 9.1a4.1 4.1 0 1 0 0 5.8"/><path d="M12 5.7v2M12 16.3v2" opacity=".6"/></symbol>
+    <symbol id="i-seal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-9.5"/><circle cx="12" cy="9.5" r="1.7"/><path d="M8.2 5.8a5.3 5.3 0 0 0 0 7.4M15.8 5.8a5.3 5.3 0 0 1 0 7.4" opacity=".55"/><path d="M4.5 3.5l15 17"/></symbol>
+    <symbol id="i-lily" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22" opacity=".55"/></symbol>
+    <symbol id="i-dice" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 16.5a8.5 8.5 0 0 1 17 0"/><path d="M12 16.5l4.3-5.3"/><circle cx="12" cy="16.5" r="1.4" fill="currentColor"/><path d="M6.2 12.6l1.2.9M12 8v1.5M17.8 12.6l-1.2.9" opacity=".6"/><path d="M4 20h16"/></symbol>
+    <symbol id="i-feast" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8.2 4h7.6l-1.1 3.6v10.2a2.7 2.7 0 0 1-5.4 0V7.6z"/><path d="M9.8 11h4.4M9.8 14h4.4" opacity=".55"/><path d="M10.2 4V2.4h3.6V4"/></symbol>
     <!-- трапеза дня: миска з парою (по голоду), цукерка (зайвий перекус), бургер (перебір) -->
     <symbol id="i-meal-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
       <path d="M3.5 12.5h17a8.5 8 0 0 1-17 0Z"/>
@@ -143,12 +93,8 @@
       <path d="M6.5 3h11M6.5 21h11"/><path d="M7.5 3c0 4.4 4.5 5.6 4.5 9s-4.5 4.6-4.5 9"/><path d="M16.5 3c0 4.4-4.5 5.6-4.5 9s4.5 4.6 4.5 9"/>
       <path d="M9.6 18.6 12 16.4l2.4 2.2Z" fill="currentColor" stroke="none"/>
     </symbol>
-    <symbol id="i-chest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M3.5 11h17v8.5h-17Z"/><path d="M3.5 11c0-4.2 3.6-6.5 8.5-6.5s8.5 2.3 8.5 6.5"/><path d="M3.5 11h17"/><rect x="10.5" y="9.5" width="3" height="4" rx=".6"/>
-    </symbol>
-    <symbol id="i-swords" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M4 4l11.5 11.5M20 4 8.5 15.5"/><path d="M13.2 17.8l4.6-4.6M10.8 17.8 6.2 13.2"/><path d="M17 17l3 3M7 17l-3 3"/><path d="M4 4h3v3M20 4h-3v3"/>
-    </symbol>
+    <symbol id="i-chest" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="4.5" width="10" height="16" rx="2"/><path d="M10 2.5h4"/><path d="M7 9.5h10" opacity=".5"/><path d="M9.6 13h4.8v4.6H9.6z" fill="currentColor" opacity=".45"/></symbol>
+    <symbol id="i-swords" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 8v8M9.5 6.2v11.6M14.5 6.2v11.6M17.5 8v8M9.5 12h5M3.6 10.4v3.2M20.4 10.4v3.2"/></symbol>
     <symbol id="i-books" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M4 4h4v16H4zM8 6h4v14H8z"/><path d="m13.5 6.6 3.9-1 3.6 13.6-3.9 1z"/><path d="M4 8h4M8 9.5h4"/>
     </symbol>
@@ -169,18 +115,9 @@
       <path d="M7.2 19h9.6a3.9 3.9 0 0 0 .3-7.8 5 5 0 0 0-9.6 1.4A3.2 3.2 0 0 0 7.2 19Z"/>
       <path d="M17.6 3.2l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6Z"/>
     </symbol>
-    <symbol id="i-banner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M5.6 21.2V3.6"/>
-      <circle cx="5.6" cy="2.6" r=".9" fill="currentColor" stroke="none"/>
-      <path d="M5.6 4.2h13l-3 4 3 4h-13"/>
-      <path d="M10.9 5.8v4.8M8.5 8.2h4.8"/>
-    </symbol>
+    <symbol id="i-banner" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21V3.5"/><path d="M6 4h11l-2.4 3.5L17 11H6"/><path d="M3 21h10" opacity=".6"/><circle cx="17.5" cy="17.5" r="2.5" opacity=".6"/></symbol>
     <symbol id="i-wax" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8c1.7 1 3.1.4 4.3 1.6s.9 2.6 2.2 3.6.3 2.9 1.2 4.2-.4 2.6-1 3.8-2 1.9-2.9 2.9-2.9.6-3.8 1.5-2.6-.6-3.8-1.2-2.9-.3-3.6-1.9-.3-2.6-1.2-3.8.3-2.9.3-4.2 1.3-2.6 2.6-3.2 1.9-1.9 3.2-1.9 1.3-1.3 2.5-1.4z"/><circle cx="12" cy="12" r="4.6"/><path d="M12 9.4v5.2M9.9 11.3h4.2"/></symbol>
-    <symbol id="i-scroll" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M7 4.5h11.2a1.8 1.8 0 0 1 0 3.6H17v10.4a2 2 0 0 1-2 2H6.4"/>
-      <path d="M7 4.5a1.8 1.8 0 0 0-1.8 1.8v12.1a2 2 0 1 0 4 0v-.8h7.8"/>
-      <path d="M9.4 9.4h5M9.4 12.2h5M9.4 15h3" opacity=".55"/>
-    </symbol>
+    <symbol id="i-scroll" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.2"/><path d="M7.2 9.2l2.8 2.8-2.8 2.8M12.3 14.8h4.6"/></symbol>
     <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
       <path d="M12 3.2v1.4"/>
       <path d="M6.3 16.8c1-1.2 1.4-2.8 1.4-4.8v-1.3a4.3 4.3 0 0 1 8.6 0V12c0 2 .4 3.6 1.4 4.8Z"/>
@@ -197,11 +134,7 @@
       <path d="M8.2 10.4V8a3.8 3.8 0 0 1 7.6 0v2.4"/>
       <path d="M12 13.6v3.6M10.2 15.4h3.6" opacity=".7"/>
     </symbol>
-    <symbol id="i-helm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M6 7.2C6 4.6 18 4.6 18 7.2l.3 9.4c0 1.6-3 3.4-6.3 3.4s-6.3-1.8-6.3-3.4z"/>
-      <path d="M7.6 10.6h8.8M12 10.6v7"/>
-      <path d="M12 4.6v3" opacity=".6"/>
-    </symbol>
+    <symbol id="i-helm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15.5V11a7 7 0 0 1 14 0v4.5"/><path d="M4 15.5h16v2.6a1.4 1.4 0 0 1-1.4 1.4H5.4A1.4 1.4 0 0 1 4 18.1z"/><path d="M7.5 11.2a4.5 3.4 0 0 1 9 0v1.8h-9z" fill="currentColor" opacity=".35"/><path d="M15 8.4l1.3-.8" opacity=".6"/></symbol>
     <symbol id="i-lyre" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
       <path d="M7.4 4.4C5.3 6 5 9.7 6.7 12.7c1.1 2 1.3 3.7.8 5.7"/>
       <path d="M16.6 4.4c2.1 1.6 2.4 5.3.7 8.3-1.1 2-1.3 3.7-.8 5.7"/>
@@ -213,10 +146,7 @@
     <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.2v13.6c0 .6.7 1 1.2.7l10.3-6.8c.5-.3.5-1 0-1.3L9.2 4.5C8.7 4.2 8 4.6 8 5.2Z"/></symbol>
 
   
-    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M12 2.8 19.4 5v6.1c0 4.4-3.1 7.9-7.4 10.1-4.3-2.2-7.4-5.7-7.4-10.1V5Z"/>
-      <path d="M12 7v9.4M8.6 10.6h6.8"/>
-    </symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.9" fill="currentColor"/><ellipse cx="12" cy="12" rx="9.6" ry="3.5"/><ellipse cx="12" cy="12" rx="9.6" ry="3.5" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9.6" ry="3.5" transform="rotate(-60 12 12)"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
       <path d="M19.5 14.8A8 8 0 1 1 9.2 4.5a6.3 6.3 0 0 0 10.3 10.3Z"/>
     </symbol>
@@ -224,15 +154,8 @@
       <path d="M7.5 3.5c1.9 0 2.8 2.2 2.6 4.6-.2 2.2-1 3.4-2.6 3.4S5 10.3 4.9 8.1c-.1-2.4.7-4.6 2.6-4.6ZM5.4 13.6h4.4l-.5 2.6c-.3 1.4-1.2 2-2 2s-1.7-.6-1.9-2Z"/>
       <path d="M16.5 7.5c1.9 0 2.7 2.2 2.6 4.6-.1 2.2-1 3.4-2.6 3.4s-2.5-1.2-2.6-3.4c-.2-2.4.7-4.6 2.6-4.6ZM14.3 17.6h4.4l-.4 1.8c-.3 1.3-1.1 1.8-1.9 1.8s-1.7-.5-1.9-1.8Z"/>
     </symbol>
-    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="4.2"/>
-      <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.8 1.8M16.8 16.8l1.8 1.8M5.4 18.6l1.8-1.8M16.8 7.2l1.8-1.8"/>
-    </symbol>
-    <symbol id="i-medal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M8 2.8h8l-2.2 6.4h-3.6Z"/>
-      <circle cx="12" cy="15" r="6"/>
-      <path d="M12 12.2v5.6M9.2 15h5.6" opacity=".7"/>
-    </symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5.4"/><ellipse cx="12" cy="12" rx="10.6" ry="3.3" transform="rotate(-20 12 12)"/><circle cx="19.4" cy="5.2" r=".9" fill="currentColor"/></symbol>
+    <symbol id="i-medal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="19" r="1.7"/><path d="M6.6 17.5C10 11.5 13.5 8.6 19 5.6" stroke-dasharray="1.8 2.2"/><path d="M15.2 4.6l4.5.4-.7 4.4"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
 
@@ -259,11 +182,12 @@
       <path pathLength="1" d="M30 6 H14 a8 8 0 0 0 -8 8 V30 M290 6 H306 a8 8 0 0 1 8 8 V30 M30 154 H14 a8 8 0 0 1 -8 -8 V130 M290 154 H306 a8 8 0 0 0 8 -8 V130"/>
     </svg>
     <svg class="date-frame date-crown" viewBox="0 -14 160 94" aria-hidden="true">
-      <path pathLength="1" d="M4 79 C36 79 60 62 69 38 C73 27 77 17 80 7 C83 17 87 27 91 38 C100 62 124 79 156 79"/>
-      <path pathLength="1" d="M24 79 C48 77 64 63 72 44 C75 37 78 30 80 23 C82 30 85 37 88 44 C96 63 112 77 136 79"/>
-      <path pathLength="1" d="M80 7 V-10 M74.5 -4.5 H85.5"/>
-      <path pathLength="1" d="M80 48 m-9 0 a4.5 4.5 0 1 1 9 -4.5 a4.5 4.5 0 1 1 9 4.5 a4.5 4.5 0 1 1 -9 4.5 a4.5 4.5 0 1 1 -9 -4.5 Z"/>
-      <path pathLength="1" d="M58 66 l2.2 -2.2 2.2 2.2 -2.2 2.2 Z M97.8 66 l2.2 -2.2 2.2 2.2 -2.2 2.2 Z"/>
+      <path pathLength="1" d="M28 79 A52 52 0 0 1 132 79"/>
+      <path pathLength="1" d="M4 62 C40 30 120 30 156 62"/>
+      <path pathLength="1" d="M16 72 C50 48 110 48 144 72"/>
+      <path pathLength="1" d="M80 -11 C84.5 -4 84.5 4 82.5 11 H77.5 C75.5 4 75.5 -4 80 -11 Z M77.5 7 L74 12 M82.5 7 L86 12"/>
+      <path pathLength="1" d="M78.5 14 L80 19 L81.5 14"/>
+      <path pathLength="1" d="M134 36 l1.6 3.4 3.4 1.6 -3.4 1.6 -1.6 3.4 -1.6 -3.4 -3.4 -1.6 3.4 -1.6 Z M24 30 l1.2 2.5 2.5 1.2 -2.5 1.2 -1.2 2.5 -1.2 -2.5 -2.5 -1.2 2.5 -1.2 Z"/>
     </svg>
     <svg class="date-frame date-foot" viewBox="0 0 120 16" aria-hidden="true">
       <path pathLength="1" d="M4 8 H46 M74 8 H116"/>
@@ -404,13 +328,13 @@
 <!-- ============================ ЕКРАНИ ============================ -->
 <main class="frame">
 
-  <!-- — Обітниці — -->
+  <!-- — Протоколи — -->
   <div class="view is-on" id="vBoard" data-view="board">
     <div class="board" id="board">
       <header class="crest">
-        <button class="crest__btn" id="crestBtn" type="button" aria-label="Покликати Верховного храмовника"><svg class="crest__sigil"><use href="#sigil"/></svg></button>
-        <div class="crest__title" id="crestTitle">ОРДЕН</div>
-        <div class="crest__sub" id="crestSub">обітниць</div>
+        <button class="crest__btn" id="crestBtn" type="button" aria-label="Покликати Командора"><svg class="crest__sigil"><use href="#sigil"/></svg></button>
+        <div class="crest__title" id="crestTitle">СТАЛА</div>
+        <div class="crest__sub" id="crestSub">експедиція · 2027</div>
         <svg class="crest__rule" viewBox="0 0 220 18" aria-hidden="true">
           <path pathLength="1" d="M8 9 H86 M134 9 H212"/>
           <path pathLength="1" d="M86 9 c4 -6 9 -6 12 -1 c2 3 -1 6 -3 4 M134 9 c-4 -6 -9 -6 -12 -1 c-2 3 1 6 3 4"/>
@@ -422,11 +346,11 @@
       <ul class="oaths" id="oaths"></ul>
       <footer class="board__foot">
         <div class="board__acts">
-          <button class="replay" id="replay" type="button"><svg><use href="#i-play"/></svg>ритуал</button>
-          <button class="replay" id="protoBtn" type="button"><svg><use href="#i-scroll"/></svg>протокол</button>
+          <button class="replay" id="replay" type="button"><svg><use href="#i-play"/></svg>брифінг</button>
+          <button class="replay" id="protoBtn" type="button"><svg><use href="#i-scroll"/></svg>регламент</button>
         </div>
         <div class="board__end">
-          <button class="icobtn icobtn--pl" type="button" data-plopen="board" aria-label="Клятви"><svg><use href="#i-wax"/></svg><i data-pln="board"></i></button>
+          <button class="icobtn icobtn--pl" type="button" data-plopen="board" aria-label="Присяги"><svg><use href="#i-wax"/></svg><i data-pln="board"></i></button>
           <button class="icobtn" id="vaultBtn" type="button" aria-label="Сховище"><svg><use href="#i-vault"/></svg></button>
           <button class="icobtn" id="musBtn" type="button" aria-label="Музика"><svg><use href="#i-lyre"/></svg></button>
           <button class="icobtn" id="sndBtn" type="button" aria-label="Звук"><svg id="sndIc"><use href="#i-bell"/></svg></button>
@@ -438,48 +362,48 @@
 
   <!-- — День — -->
   <div class="view" id="vDay" data-view="day">
-    <header class="vhead"><svg class="vhead__ic"><use href="#i-sun"/></svg><div class="vhead__title">День</div><div class="vhead__sub" id="daySub"></div><button class="vhead__pl" type="button" data-plopen="day" aria-label="Клятви"><svg><use href="#i-wax"/></svg><i data-pln="day"></i></button></header>
+    <header class="vhead"><svg class="vhead__ic"><use href="#i-sun"/></svg><div class="vhead__title">Вахта</div><div class="vhead__sub" id="daySub"></div><button class="vhead__pl" type="button" data-plopen="day" aria-label="Присяги"><svg><use href="#i-wax"/></svg><i data-pln="day"></i></button></header>
     <div class="pl-strip" data-pltab="day"></div>
-      <button class="confess confess--day" id="confessBtn" type="button"><svg><use href="#i-scroll"/></svg><span class="confess__t">Сповідь дня</span><span class="confess__s" id="confessSt">як минув день?</span></button>
+      <button class="confess confess--day" id="confessBtn" type="button"><svg><use href="#i-scroll"/></svg><span class="confess__t">Доповідь дня</span><span class="confess__s" id="confessSt">як минув день?</span></button>
     <div id="dayBody"></div>
   </div>
 
-  <!-- — Зброярня: тренування, робочі ваги, план від брата Северина — -->
+  <!-- — Спортвідсік: тренування, робочі ваги, план від брата Кофі — -->
   <div class="view" id="vArmory" data-view="armory">
-    <header class="vhead"><svg class="vhead__ic"><use href="#i-swords"/></svg><div class="vhead__title">Зброярня</div><div class="vhead__sub" id="arSub">зал, ваги й наступний плац</div><button class="vhead__pl" type="button" data-plopen="armory" aria-label="Клятви"><svg><use href="#i-wax"/></svg><i data-pln="armory"></i></button></header>
+    <header class="vhead"><svg class="vhead__ic"><use href="#i-swords"/></svg><div class="vhead__title">Спортвідсік</div><div class="vhead__sub" id="arSub">зал, ваги й наступне тренування</div><button class="vhead__pl" type="button" data-plopen="armory" aria-label="Присяги"><svg><use href="#i-wax"/></svg><i data-pln="armory"></i></button></header>
     <div class="pl-strip" data-pltab="armory"></div>
     <div id="armoryBody"></div>
   </div>
 
-  <!-- — Літопис — -->
+  <!-- — Журнал — -->
   <div class="view" id="vStats" data-view="stats">
-    <header class="vhead"><svg class="vhead__ic"><use href="#i-scroll"/></svg><div class="vhead__title">Літопис</div><div class="vhead__sub" id="stSub"></div><button class="vhead__pl" type="button" data-plopen="stats" aria-label="Клятви"><svg><use href="#i-wax"/></svg><i data-pln="stats"></i></button></header>
+    <header class="vhead"><svg class="vhead__ic"><use href="#i-scroll"/></svg><div class="vhead__title">Журнал</div><div class="vhead__sub" id="stSub"></div><button class="vhead__pl" type="button" data-plopen="stats" aria-label="Присяги"><svg><use href="#i-wax"/></svg><i data-pln="stats"></i></button></header>
     <div class="pl-strip" data-pltab="stats"></div>
     <div id="statsBody"></div>
   </div>
 
-  <!-- — Скарбниця: золото, реліквії, крамниця Сенешаля, книга банку — -->
+  <!-- — Трюм: кредити, реліквії, крамниця Інтенданта, книга банку — -->
   <div class="view" id="vTreasury" data-view="treasury">
-    <header class="vhead"><svg class="vhead__ic"><use href="#i-coin"/></svg><div class="vhead__title">Скарбниця</div><div class="vhead__sub" id="trSub">золото, спорядження й гроші Ордену</div><button class="vhead__pl" type="button" data-plopen="treasury" aria-label="Клятви"><svg><use href="#i-wax"/></svg><i data-pln="treasury"></i></button></header>
+    <header class="vhead"><svg class="vhead__ic"><use href="#i-coin"/></svg><div class="vhead__title">Трюм</div><div class="vhead__sub" id="trSub">кредити, обладнання й гроші корабля</div><button class="vhead__pl" type="button" data-plopen="treasury" aria-label="Присяги"><svg><use href="#i-wax"/></svg><i data-pln="treasury"></i></button></header>
     <div class="pl-strip" data-pltab="treasury"></div>
     <div id="treasuryBody"></div>
   </div>
 
   <!-- — Цілі — -->
   <div class="view" id="vGoals" data-view="goals">
-    <header class="vhead"><svg class="vhead__ic"><use href="#i-medal"/></svg><div class="vhead__title">Цілі</div><div class="vhead__sub" id="glSub"></div><button class="vhead__pl" type="button" data-plopen="goals" aria-label="Клятви"><svg><use href="#i-wax"/></svg><i data-pln="goals"></i></button></header>
+    <header class="vhead"><svg class="vhead__ic"><use href="#i-medal"/></svg><div class="vhead__title">Курс</div><div class="vhead__sub" id="glSub"></div><button class="vhead__pl" type="button" data-plopen="goals" aria-label="Присяги"><svg><use href="#i-wax"/></svg><i data-pln="goals"></i></button></header>
     <div class="pl-strip" data-pltab="goals"></div>
     <div id="goalsBody"></div>
   </div>
 </main>
 
 <nav class="tabs" id="tabs" aria-label="Розділи">
-  <button class="tab is-on" data-tab="board" type="button"><svg><use href="#i-shield"/></svg><span>Обітниці</span></button>
-  <button class="tab" data-tab="day" type="button"><svg><use href="#i-sun"/></svg><span>День</span></button>
-  <button class="tab" data-tab="armory" type="button"><svg><use href="#i-swords"/></svg><span>Зброярня</span></button>
-  <button class="tab" data-tab="stats" type="button"><svg><use href="#i-scroll"/></svg><span>Літопис</span></button>
-  <button class="tab" data-tab="goals" type="button"><svg><use href="#i-medal"/></svg><span>Цілі</span><i class="tab__dot" id="goalsDot" hidden></i></button>
-  <button class="tab" data-tab="treasury" type="button"><svg><use href="#i-coin"/></svg><span>Скарбниця</span></button>
+  <button class="tab is-on" data-tab="board" type="button"><svg><use href="#i-shield"/></svg><span>Протоколи</span></button>
+  <button class="tab" data-tab="day" type="button"><svg><use href="#i-sun"/></svg><span>Вахта</span></button>
+  <button class="tab" data-tab="armory" type="button"><svg><use href="#i-swords"/></svg><span>Спорт</span></button>
+  <button class="tab" data-tab="stats" type="button"><svg><use href="#i-scroll"/></svg><span>Журнал</span></button>
+  <button class="tab" data-tab="goals" type="button"><svg><use href="#i-medal"/></svg><span>Курс</span><i class="tab__dot" id="goalsDot" hidden></i></button>
+  <button class="tab" data-tab="treasury" type="button"><svg><use href="#i-coin"/></svg><span>Трюм</span></button>
 </nav>
 
 <!-- ============================ ШТОРКА ============================ -->
@@ -494,7 +418,7 @@
     </div>
   </div>
   <button class="sheet__row sheet__codexbtn" id="shCodexBtn" type="button">
-    <span class="codex__label"><svg class="codex__ic"><use href="#i-scroll"/></svg>Кодекс обітниці</span>
+    <span class="codex__label"><svg class="codex__ic"><use href="#i-scroll"/></svg>Регламент протоколу</span>
     <span class="codex__chev" id="shCodexChev">розгорнути</span>
   </button>
   <div class="fold" id="shFold"><div class="fold__in"><div class="sheet__codex" id="shCodex"></div></div></div>
@@ -505,7 +429,7 @@
   <div class="sheet__row"><label for="shDate">Початок стріку</label><input type="date" id="shDate"></div>
   <button class="btn btn--line" id="shMark" type="button">Використати вікно</button>
   <button class="btn btn--reset" id="shReset" type="button">Зрив — обнулити стрік</button>
-  <button class="btn btn--line" id="shKeeper" type="button" hidden>Покликати хранителя</button>
+  <button class="btn btn--line" id="shKeeper" type="button" hidden>Покликати офіцера</button>
   <button class="btn btn--ghost" id="shClose" type="button">Закрити</button>
 </div>
 
@@ -543,27 +467,28 @@
 <!-- ======================= ПРОТОКОЛ ======================= -->
 <div class="confirm" id="vaultModal" role="dialog" aria-modal="true" aria-label="Сховище">
   <div class="confirm__card vt-card">
-    <div class="vt-head"><svg><use href="#i-vault"/></svg><span>Сховище Ордену</span></div>
+    <div class="vt-head"><svg><use href="#i-vault"/></svg><span>Сховище корабля</span></div>
     <div id="vaultBody"></div>
   </div>
 </div>
 
 <div class="confirm" id="protoModal" role="dialog" aria-modal="true">
   <div class="confirm__card confirm__card--codex">
-    <div class="confirm__title">Протокол</div>
+    <div class="confirm__title">Регламент</div>
     <div class="sheet__codex sheet__codex--proto" id="protoText"></div>
     <button class="btn btn--ghost" id="protoClose" type="button">Закрити</button>
   </div>
 </div>
 
 <script src="sb.js?v=1"></script>
-<script src="cloud.js?v=8"></script>
-<script src="app.js?v=93"></script>
-<script src="hall.js?v=26"></script>
-<script src="day.js?v=155"></script>
-<script src="treasury.js?v=21"></script>
-<script src="gold.js?v=68"></script>
-<script src="arm.js?v=18"></script>
-<script src="boot.js?v=55"></script>
+<script src="cloud.js?v=9"></script>
+<script src="app.js?v=95"></script>
+<script src="hall.js?v=27"></script>
+<script src="day.js?v=157"></script>
+<script src="treasury.js?v=22"></script>
+<script src="gold.js?v=70"></script>
+<script src="arm.js?v=19"></script>
+<script src="story.js?v=2"></script>
+<script src="boot.js?v=56"></script>
 </body>
 </html>

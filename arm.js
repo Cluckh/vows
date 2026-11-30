@@ -1,6 +1,6 @@
 /* ============================================================================
-   ORDO — Зброярня (тренування) і Бібліотека (книжки, ігри).
-   Зброярня: вправи з робочими вагами (останні / найкращі), план наступного залу від брата Северина
+   ORDO — Спортвідсік (тренування) і Бібліотека (книжки, ігри).
+   Спортвідсік: вправи з робочими вагами (останні / найкращі), план наступного залу від брата Кофі
    (спліт A/B, графік нд · вт · пт, пауза плечей 5 днів, після 7+ днів — ваги −25%, поганий сон — без прогресії,
    ніч з тривогою: доспав — легкий зал (−10%), короткий сон — відпочинок (−15%); «Сила є» — звичайні ваги, +50 % досвіду; одна прогресія на сесію), місяць проти мети, історія з червня.
    Бібліотека: що читаю (полиця Дня), прочитане, черга; пройдені ігри — статуетки (кинуте не заносимо).
@@ -33,13 +33,13 @@
   const art = (key) => { const G = GD(); return G && G.art ? G.art(key) : null; };
   const want = (keys) => { const G = GD(); if (G && G.want) G.want(keys); };
 
-  /* правки власника (синхронізуються): вправи — ручні ваги / прихована; ігри; книжки бібліотеки (прочитане до Ордену й черга) */
+  /* правки власника (синхронізуються): вправи — ручні ваги / прихована; ігри; книжки бібліотеки (прочитане до корабля й черга) */
   let ARM = LS.get("ordo.arm", null) || {}; ARM.ex = ARM.ex || {};
   let LIB = LS.get("ordo.lib", null) || {}; LIB.games = LIB.games || {}; LIB.books = LIB.books || {};
   const saveA = () => LS.set("ordo.arm", ARM), saveL = () => LS.set("ordo.lib", LIB);
   function reload() { ARM = LS.get("ordo.arm", null) || {}; ARM.ex = ARM.ex || {}; LIB = LS.get("ordo.lib", null) || {}; LIB.games = LIB.games || {}; LIB.books = LIB.books || {}; }
 
-  /* ============================================================= ЗБРОЯРНЯ == */
+  /* ============================================================= СПОРТВІДСІК == */
   const norm = (s) => String(s || "").toLowerCase().replace(/[^a-zа-яіїєґ0-9]/g, "");
   const same = (a, b) => { const x = norm(a), y = norm(b); return !!x && !!y && (x === y || (x.length >= 6 && y.length >= 6 && (x.includes(y) || y.includes(x)))); };
   /* вправи: стартові (з логу) + нові, які ти вписав у таблицю залу (група «Інші», день — за тим, з чим їх робив) */
@@ -120,12 +120,12 @@
     if (!manual && restDay(type) && lastB && diff(lastB.k, k) < 5) { const alt = DS.find((d) => !restDay(d)); if (alt && alt !== type) { reasons.push(`плечам пауза 5 днів після ${human(lastB.k)} — замість дня ${type} день ${alt}`); type = alt; } }
     reasons.push(src === "task" ? `дата — з твоєї справи «${(ng && ng.t) || "зал"}»` : `справи з міткою «зал» нема — за графіком ${(A.days || []).map((d) => WDS[d]).join(" · ")}`);
     const loh = k === t0 && Y.lohOn && Y.lohOn();
-    if (loh) { light = true; lightPct = 0.15; warn.unshift("✋ Lay on Hands: легкий зал — ваги −15%, по 2 підходи, без рекордів. Зовсім не можеш — перенеси справу «зал»."); }
+    if (loh) { light = true; lightPct = 0.15; warn.unshift("✋ Тривожний протокол: легкий зал — ваги −15%, по 2 підходи, без рекордів. Зовсім не можеш — перенеси справу «зал»."); }
     if (k !== t0) light = false;
     const pause = lastK ? diff(lastK, k) : 0, deload = pause >= 7;
     let rough = k === t0 && Y.roughNight && Y.roughNight(t0) && !light;
     /* «Сила є» (з 24.11.2026): після тривожної чи важкої ночі власник сам каже, що сили вистачає — звичайний план без зниження ваг,
-       а справа «зал» того дня дає +50 % досвіду. Не для Lay on Hands і не для паузи 7+ днів (там зниження — захист суглобів) */
+       а справа «зал» того дня дає +50 % досвіду. Не для Тривожний протокол і не для паузи 7+ днів (там зниження — захист суглобів) */
     const soft = k === t0 && (light || rough) && !loh, strong = soft && !!(ARM.strong && ARM.strong[t0]);
     if (strong) { light = false; rough = false; warn.length = 0; reasons.push("«Сила є» — звичайні ваги після важкої ночі, +50 % досвіду за зал"); }
     if (deload) warn.push(`Пауза ${pause} днів — ваги −25%, далі кроками вгору.`);
@@ -177,7 +177,7 @@
   /* план → таблиця для аркуша залу: підходи з цільовими повторами й вагою */
   const planSets = (p) => p.ex.map((x) => ({ n: x.n, sets: x.reps.map((r) => ({ r, w: x.e.body ? null : x.w })) }));
 
-  /* місяць: зали й кардіо (до 21.10 — з логу, далі — Орден) */
+  /* місяць: зали й кардіо (до 21.10 — з логу, далі — корабель) */
   function monthCount(key) {
     const Y = DY(), A = AR(), seedTo = A.seedTo || "2026-10-21", h = (A.hist || {})[key] || [0, 0, 0];
     const a = `${key}-01`, end = keyOf(new Date(+key.slice(0, 4), +key.slice(5, 7), 0)), from = a > seedTo ? a : add(seedTo, 1);
@@ -275,12 +275,12 @@
     const box = $("armoryBody"); if (!box) return;
     want(["scene:armory"]);
     const P = plan(), A = AR(), K = KEEPER(), cur = monthCount(today().slice(0, 7)), G = A.goal || {};
-    if (!P) { box.innerHTML = `<p class="dy-note">Зброярня відчиняється…</p>`; return; }
+    if (!P) { box.innerHTML = `<p class="dy-note">Спортвідсік відчиняється…</p>`; return; }
     const when = P.today ? "сьогодні" : diff(today(), P.k) === 1 ? "завтра" : WDN[wd(P.k)];
     const head = P.warn.length && P.today ? P.warn[0]
       : `${when.charAt(0).toUpperCase() + when.slice(1)} — плац. День ${P.type}: ${P.label}.${P.ex.some((x) => x.prog === "back") ? ` Повернення до робочих ваг: ${P.ex.filter((x) => x.prog === "back").length} вправ +10 %.` : ""}${P.prog ? ` Одна прогресія: ${P.prog.n.toLowerCase()} — ${P.prog.prog === "w" ? fmtN(P.prog.w) + unit(P.prog.e) : "на повтор більше"}.` : P.rough ? " Без прогресії — тримай закріплене." : ""}`;
     let h = `${exArt() ? `<img class="ar-scene" src="${exArt()}" alt="">` : ""}
-      <div class="md md--voice ar-voice"><div class="md__fig"${K.art ? ` data-card="sobriety"` : ""}>${K.art ? `<img class="md__img" src="${esc(K.art)}" alt="">` : ""}</div><div class="md__txt"><div class="md__who">${esc(K.name || "брат Северин")} · майстер плацу</div><p class="md__say">${esc(head)}</p></div></div>
+      <div class="md md--voice ar-voice"><div class="md__fig"${K.art ? ` data-card="sobriety"` : ""}>${K.art ? `<img class="md__img" src="${esc(K.art)}" alt="">` : ""}</div><div class="md__txt"><div class="md__who">${esc(K.name || "брат Кофі")} · майстер плацу</div><p class="md__say">${esc(head)}</p></div></div>
       <section class="ar-next"><div class="ar-next__h"><span class="gs-kicker">Наступний зал</span><b>${esc(when)}${P.today ? "" : `, ${human(P.k)}`}</b>
         <div class="ar-ab" role="group">${days().map((t) => `<button type="button" data-arab="${t}" class="${P.type === t ? "is-on" : ""}">День ${t}</button>`).join("")}</div></div>
         <p class="ar-split">${esc(P.label)}</p>
@@ -325,7 +325,7 @@
   }
   function show(m, arg) { sheet(); mode = m; sel = arg; render(); const sc = $("scrim"); if (sc) { sc.classList.add("open"); sc.onclick = () => { close(); sc.onclick = null; }; } requestAnimationFrame(() => el.classList.add("open")); fx("open"); }
   function close() { if (!el) return;
-    if (mode === "game" || mode === "book") { saveNote(); mode = "lib"; render(); el.classList.add("open"); el.style.transform = ""; el.scrollTop = 0; const sc = $("scrim"); if (sc) { sc.classList.add("open"); sc.onclick = () => { close(); sc.onclick = null; }; } return; }     // з гри чи книги — назад у бібліотеку, не в Літопис
+    if (mode === "game" || mode === "book") { saveNote(); mode = "lib"; render(); el.classList.add("open"); el.style.transform = ""; el.scrollTop = 0; const sc = $("scrim"); if (sc) { sc.classList.add("open"); sc.onclick = () => { close(); sc.onclick = null; }; } return; }     // з гри чи книги — назад у бібліотеку, не в Журнал
     el.classList.remove("open"); const sc = $("scrim"); if (sc && !document.querySelector(".sheet.open")) sc.classList.remove("open"); refresh(); }
   const grip = `<div class="sheet__grip"></div>`;
   /* коментар до гри чи книги: зберігається при виході з картки й по ходу (за паузою) */
@@ -353,7 +353,7 @@
         <button type="button" class="btn btn--ghost" data-ar="close">Закрити</button>`;
     } else if (mode === "split") {
       const DS = days();
-      h += `<div class="gs-kicker">Зброярня</div><div class="sheet__title dy-sht">Спліт</div>
+      h += `<div class="gs-kicker">Спортвідсік</div><div class="sheet__title dy-sht">Спліт</div>
         <p class="dy-note">Дні йдуть по черзі: ${DS.join(" → ")} → ${DS[0]}… Назва — що тренуєш. Вправи до дня — тап на вправу в списку робочих ваг.</p>
         <ul class="ar-spe">${DS.map((d) => `<li><b>${esc(d)}</b><input class="dy-in" data-spl="${esc(d)}" value="${esc(dayLabel(d))}" placeholder="напр.: груди · спина"><em>${catalog().filter((e) => e.day === d).length} впр.</em>${DS.length > 1 ? `<button type="button" class="gy-x" data-spdel="${esc(d)}" aria-label="Прибрати день">×</button>` : ""}</li>`).join("")}</ul>
         ${DS.length < 6 ? `<button type="button" class="gl-new" data-ar="spadd"><svg><use href="#i-plus"/></svg>День ${String.fromCharCode(65 + DS.length)}</button>` : ""}
@@ -365,7 +365,7 @@
       const gd = G.filter((g) => g.st === "done"), gp = G.filter((g) => g.st === "play");
       const cover = (b) => { const a = art("book:" + (b.art || String(b.t || "").toLowerCase().trim())); return `<span class="lb-cover${a ? " has-art" : ""}">${a ? `<img src="${a}" alt="">` : `<b>${esc((b.t || "?").slice(0, 1))}</b>`}</span>`; };
       const statue = (g) => { const a = art("game:" + (g.art || g.t.toLowerCase())); return `<span class="lb-statue${a ? " has-art" : ""}${g.st === "play" ? " is-play" : ""}">${a ? `<img src="${a}" alt="">` : `<svg viewBox="0 0 40 52"><path d="M20 4a6 6 0 1 1 0 12a6 6 0 0 1 0-12zM12 20h16l3 18H9zM6 42h28v6H6z"/></svg>`}</span>`; };
-      h += `<div class="gs-kicker">Бібліотека Ордену</div><div class="sheet__title dy-sht">Прочитане й пройдене</div>
+      h += `<div class="gs-kicker">Бібліотека корабля</div><div class="sheet__title dy-sht">Прочитане й пройдене</div>
         <div class="st-h st-h--sub">Читаю</div>${reading.length ? `<ul class="lb-books">${reading.map((b) => `<li data-lbbook="${esc(b.id)}">${cover(b)}<div><b>${esc(b.t)}</b><span>${esc(b.a || "")}</span></div></li>`).join("")}</ul>` : `<p class="dy-note">Зараз нічого — візьми з черги.</p>`}
         <div class="st-h st-h--sub">Прочитано <em>${done.length}</em></div>${done.length ? `<ul class="lb-books">${done.map((b) => `<li data-lbbook="${esc(b.id)}">${cover(b)}<div><b>${esc(b.t)}</b><span>${esc(b.a || "")}${b.end ? ` · ${human(b.end)}` : ""}</span></div></li>`).join("")}</ul>` : ""}
         ${q.length ? `<div class="st-h st-h--sub">На черзі</div><ul class="lb-books lb-books--q">${q.map((b) => `<li data-lbbook="${esc(b.id)}">${cover(b)}<div><b>${esc(b.t)}</b><span>${esc(b.a || "")}</span></div></li>`).join("")}</ul>` : ""}
@@ -421,7 +421,7 @@
       if (!reps.length) return;
       const o = ARM.ex[sel] = ARM.ex[sel] || {}; o.last = { k: today(), w, reps }; o.mt = Date.now(); saveA(); fx("yes", "medium"); render(); refresh(); return;
     }
-    if (a === "gdrop" && window.ORDO_WHY && !(await window.ORDO_WHY({ what: "game", t: (libGames(true).find((x) => x.id === sel) || {}).t, title: "Закинути гру", ok: "Закинути" }))) return;     // «Чому?» — у Літопис
+    if (a === "gdrop" && window.ORDO_WHY && !(await window.ORDO_WHY({ what: "game", t: (libGames(true).find((x) => x.id === sel) || {}).t, title: "Закинути гру", ok: "Закинути" }))) return;     // «Чому?» — у Журнал
     if (a === "bdrop" && window.ORDO_WHY && !(await window.ORDO_WHY({ what: "book", t: (libBooks(true).find((x) => x.id === sel) || {}).t, title: "Закинути книжку", ok: "Закинути" }))) return;
     if (a === "gdone" || a === "gundo" || a === "gdrop") {
       const o = LIB.games[sel] = LIB.games[sel] || {}; o.st = a === "gdone" ? "done" : a === "gdrop" ? "drop" : "play"; o.d = a === "gdone" ? today() : o.d || null; o.dd = a === "gdrop" ? today() : null; o.mt = Date.now(); saveL();
@@ -444,7 +444,7 @@
   }
   function refresh() { cnt = null; const A = API(); if (A.tab && A.tab() === "armory") renderArmory(); }
 
-  /* кліки на екрані Зброярні */
+  /* кліки на екрані Спортвідсіку */
   document.addEventListener("click", (e) => {
     if (!e.target.closest) return;
     if (e.target.closest("[data-lib]")) { show("lib"); return; }
@@ -461,7 +461,7 @@
   });
   window.addEventListener("ordo-art", () => { refresh(); if (el && el.classList.contains("open")) render(); });
 
-  /* для писаря: зведення Зброярні й бібліотеки */
+  /* для писаря: зведення Спортвідсіку й бібліотеки */
   function writer() {
     const P = plan(), t0 = today();
     return { next: P ? { k: P.k, type: P.type, label: P.label, warn: P.warn, prog: P.prog ? { n: P.prog.n, kind: P.prog.prog, w: P.prog.w, reps: P.prog.reps } : null,
@@ -472,12 +472,12 @@
       books: libBooks().map((b) => ({ t: b.t, st: b.st, end: b.end || null, art: b.art || null, cm: (LIB.books[b.id] || {}).cm || null })), games: libGames().map((g) => ({ t: g.t, st: g.st, d: g.d || null, art: g.art || null, cm: (LIB.games[g.id] || {}).cm || null })),
       cardio: (() => { const Y = DY(); return Y && Y.cardioLog ? Y.cardioLog() : null; })() };   // art — ключ арту: писар бачить, чого бракує
   }
-  /* таблиця для аркуша залу з Дня: план Северина (вправи й ваги) */
+  /* таблиця для аркуша залу з Дня: план Кофі (вправи й ваги) */
   const planTable = () => { try { const P = plan(); return P && P.ex.length ? planSets(P) : null; } catch (e) { return null; } };
-  /* звідки медаль (для картки нагороди): що саме її відкрило — особливо те, що було до Ордену */
+  /* звідки медаль (для картки нагороди): що саме її відкрило — особливо те, що було до корабля */
   function achWhy(id) {
     const G = (AR().goal || {}).gym || 8, seedTo = (AR().seedTo || "2026-10-21").slice(0, 7);
-    if (id === "gmon") { const L = months().filter((m) => m.gym >= G); return L.length ? "За " + L.map((m) => `${MN[+m.key.slice(5, 7) - 1].toLowerCase()} — ${m.gym} залів${m.key <= seedTo ? " (з логу до Ордену)" : ""}`).join(", ") : ""; }
+    if (id === "gmon") { const L = months().filter((m) => m.gym >= G); return L.length ? "За " + L.map((m) => `${MN[+m.key.slice(5, 7) - 1].toLowerCase()} — ${m.gym} залів${m.key <= seedTo ? " (з логу до корабля)" : ""}`).join(", ") : ""; }
     if (/^gm\d/.test(id)) { const L = libGames().filter((g) => g.st === "done"); return L.length ? `Пройдено: ${L.map((g) => g.t).join(", ")}` : ""; }
     if (id === "bk1" || id === "bk5" || id === "kq" || id === "rd12") { const L = libBooks().filter((b) => b.st === "done" && (id !== "kq" || b.knight)); return L.length ? `Прочитано: ${L.map((b) => `«${b.t}»${b.end ? " · " + human(b.end) : ""}`).join(", ")}` : ""; }
     if (id === "g100" || id === "cd10") { const ms = months(), i = id === "g100" ? "gym" : "cardio"; return `${ms.map((m) => `${MN[+m.key.slice(5, 7) - 1].slice(0, 3).toLowerCase()} ${m[i]}`).join(" · ")} (до ${human(AR().seedTo || "2026-10-21")} — з логу)`; }

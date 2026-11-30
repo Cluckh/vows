@@ -1,8 +1,8 @@
 /* ============================================================================
-   ORDO — Скарбниця: витрати з банку в паладинських термінах.
+   ORDO — Трюм: витрати з банку в паладинських термінах.
    Виписка — у базі (з 20.11.2026): монобанк сам повідомляє про кожну транзакцію, підсумок приходить сюди наживо.
-   Тут — лише показ, коментарі храмовників,
-   сторожа обітниць (розмова, не вирок) і дані для бюджетних квестів.
+   Тут — лише показ, коментарі офіцерів,
+   сторожа протоколів (розмова, не вирок) і дані для бюджетних квестів.
    Тексти — у зашифрованому вмісті (D.DAY.bank).
    ========================================================================== */
 (function () {
@@ -69,8 +69,8 @@
     const tot = ms.reduce((a, m) => a + Object.entries(B.months[m].by || {}).reduce((x, [c, v]) => x + ((cats === "*" ? !EXCL.includes(c) : cats.includes(c)) ? v : 0), 0), 0);
     return tot / ms.length / 4.35;
   }
-  /* скільки збережено завдяки обітницям: середнє «до» × місяці «після» − фактичне «після» */
-  const BK = () => (D().DAY || {}).bank || {};               // привʼязки обітниць до категорій — у зашифрованому вмісті
+  /* скільки збережено завдяки протоколам: середнє «до» × місяці «після» − фактичне «після» */
+  const BK = () => (D().DAY || {}).bank || {};               // привʼязки протоколів до категорій — у зашифрованому вмісті
   function savings() {
     const VOW_CATS = BK().vowCats || {};
     if (!B || !B.months) return [];
@@ -88,7 +88,7 @@
     return out;
   }
 
-  /* --------------------------------------------------------- Літопис ----- */
+  /* --------------------------------------------------------- Журнал ----- */
   function comment(M, P, mk) {
     const L = ((D().DAY || {}).bank || {}).comment || {};
     const top = Object.entries(M.by || {}).sort((a, b) => b[1] - a[1])[0];
@@ -102,10 +102,10 @@
     }
     if ((M.by || {}).courier > 0.08 * M.spent) sit = sit === "more" ? "more" : "courier", o.cour = money(M.by.courier);
     const who = new Date().getDate() % 2 ? BK().giver || "supreme" : "supreme";
-    return { who, text: fill(pick(L[sit]) || pick(L.steady) || "Скарбниця під наглядом.", o) };
+    return { who, text: fill(pick(L[sit]) || pick(L.steady) || "Трюм під наглядом.", o) };
   }
   function statsHTML() {
-    if (!B || !B.months) return `<section class="st-sec tr"><div class="st-h">Скарбниця</div><p class="gl-empty">Книга скарбниці відкриється після першої виписки з банку.</p></section>`;
+    if (!B || !B.months) return `<section class="st-sec tr"><div class="st-h">Трюм</div><p class="gl-empty">Книга трюму відкриється після першої виписки з банку.</p></section>`;
     const ms = Object.keys(B.months).sort(), cur = today().slice(0, 7);
     const idx = Math.max(0, Math.min(ms.length - 1, (ms.includes(cur) ? ms.indexOf(cur) : ms.length - 1) + view));
     const mk = ms[idx], M = B.months[mk], P = B.months[ms[idx - 1]];
@@ -113,7 +113,7 @@
     const mx = cats.length ? cats[0][1] : 1;
     const c = comment(M, P, mk);
     const K = c.who === "supreme" ? (D().KEEPERS || {}).supreme : (D().KEEPERS || {})[c.who];
-    let h = `<section class="st-sec tr"><div class="st-h">Скарбниця</div>
+    let h = `<section class="st-sec tr"><div class="st-h">Трюм</div>
       <div class="tr-nav"><button type="button" data-tr="-1" ${idx <= 0 ? "disabled" : ""} aria-label="Попередній місяць">‹</button>
         <b>${MN[+mk.slice(5) - 1]} ${mk.slice(0, 4)}</b><button type="button" data-tr="1" ${idx >= ms.length - 1 ? "disabled" : ""} aria-label="Наступний місяць">›</button></div>
       <div class="tr-big"><span>витрачено</span><b>${money(M.spent)}</b>${P && P.spent ? `<em>у ${ML[+ms[idx - 1].slice(5) - 1]} — ${money(P.spent)}</em>` : ""}</div>
@@ -136,7 +136,7 @@
     const top = (B.top || {})[mk] || [];
     if (top.length) h += `<div class="st-h st-h--sub">Найбільші витрати</div><ul class="tr-top">${top.slice(0, 5).map((t) => { const d = new Date(t.t * 1000); return `<li><span>${d.getDate()} ${MG[d.getMonth()]} · ${esc(t.d)}</span><b>${money(t.a)}</b></li>`; }).join("")}</ul>`;
     const sv = savings();
-    if (sv.length) h += `<div class="st-h st-h--sub">Збережено обітницями</div><ul class="tr-save">${sv.map((x) => `<li><svg><use href="#i-${x.v.icon}"/></svg><span>${esc(x.v.name)}</span><b>≈ ${money(x.saved)}</b></li>`).join("")}<li class="tr-save__all"><span>Разом</span><b>≈ ${money(sv.reduce((a, x) => a + x.saved, 0))}</b></li></ul>`;
+    if (sv.length) h += `<div class="st-h st-h--sub">Збережено протоколами</div><ul class="tr-save">${sv.map((x) => `<li><svg><use href="#i-${x.v.icon}"/></svg><span>${esc(x.v.name)}</span><b>≈ ${money(x.saved)}</b></li>`).join("")}<li class="tr-save__all"><span>Разом</span><b>≈ ${money(sv.reduce((a, x) => a + x.saved, 0))}</b></li></ul>`;
     const wl = (B.watch || []).slice(-6).reverse();
     if (wl.length) h += `<div class="st-h st-h--sub">Сторожа</div><ul class="tr-watch">${wl.map((t) => { const d = new Date(t.t * 1000), s = W.seen[t.id]; return `<li class="${s ? "is-" + s : "is-new"}"><span>${d.getDate()} ${MG[d.getMonth()]} · ${esc(t.d)}</span><b>${money(t.a)}</b><em>${s === "ok" ? "гідно" : s === "breach" ? "зрив" : s === "later" ? "відкладено" : "не розглянуто"}</em></li>`; }).join("")}</ul>`;
     const cards = accs.filter((a) => a.kind === "card").map((a) => a.label);
@@ -151,12 +151,12 @@
   /* --------------------------------------------------------------- сцени */
   /* хто отримав переказ: монобанк дає імʼя в описі («Анна Х.»), а не в counterName; «Переказ на картку» без імені — не запамʼятовуємо */
   /* 23.11: свій переказ «на білу» — банк шле дві половини окремо, і питання «кому переказав?» встигало вискочити між ними.
-     Тож переказ людині питаємо не раніше ніж за 2 хв, і не питаємо, якщо сума й час збігаються з виведенням золота на білу */
+     Тож переказ людині питаємо не раніше ніж за 2 хв, і не питаємо, якщо сума й час збігаються з виведенням кредитів на білу */
   const ownWhite = (t) => { const G = window.ORDO_GOLD, L = G && G.whiteOuts ? G.whiteOuts() : [];
     return L.some((o) => Math.round(o.amt * 100) === -t.a && Math.abs(o.at - t.t * 1000) <= 864e5); };
   const tooFresh = (t) => t.w === "dignity" && Date.now() / 1000 - t.t < 120;
   const whoKey = (t) => { const k = (t.cn || t.d || "").trim(); return /^переказ на картку$/i.test(k) ? "" : k; };
-  /* Скарбниця: того ж дня — вікно чи зрив Помірності або червона/жовта трапеза? */
+  /* Трюм: того ж дня — вікно чи зрив Помірності або червона/жовта трапеза? */
   const mealDay = (k) => { const log = LS.get("ordo.log", []); if (log.some((e) => e.v === "temperance" && e.d === k && (e.k === "mark" || e.k === "breach"))) return true;
     const Dy = window.ORDO_DAY, S = Dy && Dy._state ? Dy._state().S : null, j = S && S.journal && S.journal[k]; return !!(j && (j.meal === "r" || j.meal === "y")); };
   /* «переклав суму з білої на чорну того ж дня»: перекази з білої на свої рахунки від покупки до кінця дня покривають суму (з запасом на курс) */
@@ -168,8 +168,8 @@
     const d = new Date(t.t * 1000), day = keyOf(d);
     const o = { sum: money(t.a), what: t.d || "покупка", who: (whoKey(t) || "на картку без імені").replace(/[.\s]+$/, ""), when: `${d.getDate()} ${MG[d.getMonth()]}`, white: t.wb != null ? money(t.wb) : "—" };
     h.stage(t.w);
-    if ((await h.say(fill((L.byK && L.byK[t.k]) || L.ask || "Брате, бачу в книзі скарбниці: {when} — {what}, {sum}. Розкажеш?", o))) === "closed") return false;
-    /* Скарбниця: контекст, що робить відповідь чесною — вікно Помірності того ж дня, порожня біла */
+    if ((await h.say(fill((L.byK && L.byK[t.k]) || L.ask || "Пілоте, бачу в книзі трюму: {when} — {what}, {sum}. Розкажеш?", o))) === "closed") return false;
+    /* Трюм: контекст, що робить відповідь чесною — вікно Помірності того ж дня, порожня біла */
     if (t.w === "treasury") {
       const poor = t.wb != null && t.wb < -t.a;
       const extra = ["food", "cafe", "sweet"].includes(t.k) && mealDay(day) ? L.meal : poor ? L.poor : "";
@@ -188,7 +188,7 @@
     if (ch.v === "breach" && A.openVow) { h.close(); setTimeout(() => A.openVow(t.w), 450); return false; }
     return true;
   }
-  /* понеділок: тижневе зведення від хранителя гідності */
+  /* понеділок: тижневе зведення від офіцера гідності */
   async function weekScene() {
     const h = H(); if (!h || !B || !B.days) return false;
     const t0 = today(), wd = (new Date().getDay() + 6) % 7;
@@ -202,20 +202,20 @@
     const o = { sum: money(s), cat: top ? B.cats[top[0]] : "", catsum: top ? money(top[1]) : "", prev: prev ? money(prev) : "", pct: prev ? Math.round(Math.abs(s - prev) / prev * 100) + "%" : "" };
     W.week = mon; saveW();
     h.stage(BK().giver || "supreme");
-    if ((await h.say(fill(pick(L.open) || "Брате, тиждень у скарбниці закрито: {sum}.", o))) === "closed") return false;
+    if ((await h.say(fill(pick(L.open) || "Пілоте, тиждень у трюму закрито: {sum}.", o))) === "closed") return false;
     if (prev && (await h.say(fill(pick(s <= prev ? L.less : L.more) || "", o))) === "closed") return false;
     return true;
   }
-  /* Скарбниця (обітниця): на білу прийшло не виведене золото — Скарбник питає, звідки */
+  /* Трюм (протокол): на білу прийшло не виведене кредити — Скарбник питає, звідки */
   async function vaultScene(u) {
     const h = H(), A = API(), G = window.ORDO_GOLD; if (!h || !G) return false;
     const L = ((D().DAY || {}).bank || {}).vault || {}, d = new Date(u.at);
     const o = { sum: money(u.amt * 100), when: `${d.getDate()} ${MG[d.getMonth()]}` };
     h.stage(L.giver || "treasury");
-    if ((await h.say(fill(L.ask || "Брате, на білу картку прийшло {sum} — {when}. Це не виведене золото Ордену. Звідки воно?", o))) === "closed") return false;
+    if ((await h.say(fill(L.ask || "Пілоте, на білу картку прийшло {sum} — {when}. Це не виведене кредити корабля. Звідки воно?", o))) === "closed") return false;
     const opts = L.c || [{ t: "Кешаут з покеру", v: "poker", r: "Добре. Кешаут — чесна здобич. Записав у книгу." },
       { t: "Повернення, кешбек, випадкове", v: "ok", r: "Добре, записав. Випадкове — не гріх." },
-      { t: "Поповнив сам — це зрив", v: "breach", r: "Дякую за правду. Відміть зрив Скарбниці — і з завтра знову лише заслужене." },
+      { t: "Поповнив сам — це зрив", v: "breach", r: "Дякую за правду. Відміть зрив Трюму — і з завтра знову лише заслужене." },
       { t: "Не зараз", v: "later", r: "Гаразд. Спитаю пізніше." }];
     const i = await h.choose(fill(L.q || "Що це було?", o), opts.map((x) => fill(x.t, o)), "hall__acts--list");
     if (i === "closed") return false;
@@ -224,12 +224,12 @@
     if (ch.v === "breach" && A.openVow) { h.close(); setTimeout(() => A.openVow("treasury"), 450); return false; }
     return true;
   }
-  /* Скарбниця: раз на тиждень (пн–ср) — чесне питання про те, чого банк не бачить: снеки в звичайному магазині, готівка, чужа картка */
+  /* Трюм: раз на тиждень (пн–ср) — чесне питання про те, чого банк не бачить: снеки в звичайному магазині, готівка, чужа картка */
   const ISO = (k) => { const d = new Date(k + "T12:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return keyOf(d); };
   async function honestScene() {
     const h = H(), A = API(), L = ((D().DAY || {}).bank || {}).honest; if (!h || !L || !(D().VOWS || []).some((v) => v.id === "treasury")) return true;
     const t0 = today(), wd = (new Date().getDay() + 6) % 7, prev = add(ISO(t0), -7);
-    if (wd > 2 || prev < "2026-11-23" || (W.honest || {})[prev]) return true;     // перший тиждень обітниці — з 23.11 (питання — 30.11–2.12)
+    if (wd > 2 || prev < "2026-11-23" || (W.honest || {})[prev]) return true;     // перший тиждень протоколу — з 23.11 (питання — 30.11–2.12)
     h.stage("treasury");
     if ((await h.say(L.ask)) === "closed") return false;
     const i = await h.choose(L.q, L.c.map((x) => x.t), "hall__acts--list");
@@ -246,7 +246,7 @@
     let t = null;
     for (let i = 0; i < 4 && !t; i++) { if (i) await new Promise((r) => setTimeout(r, 1500)); await load(true); t = B && B.watch ? B.watch.find((x) => x.id === id) : null; }
     if (!t) return;
-    if (t.w === "dignity" && ownWhite(t)) return;                                 // це виведення золота на білу — питати нема про що
+    if (t.w === "dignity" && ownWhite(t)) return;                                 // це виведення кредитів на білу — питати нема про що
     if (W.seen[t.id]) { h.stage(t.w); await h.say("Про цей переказ ти вже відповів. Дякую."); if (h.isOpen()) h.close(); return; }
     if (await watchScene(t)) { const h2 = H(); if (h2 && h2.isOpen()) h2.close(); }
   }

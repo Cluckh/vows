@@ -1,5 +1,5 @@
 /* ============================================================================
-   ORDO — двигун. Вміст (обітниці, Кодекс, цитати) зашифрований у vault.json;
+   ORDO — двигун. Вміст (протоколи, Кодекс, цитати) зашифрований у vault.json;
    boot.js розшифровує його і запускає ORDO_START(). Усі звернення до елементів
    захищені: якщо чогось нема — пропускаємо, додаток не падає.
    ========================================================================== */
@@ -51,7 +51,7 @@ window.ORDO_START = function () {
      Усе звучання синтезується на льоту — жодного аудіофайлу.
      Мікшер: мʼякий компресор + «склепіння» (згенерована луна собору).
      Інструменти: мʼякий тон (кнопки), дзвін (церковні обертони), арфа,
-     печатка, валторна, хор (два розстроєні голоси через форманти «а»).
+     пломба, валторна, хор (два розстроєні голоси через форманти «а»).
      Музика: генеративний собор — бурдон D, повільні хорові акорди в
      натуральному мінорі, рідкісні далекі дзвони; уночі нижче й повільніше.
      iPhone: звук після першого дотику, беззвучний режим поважається, чужу
@@ -291,7 +291,7 @@ window.ORDO_START = function () {
     const SEL = 'button:not(#crestBtn), [role="button"], .tab, .oath, [data-open], [data-part], [data-mark], .ym[data-mk]';     // щит — без накладки: його затискають
     /* Перемикач на iPhone забирає собі весь дотик: свайп, що почався на ньому, не стає
        прокруткою, а зараховується як натискання. Тож у всьому, що гортається
-       (списки обітниць, цілей, Літопис, шторки, введення цілей), накладок немає —
+       (списки протоколів, цілей, Журнал, шторки, введення цілей), накладок немає —
        вібрація лишається на нерухомих кнопках: вкладки, кнопки під табло, вікна
        підтвердження, ревю «Виконав / Не виконав». */
     const SCROLLS = "#oaths, #goalsBody, #statsBody, #dayBody, .sheet, #riteEntry, .kc";
@@ -347,7 +347,7 @@ window.ORDO_START = function () {
   let STARTS = loadStarts();
   const setStart = (id, s) => { STARTS[id] = s; LS.set("ordo.starts", STARTS); };
 
-  /* літопис подій: mark (вікно), breach (зрив), edit (зміна дати) */
+  /* журнал подій: mark (вікно), breach (зрив), edit (зміна дати) */
   let LOG = LS.get("ordo.log", []);
   if (!Array.isArray(LOG)) LOG = [];
   /* видалені з журналу записи — «надгробки» (ordo.logdel): інакше злиття з іншим пристроєм повертає їх назад */
@@ -361,15 +361,15 @@ window.ORDO_START = function () {
   };
   const logPush = (e) => { e.ts = Date.now(); LOG.push(e); saveLog(); };
   /* «ЧОМУ?» (з 23.11.2026, власник: «щоб в історії було видно, чому я відмовився») — перед видаленням чи відмовою (ціль, справа, квест, гра, книжка)
-     коротке віконце з коментарем; запис { k: "gone", what, t, why } лягає в журнал (синхронізується) і видно в Літописі → «Записи».
+     коротке віконце з коментарем; запис { k: "gone", what, t, why } лягає в журнал (синхронізується) і видно в Журналі → «Записи».
      ORDO_WHY({ what, t, title, ok }) → true (зроблено, записано) | false (скасовано) */
-  const GONE_N = { goal: "Ціль", task: "Справа", quest: "Квест", game: "Гра", book: "Книжка", pledge: "Клятва" };
+  const GONE_N = { goal: "Ціль", task: "Справа", quest: "Квест", game: "Гра", book: "Книжка", pledge: "Присяга" };
   function askWhy(o) {
     return new Promise((res) => {
       let m = document.getElementById("whyModal");
       if (!m) { m = document.createElement("div"); m.className = "confirm"; m.id = "whyModal"; m.setAttribute("role", "dialog"); m.setAttribute("aria-modal", "true"); document.body.appendChild(m); }
       m.innerHTML = `<div class="confirm__card"><div class="confirm__title">${esc(o.title || "Видалити")} «<b>${esc(o.t || "")}</b>»?</div>
-        <p class="confirm__text why-t">Чому? Кілька слів — ляже в Літопис, щоб потім було видно, від чого й навіщо ти відмовився.</p>
+        <p class="confirm__text why-t">Чому? Кілька слів — ляже в Журнал, щоб потім було видно, від чого й навіщо ти відмовився.</p>
         <textarea class="dy-in why-in" id="whyIn" rows="3" maxlength="400" placeholder="наприклад: ціль втратила сенс після…"></textarea>
         <button class="btn btn--reset" id="whyYes" type="button">${esc(o.ok || "Видалити")}</button>
         <button class="btn btn--ghost" id="whyNo" type="button">Скасувати</button></div>`;
@@ -386,18 +386,18 @@ window.ORDO_START = function () {
     return true;
   };
 
-  /* ===================================================== КЛЯТВИ ==========
-     (з 24.11.2026, власник: «як записки собі з підписом»; «як міні-обітниці: якщо зламались — уже не відновлюються»)
-     Клятва — коротке рішення з підписом і печаткою. Додається в будь-якій вкладці (печатка в шапці), живе в ній
-     одним тонким рядком (можна сховати). Зламана — назавжди: печатка розбита (арт scene:sealx), повернути не можна.
-     Прив'язана до обітниці (vow) — ламається сама, якщо після дати клятви ця обітниця зірвалась.
-     Дані — ordo.pledge.list (синхронізується), події «дав / зламав» — у Літопис. */
-  const PL_TAB = { board: "Обітниці", day: "День", armory: "Зброярня", stats: "Літопис", goals: "Цілі", treasury: "Скарбниця" };
+  /* ===================================================== ПРИСЯГИ ==========
+     (з 24.11.2026, власник: «як записки собі з підписом»; «як міні-протоколи: якщо зламались — уже не відновлюються»)
+     Присяга — коротке рішення з підписом і пломбою. Додається в будь-якій вкладці (пломба в шапці), живе в ній
+     одним тонким рядком (можна сховати). Зламана — назавжди: пломба розбита (арт scene:sealx), повернути не можна.
+     Прив'язана до протоколу (vow) — ламається сама, якщо після дати присяги цей протокол зірвався.
+     Дані — ordo.pledge.list (синхронізується), події «дав / зламав» — у Журнал. */
+  const PL_TAB = { board: "Протоколи", day: "День", armory: "Спортвідсік", stats: "Журнал", goals: "Цілі", treasury: "Трюм" };
   const plGet = () => { const P = LS.get("ordo.pledge", null) || {}; P.list = P.list || {}; return P; };
   const plSave = (P) => LS.set("ordo.pledge", P);
   const plDays = (a, b) => Math.max(0, Math.round((parseLocal(b) - parseLocal(a)) / 864e5) + 1);
   const plWord = (n) => pluralUk(n, ["день", "дні", "днів"]);
-  function plSettle(P) {                        // обітниця зірвалась після дати клятви — клятва зламана (і так лишається)
+  function plSettle(P) {                        // протокол зірвалась після дати присяги — присяга зламана (і так лишається)
     let ch = false;
     Object.values(P.list).forEach((x) => { if (!x || x.broken || !x.vow) return;
       const b = LOG.filter((e) => e.k === "breach" && e.v === x.vow && e.d >= (x.from || x.d)).map((e) => e.d).sort()[0];
@@ -420,15 +420,15 @@ window.ORDO_START = function () {
     const draw = () => {
       const P = plGet(), L = Object.values(P.list).filter((x) => x && x.t && x.tab === tab).sort((a, b) => (a.broken ? 1 : 0) - (b.broken ? 1 : 0) || (a.d < b.d ? 1 : -1));
       const sig = P.sig || "";
-      m.innerHTML = `<div class="confirm__card pl-card"><div class="pl-h"><svg><use href="#i-wax"/></svg><b>Клятви</b><span>${esc(PL_TAB[tab] || "")}</span></div>
+      m.innerHTML = `<div class="confirm__card pl-card"><div class="pl-h"><svg><use href="#i-wax"/></svg><b>Присяги</b><span>${esc(PL_TAB[tab] || "")}</span></div>
         ${L.length ? `<ul class="pl-list">${L.map((x) => `<li class="${x.broken ? "is-broken" : ""}">${plSeal(!!x.broken, "pl-seal--big")}<div><p class="pl-t">${esc(x.t)}</p>${x.why ? `<p class="pl-why">${esc(x.why)}</p>` : ""}
           <p class="pl-sig">${esc(x.sig || "")}<span>${fmtKey(x.d)}${x.vow && vowById(x.vow) ? ` · ${esc(vowById(x.vow).name)}` : ""}</span></p><p class="pl-st">${esc(plStat(x))}</p>
           <div class="pl-acts"><button type="button" data-plhide="${x.id}">${x.hide ? "показувати у вкладці" : "сховати з вкладки"}</button>${x.broken ? "" : `<button type="button" class="is-bad" data-plbreak="${x.id}">зламав</button><button type="button" data-pldel="${x.id}">видалити</button>`}</div></div></li>`).join("")}</ul>`
-          : `<p class="pl-empty">Записка собі з підписом і печаткою. Тримається, поки не зламаєш — а зламану вже не відновиш.</p>`}
-        <div class="pl-new"><textarea class="dy-in" id="plT" rows="2" maxlength="200" placeholder="клятва — коротко, твоїми словами"></textarea>
+          : `<p class="pl-empty">Записка собі з підписом і пломбою. Тримається, поки не зламаєш — а зламану вже не відновиш.</p>`}
+        <div class="pl-new"><textarea class="dy-in" id="plT" rows="2" maxlength="200" placeholder="присяга — коротко, твоїми словами"></textarea>
           <div class="pl-row"><input class="dy-in" id="plS" maxlength="40" placeholder="підпис" value="${esc(sig)}">
-          <select class="dy-in" id="plV"><option value="">без обітниці</option>${D.VOWS.map((v) => `<option value="${v.id}">ламається з обітницею: ${esc(v.name)}</option>`).join("")}</select></div>
-          <button type="button" class="btn btn--gold" data-pladd="1">Поставити печатку</button></div>
+          <select class="dy-in" id="plV"><option value="">без протоколу</option>${D.VOWS.map((v) => `<option value="${v.id}">ламається з протоколом: ${esc(v.name)}</option>`).join("")}</select></div>
+          <button type="button" class="btn btn--gold" data-pladd="1">Поставити пломбу</button></div>
         <button type="button" class="btn btn--ghost" data-plclose="1">Закрити</button></div>`;
     };
     m.onclick = (e) => {
@@ -438,12 +438,12 @@ window.ORDO_START = function () {
       const dl = e.target.closest("[data-pldel]");
       if (dl) { const x = P.list[dl.dataset.pldel]; if (!x || x.broken) return;          // зламану не видалиш — лише цілу (помилка, дубль)
         m.classList.remove("open");
-        window.ORDO_WHY({ what: "pledge", t: x.t, title: "Видалити клятву", ok: "Видалити клятву" }).then((ok) => {
+        window.ORDO_WHY({ what: "pledge", t: x.t, title: "Видалити присягу", ok: "Видалити присягу" }).then((ok) => {
           if (ok) { const Q = plGet(); delete Q.list[x.id]; plSave(Q); renderPledges(); FX.buzz("medium"); }
           draw(); requestAnimationFrame(() => m.classList.add("open")); });
         return; }
       if (b) { const x = P.list[b.dataset.plbreak]; if (!x || x.broken) return;
-        if (!confirm(`Зламати клятву «${x.t}»? Назад її не повернеш — печатка лишиться розбитою.`)) return;
+        if (!confirm(`Зламати присягу «${x.t}»? Назад її не повернеш — пломба лишиться розбитою.`)) return;
         x.broken = todayKey(); x.mt = Date.now(); plSave(P); logPush({ k: "pledge", t: x.t, d: x.broken, st: "broken" }); FX.play("no", true); FX.buzz("heavy"); draw(); renderPledges(); return; }
       if (e.target.closest("[data-pladd]")) {
         const t = ($("plT").value || "").trim(), sg = ($("plS").value || "").trim(), v = $("plV").value || null; if (!t) { $("plT").focus(); return; }
@@ -457,7 +457,7 @@ window.ORDO_START = function () {
   window.addEventListener("ordo-art", () => renderPledges());
   window.ORDO_PLEDGE = { render: renderPledges, open: openPledges };
 
-  /* одноразові виправлення літопису (приходять у зашифрованому вмісті, D.PATCHES):
+  /* одноразові виправлення журналу (приходять у зашифрованому вмісті, D.PATCHES):
      застосовуються один раз; час запису детермінований, тож на різних пристроях
      це той самий запис і синхронізація його не подвоїть */
   (function applyPatches() {
@@ -471,13 +471,13 @@ window.ORDO_START = function () {
     });
     (D.PATCHES || []).forEach((p) => {
       if (done.includes(p.id)) return;
-      /* drop: прибрати записи (обітниця + дата, за потреби — вид) */
+      /* drop: прибрати записи (протокол + дата, за потреби — вид) */
       (p.drop || []).forEach((q) => {
         const n = LOG.length; LOG = LOG.filter((x) => !(x.v === q.v && x.d === q.d && (!q.k || x.k === q.k))); if (LOG.length !== n) changed = true;
       });
-      /* starts: перенести старт обітниці */
+      /* starts: перенести старт протоколу */
       if (p.starts) { Object.keys(p.starts).forEach((id) => { STARTS[id] = p.starts[id]; }); LS.set("ordo.starts", STARTS); }
-      /* exiles: люди до списку Вигнаних (Мовчання), якщо ще нема */
+      /* exiles: люди до списку Заглушених (Мовчання), якщо ще нема */
       if (p.exiles) { const E = LS.get("ordo.exiles", { list: {} }); E.list = E.list || {}; p.exiles.forEach((x) => { if (!E.list[x.id]) E.list[x.id] = Object.assign({ st: "on", mt: Date.now() }, x); }); LS.set("ordo.exiles", E); }
       /* spent: вікна місяця вичерпано */
       if (p.spent) { const sp = LS.get("ordo.spent", {}); p.spent.forEach((x) => { sp[`${x.v}|${x.m}`] = true; }); LS.set("ordo.spent", sp); }
@@ -503,7 +503,7 @@ window.ORDO_START = function () {
   }
   function bestOf(v) {
     const fromLog = LOG.reduce((m, e) => (e.k === "breach" && e.v === v.id && e.prev > m ? e.prev : m), 0);
-    const b = Math.max(streak(v), fromLog, BEST[v.id] || 0, v.best || 0);     // v.best — рекорд іще до Ордену
+    const b = Math.max(streak(v), fromLog, BEST[v.id] || 0, v.best || 0);     // v.best — рекорд іще до корабля
     if (BEST[v.id] !== b) { BEST[v.id] = b; LS.set("ordo.best", BEST); }
     return b;
   }
@@ -511,7 +511,7 @@ window.ORDO_START = function () {
   /* вікна місяця: відмітки; якщо місяць позначено «вичерпано» — усі використані */
   const windowsUsed = (v, mk) => { mk = mk || monthKey(); if ((LS.get("ordo.spent", {}))[`${v.id}|${mk}`]) return v.window ? v.window.limit : 0; return monthEvents(v, mk, "mark").length; };
   const oversIn = (v, mk) => monthEvents(v, mk || monthKey(), "breach").filter((e) => e.why !== "manual").length;
-  /* вірні дні обітниці за останні 30 (з початку обліку): зрив обнуляє стрік, але не їх */
+  /* вірні дні протоколу за останні 30 (з початку обліку): зрив обнуляє стрік, але не їх */
   function faith30(v) {
     const t = todayKey(), br = new Set(LOG.filter((e) => e.k === "breach" && e.v === v.id).map((e) => e.d));
     let n = 0, all = 0, fell = false;
@@ -529,7 +529,7 @@ window.ORDO_START = function () {
     if (!STARTS[v.id] || t >= STARTS[v.id]) setStart(v.id, t);              // зрив заднім числом не відкочує старт, що вже пізніший
   }
 
-  /* трапеза дня зі сповіді: червона — вікно помірності на той день (вікон нема — зрив); передумав — знімається лише відмітка вікна */
+  /* трапеза дня зі доповіді: червона — вікно помірності на той день (вікон нема — зрив); передумав — знімається лише відмітка вікна */
   function mealVow(d, red) {
     const v = vowById("temperance"); if (!v || !v.window) return null;
     const ex = LOG.find((e) => e.v === v.id && e.d === d && (e.k === "mark" || e.k === "breach"));
@@ -570,12 +570,12 @@ window.ORDO_START = function () {
       const s = streak(v), nm = nextMilestone(s);
       if (nm && nm >= 180 && marks.includes(nm - s)) {
         signs.push({ kicker: "Віха близько", num: nm - s, unit: daysWord(nm - s), vow: v.name,
-          text: nm === 365 ? "Рік уже видно з цієї вежі. Тримай стрій." : `До віхи ${nm}. Тримай стрій.` });
+          text: nm === 365 ? "Повний оберт навколо Сонця вже видно на радарі. Тримай курс." : `До віхи ${nm}. Тримай курс.` });
       }
     });
     const total = D.VOWS.reduce((a, v) => a + streak(v), 0);
     if (total >= 50 && total % 50 < D.VOWS.length) {
-      signs.push({ kicker: "Скарбниця Ордену", num: total, unit: daysWord(total) + " честі", vow: "усі обітниці разом", text: "Багато каменів — одна стіна." });
+      signs.push({ kicker: "Наліт екіпажу", num: total, unit: daysWord(total) + " на курсі", vow: "усі протоколи разом", text: "Багато заклепок — один корпус." });
     }
     return signs;
   }
@@ -592,7 +592,7 @@ window.ORDO_START = function () {
     const fd = $("footDate"); if (fd) fd.innerHTML = fmtShort(new Date()) + (VER ? `<span class="board__ver">v${VER}</span>` : "");
     const ul = $("oaths"); if (!ul) return;
     ul.innerHTML = "";
-    /* «є що сказати»: Верховний і хранителі світяться кольором рідкості свого слова; тизер — рідкісна історія чи порада, торкнись */
+    /* «є що сказати»: Командор і офіцери світяться кольором рідкості свого слова; тизер — рідкісна історія чи порада, торкнись */
     const DY = window.ORDO_DAY, nf = (id) => (DY && DY.newsFor ? DY.newsFor(id) : null);
     const cb = $("crestBtn"); if (cb) { const n = nf("supreme"); cb.className = "crest__btn" + (n ? ` has-news rar-${n.rar}` : "") + (DY && DY.lohOn && DY.lohOn() ? " is-loh" : ""); }
     let tz = $("teaser"); if (!tz) { tz = document.createElement("div"); tz.id = "teaser"; ul.parentNode.insertBefore(tz, ul); }
@@ -615,9 +615,9 @@ window.ORDO_START = function () {
       btn.className = "oath" + (frozen ? " oath--frozen" : ""); btn.setAttribute("role", "button"); btn.tabIndex = 0; btn.dataset.id = v.id;
       btn.innerHTML =
         `<span class="oath__icon"><svg><use href="#i-${v.icon}"></use></svg></span>` +
-        `<span class="oath__body"><span class="oath__name">${v.name}</span><span class="oath__sub">${sub}</span></span>` +
+        `<span class="oath__body"><span class="oath__name">${v.name}</span><span class="oath__sub">${v.alt ? `<em class="oath__alt">${v.alt}</em>` : ""}${sub}</span></span>` +
         `<span class="oath__count"><span class="oath__num" data-n="${s}">${s}</span><span class="oath__unit">${daysWord(s)}</span></span>` +
-        (D.KEEPERS && D.KEEPERS[v.id] ? `<span class="oath__kp${nf(v.id) ? ` has-news rar-${nf(v.id).rar}` : ""}" data-kp="${v.id}" role="button" aria-label="Покликати хранителя: ${D.KEEPERS[v.id].name}"><svg><use href="#i-helm"></use></svg></span>` : "") +
+        (D.KEEPERS && D.KEEPERS[v.id] ? `<span class="oath__kp${nf(v.id) ? ` has-news rar-${nf(v.id).rar}` : ""}" data-kp="${v.id}" role="button" aria-label="Покликати офіцера: ${D.KEEPERS[v.id].name}"><svg><use href="#i-helm"></use></svg></span>` : "") +
         `<span class="oath__ring" style="width:${prog}%"></span>`;
       btn.addEventListener("click", (e) => {
         const pill = e.target.closest && e.target.closest("[data-mark]");
@@ -673,7 +673,7 @@ window.ORDO_START = function () {
     renderExiles(v);
   }
 
-  /* ======================================================= ВИГНАНІ (Мовчання) ===
+  /* ======================================================= ЗАГЛУШЕНІ (Мовчання) ===
      Людина в списку — нуль контакту з обох боків до кінця строку (від 180 днів); минув — виходить сама.
      Зрив з людиною (відповів) чи прибрати її до строку — зрив Мовчання; відлік інших людей триває.
      ordo.exiles: { list: { id: { id, n, from, days, st: on|broke|out|done|free, end, mt } } } */
@@ -701,7 +701,7 @@ window.ORDO_START = function () {
         <div class="exile__acts"><button type="button" class="exile__btn exile__btn--br${exArm === "br:" + e.id ? " is-armed" : ""}" data-exbr="${e.id}">${exArm === "br:" + e.id ? "Так, був контакт — зрив" : "Зрив"}</button>
         <button type="button" class="exile__btn${exArm === "out:" + e.id ? " is-armed" : ""}" data-exout="${e.id}">${exArm === "out:" + e.id ? "Прибрати до строку — це зрив" : "Прибрати"}</button></div></li>`; };
     box.hidden = false;
-    box.innerHTML = `<div class="exile__h">Вигнані <em>${on.length}</em></div>
+    box.innerHTML = `<div class="exile__h">Заглушені <em>${on.length}</em></div>
       ${on.length ? `<ul class="exile__ls">${on.map(row).join("")}</ul>` : `<p class="exile__empty">Список порожній.</p>`}
       ${broke.map((e) => `<div class="exile__again"><span>«${esc(e.n)}»: зрив ${fmtShort(new Date(e.end + "T12:00:00"))}. Що далі?</span>
         <div class="exile__acts"><button type="button" class="exile__btn exile__btn--gold" data-exagain="${e.id}">Вигнати знову на ${EXILE_MIN} днів</button><button type="button" class="exile__btn" data-exfree="${e.id}">Відпустити</button></div></div>`).join("")}
@@ -771,10 +771,10 @@ window.ORDO_START = function () {
     FX.play("reset", true); FX.buzz("heavy"); flashRow(v.id, "oath--fall");
     if (window.ORDO_HALL) setTimeout(() => window.ORDO_HALL.fall(v.id), 1500);
   });
-  /* хранитель обітниці — з шторки */
+  /* офіцер протоколу — з шторки */
   on("shKeeper", "click", () => { const id = sheetVow; closeSheet(); if (window.ORDO_HALL) setTimeout(() => window.ORDO_HALL.callKeeper(id), 320); });
-  /* щит на табло — поклик Верховного храмовника */
-  /* тап — Верховний; затиснути на 10 с — Lay on Hands: щит наливається світлом, серце (світло й глухий удар) повільнішає, на 10-й — спалах.
+  /* щит на табло — поклик Командора офіцера */
+  /* тап — Командор; затиснути на 10 с — Тривожний протокол: щит наливається світлом, серце (світло й глухий удар) повільнішає, на 10-й — спалах.
      Відпустив раніше — нічого не вмикається. На iPhone вебзастосунок не може вібрувати під час затиску — тому серце видно й чути */
   (function shieldHold() {
     const b = $("crestBtn"), hint = document.querySelector(".crest__hint"); if (!b) return;
@@ -791,7 +791,7 @@ window.ORDO_START = function () {
     }
     function frame() {
       const p = prog(); b.style.setProperty("--p", p.toFixed(3));
-      if (hint && p > 0.15) hint.textContent = "Lay on Hands…";
+      if (hint && p > 0.15) hint.textContent = "Тривожний протокол…";
       if (p >= 1) { finish(); return; } raf = requestAnimationFrame(frame);
     }
     function stop() { cancelAnimationFrame(raf); clearTimeout(beatT); b.classList.remove("is-charging", "is-beat"); b.style.removeProperty("--p"); if (hint) hint.textContent = HINT; }
@@ -927,7 +927,7 @@ window.ORDO_START = function () {
   }
   on("tabs", "click", (e) => { const t = e.target.closest(".tab"); if (t) showTab(t.dataset.tab); });
 
-  /* ================================================================ ЛІТОПИС = */
+  /* ================================================================ ЖУРНАЛ = */
   let statsOffset = 0;   // 0 — поточний місяць, -1 — попередній…
   function statsMonth() { const d = new Date(); return monthKey(new Date(d.getFullYear(), d.getMonth() + statsOffset, 1)); }
   function dayState(v, dk) {
@@ -949,10 +949,10 @@ window.ORDO_START = function () {
     if (!ev.length) return h + `<p class="st-empty">Поки що чисто. Кожна відмітка, зрив і виконана ціль зʼявляться тут.</p>`;
     return h + `<ul class="st-log">` + ev.map((e) => {
       let nm = "", what = "", cls = "";
-      if (e.k === "call") { nm = "Верховний храмовник"; const st = (D.PANIC && D.PANIC.states.find((x) => x.id === e.st)) || null;
+      if (e.k === "call") { nm = "Командор офіцер"; const st = (D.PANIC && D.PANIC.states.find((x) => x.id === e.st)) || null;
         what = e.st === "held" ? "хвиля минула — встояв" : `покликав${st ? " · " + st.t.toLowerCase() : ""}`; cls = "c"; }
       else if (e.k === "goal") { nm = e.kind === "y" ? "Ціль року" : "Ціль місяця"; what = esc(e.t.length > 34 ? e.t.slice(0, 33) + "…" : e.t); cls = "g"; }
-      else if (e.k === "pledge") { nm = e.st === "broken" ? "Клятву зламано" : "Клятва"; what = esc(e.t || ""); cls = e.st === "broken" ? "b" : "g"; }
+      else if (e.k === "pledge") { nm = e.st === "broken" ? "Присягу зламано" : "Присяга"; what = esc(e.t || ""); cls = e.st === "broken" ? "b" : "g"; }
       else if (e.k === "gone") { nm = `${GONE_N[e.what] || "Запис"} · ${e.what === "quest" || e.what === "game" || e.what === "book" ? "відпущено" : "видалено"}`; what = `${esc(e.t || "")}${e.why ? `<i class="lg-why">«${esc(e.why)}»</i>` : ""}`; cls = "x"; }
       else {
         const v = vowById(e.v); nm = v ? v.name : e.v;
@@ -964,7 +964,7 @@ window.ORDO_START = function () {
     }).join("") + `</ul>`;
   }
 
-  /* медальйон храмовника з реплікою (Літописець, Сенешаль) */
+  /* медальйон офіцера з реплікою (Каллі, Інтендант) */
   const cardId = (who) => who === D.SENESCHAL ? "seneschal" : who === D.CHRONICLER ? "chronicler" : Object.keys(D.KEEPERS || {}).find((k) => D.KEEPERS[k] === who) || "";
   const medallion = (who, fig, text, cls) => window.ORDO_HALL && who ? `<div class="md${cls ? " " + cls : ""}"><div class="md__fig"${who.art ? ` data-card="${cardId(who)}"` : ""}>${who.art ? `<img class="md__img" src="${esc(who.art)}" alt="">` : window.ORDO_HALL.figure(typeof fig === "string" ? { head: fig } : fig)}</div>
     <div class="md__txt"><div class="md__who">${esc(who.name)} · ${esc(who.title)}</div><p class="md__say">${esc(text)}</p></div></div>` : "";
@@ -978,9 +978,9 @@ window.ORDO_START = function () {
     t += " " + (held ? fill(C.calls, { n: `${held} ${pluralUk(held, ["раз", "рази", "разів"])}` }) : fill(C.best, { vow: best.name, days: `${streak(best)} ${daysWord(streak(best))}` }));
     return medallion(C, "hood", t);
   }
-  /* Капітул: хто з храмовників говорить про ціль — хранитель обітниці, сенешаль (місяць) чи Верховний (рік) */
+  /* Рада екіпажу: хто з офіцерів говорить про ціль — офіцер протоколу, інтендант (місяць) чи Командор (рік) */
   const pickR = (a) => a && a.length ? a[Math.floor(Math.random() * a.length)] : "";
-  let senSay = null;                                   // свіжа похвала сенешаля після виконаної цілі
+  let senSay = null;                                   // свіжа похвала інтенданта після виконаної цілі
   function cheer(it) { const C = D.COUNCIL; if (C && C.cheer) senSay = { t: fill(pickR(C.cheer), { goal: it.t }), at: Date.now() }; }
   function witness(kind, it) {
     if (it && tyOf(it) === "vows") {
@@ -1016,8 +1016,8 @@ window.ORDO_START = function () {
     return medallion(S, { head: "plume", look: S.look }, t);
   }
 
-  /* Скарбниця: золото Ордену, реліквії, крамниця — і книга банку */
-  /* Бібліотека Ордену — вхід з Літопису: прочитане й пройдене */
+  /* Трюм: кредити корабля, реліквії, крамниця — і книга банку */
+  /* Бібліотека корабля — вхід з Журналу: прочитане й пройдене */
   const libLink = () => { const R = window.ORDO_ARM; if (!R || !R.counts) return ""; const c = R.counts();
     return `<button type="button" class="lb-open" data-lib><svg><use href="#i-books"/></svg><span><b>Бібліотека</b><em>книжок прочитано ${c.books} · ігор пройдено ${c.games}</em></span><i>›</i></button>`; };
   const tzHTML = (place) => (window.ORDO_DAY && window.ORDO_DAY.teaserHTML ? window.ORDO_DAY.teaserHTML(place) : "");
@@ -1031,7 +1031,7 @@ window.ORDO_START = function () {
     const seg = `<div class="st-seg" role="tablist">
       <button type="button" data-mode="month" class="${statsMode === "month" ? "is-on" : ""}">Місяць</button>
       <button type="button" data-mode="year" class="${statsMode === "year" ? "is-on" : ""}">Рік</button></div>`;
-    box.innerHTML = tzHTML("chronicle") + chronicler() + libLink() + (window.ORDO_DAY ? window.ORDO_DAY.gloryHTML() : "") + seg + (statsMode === "year" ? yearHTML() : monthHTML()) + renderLog();
+    box.innerHTML = tzHTML("chronicle") + chronicler() + libLink() + (window.ORDO_DAY ? window.ORDO_DAY.gloryHTML() : "") + seg + (statsMode === "year" ? yearHTML() : monthHTML()) + renderLog() + (window.ORDO_DAY && window.ORDO_DAY.orderArchiveHTML ? window.ORDO_DAY.orderArchiveHTML() : "");
     on("stPrev", "click", () => { if (statsMode === "year") statsYearOff--; else statsOffset--; renderStats(); FX.buzz("light"); });
     on("stNext", "click", () => {
       if (statsMode === "year") { if (statsYearOff < 0) statsYearOff++; } else if (statsOffset < 0) statsOffset++;
@@ -1071,7 +1071,7 @@ window.ORDO_START = function () {
       goalsMonthHTML(mk, N, isCur);
   }
 
-  /* ---- цілі в Літописі: дні з дією, прогрес, медаль ---- */
+  /* ---- цілі в Журналі: дні з дією, прогрес, медаль ---- */
   const GL_ICON = { once: "i-medal", count: "i-plus", measure: "i-scroll", stages: "i-banner", vows: "i-shield" };
   function goalDays(it) {                       // { "РРРР-ММ-ДД": "a" — була дія | "d" — виконано }
     const m = {};
@@ -1155,7 +1155,7 @@ window.ORDO_START = function () {
     }).join("");
     const bestAll = Math.max(0, ...D.VOWS.map((v) => bestOf(v)));
     return `<div class="st-sum">
-      <div><b>${clean}</b><span>чистих днів обітниць</span></div>
+      <div><b>${clean}</b><span>чистих днів протоколів</span></div>
       <div class="${yBr.length ? "is-bad" : ""}"><b>${yBr.length}</b><span>${brWord(yBr.length)} за рік</span></div>
       <div><b>${yGoals}</b><span>цілей достроково</span></div>
     </div>
@@ -1167,7 +1167,7 @@ window.ORDO_START = function () {
     <div class="st-yhead">${MON3.map((m) => `<span>${m}</span>`).join("")}</div>
     ${rows}
     <div class="st-legend"><span><i class="c-c"></i>місяць без зривів</span><span><i class="c-w"></i>були вікна</span><span><i class="c-b"></i>були зриви</span></div>
-    <p class="st-note">Число в клітинці — скільки зривів (або вікон) було того місяця. Тап по місяцю відкриває його детально. Найдовший стрік серед обітниць — ${bestAll} ${daysWord(bestAll)}.</p>` +
+    <p class="st-note">Число в клітинці — скільки зривів (або вікон) було того місяця. Тап по місяцю відкриває його детально. Найдовший стрік серед протоколів — ${bestAll} ${daysWord(bestAll)}.</p>` +
     goalsYearHTML(Y, curMk);
   }
 
@@ -1215,6 +1215,9 @@ window.ORDO_START = function () {
     });
     const py = peek("y", Y);
     if ((!py || (!py.items.length && !py.skip)) && now.getMonth() < 11) tasks.push({ t: "entry", kind: "y", key: Y });
+    /* 30.11.2026: цілі наступного місяця — раніше строку (вміст ENTRY_EARLY), після «Готовий» Командору; «Ще ні» — спитає знову за 3 год */
+    Object.keys(D.ENTRY_EARLY || {}).forEach((ek) => { const [kd, k] = ek.split(":"); if (kd !== "m" || k <= M) return; const P = peek("m", k);
+      if ((!P || (!P.items.length && !P.skip)) && Date.now() - (LS.get("ordo.k.entryAsk", 0) || 0) > 3 * 3600e3) tasks.push({ t: "entry", kind: "m", key: k }); });
     const pm = peek("m", M);
     if ((!pm || (!pm.items.length && !pm.skip)) && now.getDate() <= 20) tasks.push({ t: "entry", kind: "m", key: M });
     return tasks;
@@ -1225,13 +1228,13 @@ window.ORDO_START = function () {
      once — звичайна; count — лічильник (вписуєш «зараз N», закривається сама);
      measure — мірило (оцінюється на кінець періоду, достроково не закривається);
      stages — етапи (частини-галочки або частини-лічильники); vows — найменший
-     стрік серед обітниць ≥ N (закривається сама й назавжди).                */
+     стрік серед протоколів ≥ N (закривається сама й назавжди).                */
   const GT = {
     once:    { name: "Разова",    hint: "Одна відмітка, коли зроблено." },
     count:   { name: "Лічильник", hint: "Накопичення до числа: «+» додає одиницю, у поле — скільки є зараз. Закриється сама." },
     measure: { name: "Мірило",    hint: "Оцінюється на кінець періоду: середнє, вага. Проміжні значення ціль не закривають." },
     stages:  { name: "Етапи",     hint: "Кілька частин; частина може мати своє число. Закрита, коли закриті всі." },
-    vows:    { name: "Обітниці",  hint: "Стрік вибраних обітниць (якщо кілька — найменший серед них). Закриється сама, щойно дійде до числа." }
+    vows:    { name: "Протоколи",  hint: "Стрік вибраних протоколів (якщо кілька — найменший серед них). Закриється сама, щойно дійде до числа." }
   };
   const OPS = { ">=": "≥", "<=": "≤", "<": "<", ">": ">" };
   const OPW = { ">=": "не менше", "<=": "не більше", "<": "менше", ">": "більше" };
@@ -1239,11 +1242,11 @@ window.ORDO_START = function () {
   const fmtN = (v) => (v == null || isNaN(v)) ? "—" : Number(v).toLocaleString("uk-UA", { maximumFractionDigits: 2 });
   const numIn = (s) => { if (s == null) return null; const v = parseFloat(String(s).replace(/\s/g, "").replace(",", ".")); return isNaN(v) ? null : v; };
   const cmpOk = (v, op, t) => op === ">=" ? v >= t : op === "<=" ? v <= t : op === "<" ? v < t : v > t;
-  /* ціль «Обітниці»: it.vows — вибрані id; немає поля — рахуються всі */
+  /* ціль «Протоколи»: it.vows — вибрані id; немає поля — рахуються всі */
   const vowsOf = (it) => { const ids = it && Array.isArray(it.vows) ? it.vows : null; const vs = ids ? D.VOWS.filter((v) => ids.includes(v.id)) : D.VOWS; return vs.length ? vs : D.VOWS; };
   const minVow = (it) => Math.min(...vowsOf(it).map((v) => streak(v)));
   const vowChips = (sel, attr) => `<div class="cmp__vows">${D.VOWS.map((v) => `<button type="button" ${attr}="${v.id}" class="${!sel || sel.includes(v.id) ? "is-on" : ""}"><svg><use href="#i-${v.icon}"/></svg>${v.name}</button>`).join("")}</div>`;
-  /* перемкнути обітницю у виборі: null — усі; false — не можна зняти останню */
+  /* перемкнути протокол у виборі: null — усі; false — не можна зняти останню */
   function toggleVow(sel, id) {
     const all = D.VOWS.map((v) => v.id);
     let s = sel ? sel.filter((x) => all.includes(x)) : all.slice();
@@ -1261,7 +1264,7 @@ window.ORDO_START = function () {
   }
   function guess(t) {
     const s = t.toLowerCase();
-    if (/обітниц/.test(s)) { const n = parseNum(s); if (n) return { type: "vows", target: n }; }
+    if (/обітниц|протокол/.test(s)) { const n = parseNum(s); if (n) return { type: "vows", target: n }; }
     if (t.includes("+")) {
       const parts = t.split("+").map((x) => x.trim()).filter(Boolean);
       if (parts.length > 1) return { type: "stages", parts: parts.map((p) => ({ t: p, target: /^\d/.test(p) ? parseNum(p.toLowerCase()) : null })) };
@@ -1292,7 +1295,7 @@ window.ORDO_START = function () {
     if (t === "vows") return it.done ? 1 : it.target ? Math.min(1, minVow(it) / it.target) : 0;
     return it.done ? 1 : 0;
   }
-  /* автозакриття лічильників, етапів і обітниць (та відкат, якщо значення зменшили) */
+  /* автозакриття лічильників, етапів і протоколів (та відкат, якщо значення зменшили) */
   function settle(it, kind, key) {
     if (it.lost) return false;
     const t = tyOf(it);
@@ -1307,7 +1310,7 @@ window.ORDO_START = function () {
   }
   /* звідки місячна чи річна ціль бере число: вручну, з привʼязаних денних цілей, зі «Здоровʼя» (кроки, медитації, вага) чи з HM3.
      Старі цілі без поля src — за назвою */
-  const SRCG = { count: { "": "вручну", link: "денні цілі", steps: "кроки", poker: "роздачі", mind: "медитації", faith: "дні вірності", allvows: "дні всіх обітниць", journal: "сповіді", pages: "сторінки", gym: "зали", cardio: "кардіо", books: "дочитані книжки", games: "пройдені ігри" },
+  const SRCG = { count: { "": "вручну", link: "денні цілі", steps: "кроки", poker: "роздачі", mind: "медитації", faith: "дні вірності", allvows: "дні всіх протоколів", journal: "доповіді", pages: "сторінки", gym: "зали", cardio: "кардіо", books: "дочитані книжки", games: "пройдені ігри" },
                  measure: { "": "вручну", steps: "кроки (середнє)", poker: "роздачі (середнє)", weight: "вага", jar: "скарбничка" } };
   function goalSrc(it) {
     if (it.src != null) return it.src;
@@ -1326,7 +1329,7 @@ window.ORDO_START = function () {
     const [a, b] = periodOf(key);
     if (src === "link") return t === "count" ? (it.linkBase || 0) + DY.linkCount(it.link || [], a, b) : null;
     if (src === "faith") return t === "count" && DY.faithCount ? DY.faithCount(a, b) : null;
-    /* allvows (з 21.11.2026): дні без жодного зриву в усіх обітницях, від it.from (відмітки вікон — не зрив). Окреме джерело, бо старі версії застосунку не знають from */
+    /* allvows (з 21.11.2026): дні без жодного зриву в усіх протоколах, від it.from (відмітки вікон — не зрив). Окреме джерело, бо старі версії застосунку не знають from */
     if (src === "allvows") return t === "count" && DY.faithCount ? DY.faithCount(it.from && it.from > a ? it.from : a, b) : null;
     if (src === "journal") return t === "count" && DY.journalCount ? DY.journalCount(a, b) : null;
     if (src === "pages") return t === "count" && DY.periodPages ? DY.periodPages(a, b) : null;
@@ -1347,10 +1350,10 @@ window.ORDO_START = function () {
   /* етапи з книжок: «300 сторінок» — сторінки з полиці (те, що було набрано до привʼязки, лишається базою);
      «Дочитати 2 томи Темні віки» — закривається, коли дочитано стільки книжок цієї серії */
   /* етапи з даними: числова частина бере джерело з назви, як ціль-лічильник («300 сторінок» — полиця, «100к кроків», «20к роздач»,
-     «10 медитацій», «20 сповідей», «25 днів вірності»); сторінки до привʼязки — база. «Дочитати 2 томи Темні віки» — з полиці книжок */
-  const PSRC = { pages: "сторінки з полиці", steps: "кроки", poker: "роздачі", mind: "медитації", journal: "сповіді", faith: "дні вірності", gym: "зали", cardio: "кардіо" };
+     «10 медитацій», «20 доповідей», «25 днів вірності»); сторінки до привʼязки — база. «Дочитати 2 томи Темні віки» — з полиці книжок */
+  const PSRC = { pages: "сторінки з полиці", steps: "кроки", poker: "роздачі", mind: "медитації", journal: "доповіді", faith: "дні вірності", gym: "зали", cardio: "кардіо" };
   const partSrc = (p) => !p.target ? "" : p.src != null ? p.src : /сторін/i.test(p.t || "") ? "pages" : /крок/i.test(p.t || "") ? "steps" : /роздач/i.test(p.t || "") ? "poker"
-    : /медит|calm/i.test(p.t || "") ? "mind" : /сповід/i.test(p.t || "") ? "journal" : /вірн/i.test(p.t || "") ? "faith" : /кардіо/i.test(p.t || "") ? "cardio" : /(^|[^а-яіїєґ])зал|тренуван/i.test(p.t || "") ? "gym" : "";
+    : /медит|calm/i.test(p.t || "") ? "mind" : /сповід|доповід/i.test(p.t || "") ? "journal" : /вірн/i.test(p.t || "") ? "faith" : /кардіо/i.test(p.t || "") ? "cardio" : /(^|[^а-яіїєґ])зал|тренуван/i.test(p.t || "") ? "gym" : "";
   const pagesPart = (p) => partSrc(p) === "pages", bookPart = (p) => !p.target && /дочит|прочит/i.test(p.t || "");
   function partsFill(it, key) {
     const DY = window.ORDO_DAY; if (tyOf(it) !== "stages" || !DY || !DY.periodPages) return;
@@ -1586,7 +1589,7 @@ window.ORDO_START = function () {
     h += `<section class="gl-sec"><div class="gl-sec__head"><span class="gl-sec__kind">Медалі місяця</span></div><ul class="gl-ref">${tbl(D.MEDALS)}</ul>
       <div class="gl-sec__head gl-sec__head--sub"><span class="gl-sec__kind">Звання року</span></div><ul class="gl-ref">${tbl(D.TITLES)}</ul>
       <p class="gl-note">Нагороду визначає відсоток виконаних цілей. Тап по цілі — прогрес, значення й тип. Цілі можна правити до ревю; після — вони запечатуються.</p></section>`;
-    box.innerHTML = tzHTML("goals") + h;
+    box.innerHTML = tzHTML("goals") + (window.ORDO_STORY ? window.ORDO_STORY.cardHTML() : "") + h;
   }
 
   on("goalsBody", "click", (e) => {
@@ -1656,11 +1659,11 @@ window.ORDO_START = function () {
     let h = `<div class="gs-kicker">${locked ? "Запечатано · " : ""}${lbl}</div>
       <div class="gs-title rar-${it.rar || "rare"}">${esc(it.t)}</div>`;
     if (!locked) h += `<div class="cmp__types gs-types">${Object.keys(GT).map((k) => `<button type="button" data-gty="${k}" class="${k === t ? "is-on" : ""}">${GT[k].name}</button>`).join("")}</div>`;
-    if (!locked) { const E = window.ORDO_ECON, RN = { common: "звичайна", rare: "рідкісна", legend: "легендарна", myth: "міфічна" }, ek = gs.kind === "y" ? "year" : "month";
+    if (!locked) { const E = window.ORDO_ECON, RN = Object.assign({ common: "звичайна", rare: "рідкісна", legend: "легендарна", myth: "міфічна" }, gs.kind === "y" && !P.items.some((x) => x.rar === "sing" && x.id !== it.id) ? { sing: "сингулярна" } : {}), ek = gs.kind === "y" ? "year" : "month";   // сингулярна — лише річна й одна на рік (30.11.2026)
       if (E) { const DY = window.ORDO_DAY, law = (r) => DY && DY.goalLaw ? DY.goalLaw(gs.kind, gs.key, P.items.map((x) => (x.id === it.id ? Object.assign({}, x, { rar: r }) : x)), Object.assign({}, it, { rar: r })) : 1;
         const m = law(it.rar || "rare"), [xp, gold] = E[ek][it.rar || "rare"].map((v) => Math.round(v * m)), old = it.done && it.done < "2026-10-26";
-        h += `<div class="gs-h">Рідкість</div><div class="cmp__ops gs-src gs-rar">${Object.keys(RN).map((r) => `<button type="button" data-grar="${r}" class="rar-${r}${(it.rar || "rare") === r ? " is-on" : ""}">${RN[r]} · ${Math.round(E[ek][r][0] * law(r))} досв · ${Math.round(E[ek][r][1] * law(r))} зол</button>`).join("")}</div>${m < 1 ? `<p class="cmp__hint">Закон рідкості: ${it.done ? `ця ${it.rar === "myth" ? "міфічна" : "легендарна"} виконана не першою в ${gs.kind === "y" ? "році" : "місяці"} — ${Math.round(m * 100)}%` : `цього ${gs.kind === "y" ? "року" : "місяця"} вже виконано ${it.rar === "myth" ? "міфічну" : "легендарну"} ціль — наступна платить ${Math.round(m * 100)}%`}, але не менше за ${it.rar === "myth" ? "легендарну" : "рідкісну"}.</p>` : ""}
-          <p class="cmp__hint">${old ? "Виконано до 26 жовтня, коли Орден ще не платив досвідом і золотом, — нагороди за неї нема." : it.done ? `Зараховано: ${xp} досвіду й ${gold} золота.` : `Коли виконаєш: ${xp} досвіду й ${gold} золота.`}</p>`; } }
+        h += `<div class="gs-h">Рідкість</div><div class="cmp__ops gs-src gs-rar">${Object.keys(RN).map((r) => `<button type="button" data-grar="${r}" class="rar-${r}${(it.rar || "rare") === r ? " is-on" : ""}">${RN[r]} · ${Math.round(E[ek][r][0] * law(r))} досв · ${Math.round(E[ek][r][1] * law(r))} кр</button>`).join("")}</div>${m < 1 ? `<p class="cmp__hint">Закон рідкості: ${it.done ? `ця ${it.rar === "myth" ? "міфічна" : "легендарна"} виконана не першою в ${gs.kind === "y" ? "році" : "місяці"} — ${Math.round(m * 100)}%` : `цього ${gs.kind === "y" ? "року" : "місяця"} вже виконано ${it.rar === "myth" ? "міфічну" : "легендарну"} ціль — наступна платить ${Math.round(m * 100)}%`}, але не менше за ${it.rar === "myth" ? "легендарну" : "рідкісну"}.</p>` : ""}
+          <p class="cmp__hint">${old ? "Виконано до 26 жовтня, коли корабель ще не платив досвідом і кредитами, — нагороди за неї нема." : it.done ? `Зараховано: ${xp} досвіду й ${gold} кредитів.` : `Коли виконаєш: ${xp} досвіду й ${gold} кредитів.`}</p>`; } }
     const withPlus = !locked && t === "count";
     h += `<p class="cmp__hint">${GT[t].hint}</p><div class="gs-detail${withPlus ? " gs-detail--plus" : ""}" data-stepbox="cur"><div>${detailHTML(it, gs.kind, gs.key, true)}</div>${withPlus ? plusBtn("cur", true) : ""}</div>`;
     if (!locked && (t === "count" || t === "measure")) {
@@ -1671,7 +1674,7 @@ window.ORDO_START = function () {
       if (src === "jar") { const T = window.ORDO_TREASURY, accs = T && T.accs ? T.accs() : [];
         h += `<div class="cmp__ops gs-src">${accs.map((x) => `<button type="button" data-gjar="${esc(x.label)}" class="${it.jar === x.label ? "is-on" : ""}">${esc(x.label)} · ${T.money(x.bal, x.cur)}</button>`).join("") || `<span class="cmp__hint">чекаю виписку банку</span>`}</div>`; }
       if (src === "weight") h += `<div class="cmp__ops gs-src">${[["avg7", "середня за 7 днів"], ["last", "останнє зважування"]].map(([v, n]) => `<button type="button" data-gwm="${v}" class="${(it.wmode || "avg7") === v ? "is-on" : ""}">${n}</button>`).join("")}</div>`;
-      if (src && src !== "link") h += `<p class="cmp__hint">${src === "jar" ? "Баланс рахунку чи банки з виписки підставляється сам (4 рази на день)." : src === "faith" ? "Дні без жодного зриву за період — рахуються самі, коли день минув." : src === "allvows" ? `Дні без жодного зриву в усіх обітницях${it.from ? " з " + fmtKey(it.from) : ""} — рахуються самі, коли день минув. Відмітки вікон — не зрив.` : src === "journal" ? "Дні, коли віддано сповідь, — рахуються самі." : src === "weight" ? "Вага зі «Здоровʼя» підставляється щодня; середня згладжує коливання води." : src === "poker" ? "Роздачі з HM3 підставляються самі." : src === "mind" ? "Медитації: з листопада — дні, коли у фокусі «Усвідомленість» сумарно набралось 10+ хв; до того — сесії, як було." : src === "pages" ? "Сторінки, прочитані за цей період, — сума приростів зі справи читання (сторінка, до якої дійшов). Не номер сторінки в книжці." : src === "gym" || src === "cardio" ? "Тренування зі Зброярні рахуються самі." : src === "books" ? "Дочитані за період книжки з полиці рахуються самі." : src === "games" ? "Пройдені за період ігри з бібліотеки рахуються самі." : "Дані зі «Здоровʼя» підставляються самі."}</p>`;
+      if (src && src !== "link") h += `<p class="cmp__hint">${src === "jar" ? "Баланс рахунку чи банки з виписки підставляється сам (4 рази на день)." : src === "faith" ? "Дні без жодного зриву за період — рахуються самі, коли день минув." : src === "allvows" ? `Дні без жодного зриву в усіх протоколах${it.from ? " з " + fmtKey(it.from) : ""} — рахуються самі, коли день минув. Відмітки вікон — не зрив.` : src === "journal" ? "Дні, коли віддано доповідь, — рахуються самі." : src === "weight" ? "Вага зі «Здоровʼя» підставляється щодня; середня згладжує коливання води." : src === "poker" ? "Роздачі з HM3 підставляються самі." : src === "mind" ? "Медитації: з листопада — дні, коли у фокусі «Усвідомленість» сумарно набралось 10+ хв; до того — сесії, як було." : src === "pages" ? "Сторінки, прочитані за цей період, — сума приростів зі справи читання (сторінка, до якої дійшов). Не номер сторінки в книжці." : src === "gym" || src === "cardio" ? "Тренування зі Спортвідсіку рахуються самі." : src === "books" ? "Дочитані за період книжки з полиці рахуються самі." : src === "games" ? "Пройдені за період ігри з бібліотеки рахуються самі." : "Дані зі «Здоровʼя» підставляються самі."}</p>`;
     }
     if (!locked) {
       if (t === "once") h += `<button class="btn ${it.done ? "btn--ghost" : "btn--gold"}" type="button" data-gs="once">${it.done ? "Зняти позначку" : "Виконано"}</button>`;
@@ -1700,7 +1703,7 @@ window.ORDO_START = function () {
     h += `<button class="btn btn--ghost" type="button" data-gs="close">Закрити</button>`;
     body.innerHTML = h;
   }
-  /* «Обітниці» закриваються назавжди, але зміна умов (вибір, число) — це вже інша ціль: перевіряємо наново */
+  /* «Протоколи» закриваються назавжди, але зміна умов (вибір, число) — це вже інша ціль: перевіряємо наново */
   function unDone(it) { if (!it.done) return; it.done = null; LOG = LOG.filter((x) => !(x.k === "goal" && x.gid === it.id)); saveLog(); }
   /* змінити число лічильника (key = "cur") або числової частини етапу (key = id частини) */
   function stepApply(it, key, fn) {
@@ -1742,7 +1745,7 @@ window.ORDO_START = function () {
       gsAfter(it); return;
     }
     const grr = e.target.closest("[data-grar]");
-    if (grr) { it.rar = grr.dataset.grar; gsAfter(it); if (window.ORDO_DAY && window.ORDO_DAY.xpSync) window.ORDO_DAY.xpSync(); return; }      // досвід і золото — за новою рідкістю
+    if (grr) { it.rar = grr.dataset.grar; gsAfter(it); if (window.ORDO_DAY && window.ORDO_DAY.xpSync) window.ORDO_DAY.xpSync(); return; }      // досвід і кредити — за новою рідкістю
     const gsrc = e.target.closest("[data-gsrc]");
     if (gsrc) { it.src = gsrc.dataset.gsrc; if (it.src === "link" && !it.link) relink(it, gs.key, []); stepsFill(it, gs.key); gsAfter(it); return; }
     const gl = e.target.closest("[data-glink]");
@@ -1821,8 +1824,13 @@ window.ORDO_START = function () {
   function entryTask(kind, key) {
     return new Promise(async (resolve) => {
       const P = per(kind, key), C = D.COUNCIL;
-      /* Капітул відкриває сенешаль (місяць) або Верховний (рік) */
-      if (C && window.ORDO_HALL) await window.ORDO_HALL.council(kind, { period: periodLabel(kind, key), recap: recapText(kind, key) });
+      /* Рада екіпажу відкриває інтендант (місяць) або Командор (рік) */
+      const SP = C && C.special && C.special[kind + ":" + key], H = window.ORDO_HALL;
+      if (SP && H) {                                    // особлива Рада: легендарна розмова з Командором, цілі — лише після «Готовий»
+        H.stage(SP.who || "supreme", { rar: SP.rar || "legend" }); let ready = false;
+        await H.runDialog(SP, (t) => { if (t === SP.ready) ready = true; }); if (H.isOpen()) H.close();
+        if (!ready) { LS.set("ordo.k.entryAsk", Date.now()); resolve(); return; }
+      } else if (C && H) await H.council(kind, { period: periodLabel(kind, key), recap: recapText(kind, key) });
       const ev = $("enVoice"); if (ev) { ev.hidden = true; ev.innerHTML = ""; }
       if (C) voice("enVoice", witness(kind, null), pickR(C.ready));
       const ti = $("enTitle"); if (ti) ti.textContent = kind === "y" ? `Цілі на ${key} рік` : `Цілі на ${monthName(key)}`;
@@ -1967,7 +1975,7 @@ window.ORDO_START = function () {
       if (R) R.classList.add("s4");            /* кнопка */
       if (okb) okb.disabled = false;
       const done = async () => { okb.removeEventListener("click", done); FX.buzz("light");
-        /* вердикт Капітулу: сенешаль (місяць) або Верховний (рік), розмова з варіантами */
+        /* вердикт Ради екіпажу: інтендант (місяць) або Командор (рік), розмова з варіантами */
         if (D.COUNCIL && window.ORDO_HALL) await window.ORDO_HALL.verdict(kind, aw.tier, { pct: `${pct}%`, medal: aw.name, period: periodLabel(kind, key) });
         resolve(); };
       okb.addEventListener("click", done);
@@ -2076,8 +2084,8 @@ window.ORDO_START = function () {
     }
     playMain(0, null);
   }
-  /* хто говорить зранку: ~30% — свічка з цитатою; решта — хранителі обітниць
-     (ближчі до віхи чи щойно після зриву — частіше); рідко — легендарна поява Верховного з діалогом */
+  /* хто говорить зранку: ~30% — свічка з цитатою; решта — офіцери протоколів
+     (ближчі до віхи чи щойно після зриву — частіше); рідко — легендарна поява Командора з діалогом */
   function morningVoice(legendary) {
     const H = window.ORDO_HALL;
     if (legendary || !H || !D.KEEPERS) return { mode: "candle" };
@@ -2313,7 +2321,7 @@ window.ORDO_START = function () {
       frame.addEventListener("touchcancel", end);
     }
   }
-  /* медальйон чи храмовник ритуалу → картка храмовника (перехоплюємо раніше за тап-«далі») */
+  /* медальйон чи офіцер ритуалу → картка офіцера (перехоплюємо раніше за тап-«далі») */
   document.addEventListener("click", (e) => {
     const c = e.target.closest && e.target.closest("[data-card]");
     if (c && c.dataset.card && window.ORDO_HALL && window.ORDO_HALL.card(c.dataset.card)) { e.stopPropagation(); e.preventDefault(); }
@@ -2357,7 +2365,7 @@ window.ORDO_START = function () {
     nightTick();
   }
 
-  /* ---- знак оновлення: коротка печатка вгорі, коли приїхала нова версія ---- */
+  /* ---- знак оновлення: коротка пломба вгорі, коли приїхала нова версія ---- */
   function verToast() {
     if (!verNews) return;
     const intro = $("intro"); if (intro && !intro.hasAttribute("hidden")) return;   // покажемо після ритуалу
@@ -2415,8 +2423,8 @@ window.ORDO_START = function () {
     window.addEventListener("load", () => sw.register("sw.js", { updateViaCache: "none" }).catch(() => {}));
   }
 
-  /* ---- для Зали храмовників (hall.js) ---- */
-  /* вість від храмовника: ./?call=<id>&t=<слово> — після ритуалу та обрядів відкрити сцену */
+  /* ---- для Зали офіцерів (hall.js) ---- */
+  /* вість від офіцера: ./?call=<id>&t=<слово> — після ритуалу та обрядів відкрити сцену */
   /* слід для діагностики вістей: останні кроки (лягає в push/<пристрій>.json) */
   const trace = (e) => { const t = LS.get("ordo.k.trace", []); t.push(`${new Date().toISOString().slice(5, 19)} ${e}`); LS.set("ordo.k.trace", t.slice(-14)); };
   function openCall(url, done, skip) {

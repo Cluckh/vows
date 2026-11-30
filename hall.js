@@ -1,8 +1,8 @@
 /* ============================================================================
-   ORDO — Зала храмовників: сцени-новели з Верховним і хранителями обітниць.
-   Храмовники малюються кодом (золота гравюра, промальовується лініями).
+   ORDO — Зала офіцерів: сцени-новели з Командором і офіцерами протоколів.
+   Офіцери малюються кодом (золота гравюра, промальовується лініями).
    Тексти — у зашифрованому вмісті (D.KEEPERS, D.PANIC, D.SUPREME_MORNING).
-   Двигун додатка дає доступ через window.ORDO_API (стріки, літопис, звук).
+   Двигун додатка дає доступ через window.ORDO_API (стріки, журнал, звук).
    ========================================================================== */
 (function () {
   "use strict";
@@ -231,7 +231,7 @@
       if (e.target.closest("#hallX")) { close(); return; }
       if (e.target.closest("#hallPeek")) { hall.classList.add("hall--peek"); return; }   // сцена: сховати слова, роздивитись картину
       if (hall.classList.contains("hall--peek")) { hall.classList.remove("hall--peek"); return; }
-      if (e.target.closest("#hallFig, #hallPlate") && card(curWho)) return;   // портрет → картка храмовника
+      if (e.target.closest("#hallFig, #hallPlate") && card(curWho)) return;   // портрет → картка офіцера
       if (e.target.closest(".hall__acts button")) return;
       if (typing) { typing(); return; }            // докрутити текст
       if (onTap) { const f = onTap; onTap = null; f(); }
@@ -271,7 +271,7 @@
       const A = API(); if (A.FX) { A.FX.play(who.id === "supreme" ? "date" : "sign", true); A.FX.buzz("medium"); }
     }
   }
-  /* ---------- картка храмовника: великий портрет, девіз, знак, історія ---------- */
+  /* ---------- картка офіцера: великий портрет, девіз, знак, історія ---------- */
   function entry(id) {
     const K = D().KEEPERS || {};
     const e = id === "seneschal" ? D().SENESCHAL : id === "chronicler" ? D().CHRONICLER : K[id];
@@ -282,8 +282,8 @@
     const A = API(), dw = A.daysWord || (() => "днів");
     const v = (D().VOWS || []).find((x) => x.id === id);
     let stat = "";
-    if (v && A.streak) { const n = A.streak(v); stat = `Твій стрій під його вартою: <b>${n}</b> ${dw(n)}`; }
-    else if (id === "supreme") { const n = Object.keys(D().KEEPERS || {}).length - 1; if (n > 0) stat = `Під його рукою — <b>${n}</b> хранителів`; }
+    if (v && A.streak) { const n = A.streak(v); stat = `Твій курс під його контролем: <b>${n}</b> ${dw(n)}`; }
+    else if (id === "supreme") { const K = D().KEEPERS || {}, n = new Set(Object.keys(K).filter((x) => x !== "supreme" && x !== "narrator").map((x) => K[x].name)).size + (D().CHRONICLER ? 1 : 0); if (n > 0) stat = `Під її командою — <b>${n}</b> членів екіпажу`; }
     const views = e.artFull ? `<div class="kc__views" role="tablist"><button type="button" class="on" data-v="${esc(e.art)}">Погруддя</button><button type="button" data-v="${esc(e.artFull)}">На весь зріст</button></div>` : "";
     const el = document.createElement("div"); el.className = "kc"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true");
     el.innerHTML = `<div class="kc__scroll">
@@ -354,7 +354,7 @@
 
   /* слова рідкості — кольором: рідкісний (жовтий), легендарний (помаранчевий), міфічний (фіолетовий) у будь-якому відмінку.
      «звичайний» не фарбуємо — надто часте слово, а білий і так зливається з текстом. Приймає вже екранований HTML */
-  const RW = { "рідкісн": "rare", "легендарн": "legend", "міфічн": "myth" };
+  const RW = { "рідкісн": "rare", "легендарн": "legend", "міфічн": "myth", "сингулярн": "sing" };
   const mark = (html) => String(html).replace(/(^|[^\p{L}])((рідкісн|легендарн|міфічн)\p{L}*)/giu, (m, pre, w, st) => `${pre}<span class="rw rw--${RW[st.toLowerCase()]}">${w}</span>`);
   window.ORDO_MARK = mark;
   /* друкарський текст; торкання — докрутити */
@@ -413,7 +413,7 @@
     show(SUPREME);
     { const DY = window.ORDO_DAY, n = DY && DY.newsFor ? DY.newsFor("supreme") : null; if (n) { DY.heard("supreme"); if ((await say(n.t)) === "closed") return; if (n.n && n.n.length && !(await runDialog({ n: n.n }))) return; } }
     let st;
-    for (;;) {                                       // «Твої слова для мене» — архів Магістра одразу з першого меню
+    for (;;) {                                       // «Твої слова для мене» — архів Командора одразу з першого меню
       const arch = hasArch("supreme");
       st = await ask(pick(P.intro), P.states.map((s) => s.t).concat(arch ? ["Твої слова для мене"] : []), "hall__acts--list");
       if (st === "closed") return;
@@ -445,7 +445,7 @@
     }
   }
 
-  /* варта: 20 хвилин, храмовник на весь зріст */
+  /* варта: 20 хвилин, офіцер на весь зріст */
   const WATCH_MS = 20 * 60 * 1000;
   function watch(P) {
     show(Object.assign({}, SUPREME, { kind: "full" }));
@@ -512,9 +512,9 @@
     return new Promise((res) => { closeResolve = res; onTap = () => { closeResolve = null; res("next"); }; });
   }
 
-  /* ========================================================= ХРАНИТЕЛІ ===== */
-  /* хранитель: слово → меню (що дає стрік · історія · розмова · ще слово) */
-  const MENU_Q = ["Щось іще, брате?", "Я поруч. Що далі?", "Слухаю тебе.", "Питай — маємо час."];
+  /* ========================================================= ОФІЦЕРИ ===== */
+  /* офіцер: слово → меню (що дає стрік · історія · розмова · ще слово) */
+  const MENU_Q = ["Щось іще, пілоте?", "Я поруч. Що далі?", "Слухаю тебе.", "Питай — маємо час."];
   async function callKeeper(vowId) {
     const v = (D().VOWS || []).find((x) => x.id === vowId), k = (D().KEEPERS || {})[vowId]; if (!v || !k) return;
     show({ id: vowId, icon: v.icon });
@@ -522,7 +522,7 @@
     /* «є що сказати»: спершу вся розмова від писаря (репліка й продовження з вибором), а вже потім звичне меню */
     const DY = window.ORDO_DAY, nw = DY && DY.newsFor ? DY.newsFor(vowId) : null;
     if (nw) { DY.heard(vowId); if ((await say(nw.t)) === "closed") return; if (nw.n && nw.n.length && !(await runDialog({ n: nw.n }))) return; }
-    else if (k.talks && k.talks.length && Math.random() < 0.3) {          // інколи хранитель сам заводить розмову
+    else if (k.talks && k.talks.length && Math.random() < 0.3) {          // інколи офіцер сам заводить розмову
       const t = fresh("talk." + vowId, k.talks, 3); if (!(await runDialog(t.v))) return;
     } else lead = fresh("keeper." + vowId, k.lines, 6).v;
     for (;;) {
@@ -531,7 +531,7 @@
       if (k.tales && k.tales.length) opts.push(["tale", "Розкажи історію"]);
       if (k.talks && k.talks.length) opts.push(["talk", "Поговорімо"]);
       if (hasArch(vowId)) opts.push(["arch", "Що ти мені казав"]);
-      opts.push(["line", "Ще слово, брате"], ["bye", "Дякую, брате"]);
+      opts.push(["line", "Ще слово, пілоте"], ["bye", "Дякую, пілоте"]);
       const i = await ask(lead || pick(MENU_Q), opts.map((o) => o[1]), "hall__acts--list"); lead = null;
       if (i === "closed") return;
       const what = opts[i][0];
@@ -543,16 +543,16 @@
       if (what === "talk") ok = await runDialog(fresh("talk." + vowId, k.talks, 3).v);
       if (what === "arch") ok = await archiveMenu(vowId);
       if (!ok) return;
-      if ((what === "tale" || what === "talk") && Math.random() < 0.08) await keeperChest(vowId, k);   // зрідка після історії — скриня від хранителя (не частіше разу на день)
+      if ((what === "tale" || what === "talk") && Math.random() < 0.08) await keeperChest(vowId, k);   // зрідка після історії — контейнер від офіцера (не частіше разу на день)
     }
   }
   async function keeperChest(vowId, k) {
     const GD = window.ORDO_GOLD, A = API(), day = A.todayKey ? A.todayKey() : new Date().toISOString().slice(0, 10);
     if (!GD || !GD.freeChest || GD.chestUsed("talk:" + day) || (GD.chestOk && !GD.chestOk())) return;
-    await say(`Постривай, брате. Я дещо приберіг для тебе — ось, тримай скриню. Відкриєш, коли вийдеш із зали.`);
-    if (GD.freeChest("talk:" + day, `${(k && k.name) || "Хранитель"} лишив тобі скриню`, "Скриня від хранителя")) close();
+    await say(`Постривай, пілоте. Я дещо приберіг для тебе — ось, тримай контейнер. Відкриєш, коли вийдеш із зали.`);
+    if (GD.freeChest("talk:" + day, `${(k && k.name) || "Офіцер"} лишив тобі контейнер`, "Контейнер від офіцера")) close();
   }
-  /* «Що ти мені казав»: архів слів і сцен храмовника — переглянути знову */
+  /* «Що ти мені казав»: архів слів і сцен офіцера — переглянути знову */
   async function archiveMenu(id, back) {
     const DY = window.ORDO_DAY, L = DY && DY.archiveFor ? DY.archiveFor(id).slice(0, 10) : []; if (!L.length) return true;
     for (;;) {
@@ -578,18 +578,18 @@
     else if ((await say("Далі вже не про тіло. Далі — про те, ким ти став. Тримай.")) === "closed") return false;
     return true;
   }
-  /* після зриву — хранитель проти каскаду */
+  /* після зриву — офіцер проти каскаду */
   async function fall(vowId) {
     const v = (D().VOWS || []).find((x) => x.id === vowId), k = (D().KEEPERS || {})[vowId]; if (!v || !k || !k.fall) return;
     show({ id: vowId, icon: v.icon });
     const r = await say(fresh("fall." + vowId, k.fall, 2).v); if (r === "closed") return;
-    const i = await ask("І памʼятай: одне падіння — не причина для другого. Решта обітниць стоять.", ["Покликати Верховного", "Зрозумів"], "hall__acts--row");
+    const i = await ask("І памʼятай: одне падіння — не причина для другого. Решта протоколів стоять.", ["Покликати Командора", "Зрозумів"], "hall__acts--row");
     if (i === 0) { const P = D().PANIC; show(SUPREME); const dlg = fresh("panic.cascade", P.dialogs.filter((d) => d.st === "cascade"), 3);
       const A = API(); if (A.logPush) A.logPush({ k: "call", v: "supreme", d: A.todayKey(), st: "cascade" });
       if (dlg && await runDialog(dlg.v)) await toolsLoop(P); return; }
     close();
   }
-  /* Капітул: відкриття цілей і вердикт після ревю. Місяць веде сенешаль, рік — Верховний */
+  /* Рада екіпажу: відкриття цілей і вердикт після ревю. Місяць веде інтендант, рік — Командор */
   const fillDeep = (x, o) => typeof x === "string" ? x.replace(/\{(\w+)\}/g, (_, k) => o[k] != null ? o[k] : "")
     : Array.isArray(x) ? x.map((y) => fillDeep(y, o)) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, fillDeep(v, o)])) : x;
   const chair = (kind) => kind === "y" ? SUPREME : Object.assign({ id: "seneschal", head: "plume" }, D().SENESCHAL || {});
@@ -603,9 +603,9 @@
   function council(kind, o) { const C = D().COUNCIL || {}; return scene(chair(kind), "council." + kind, (C.open || {})[kind], o); }
   function verdict(kind, tier, o) { const C = D().COUNCIL || {}; return scene(chair(kind), "verdict." + kind + "." + tier, ((C.verdict || {})[kind] || {})[tier], o); }
 
-  /* вість: храмовник, що прийшов на сповіщення, — його слово, далі звичайна розмова */
-  /* лист голубиною поштою: сургуч, від кого, діалог */
-  /* o.offer — лист прийшов сам: «зламати печатку» або «пізніше» (тоді повертає "later");
+  /* вість: офіцер, що прийшов на сповіщення, — його слово, далі звичайна розмова */
+  /* лист бортовою поштою: сургуч, від кого, діалог */
+  /* o.offer — лист прийшов сам: «зламати пломбу» або «пізніше» (тоді повертає "later");
      пройдений до кінця — true і позначка в Дні (зарахування ревю), закритий посередині — false */
   async function letter(lid, o) {
     const L = (D().LETTERS || []).find((x) => x.id === lid), K = D().KEEPERS || {}; if (!L) return false;
@@ -613,12 +613,12 @@
     const from = v ? { id: L.from, icon: v.icon } : L.from === "supreme" ? SUPREME : Object.assign({ id: "seneschal", head: "plume" }, D().SENESCHAL || {});
     const fromName = from.id === "supreme" ? (K.supreme || {}).name : from.name || (K[from.id] || {}).name || "";
     /* спершу — сам лист із сургучем, тоді той, хто писав */
-    show({ id: "letter", art: "art/p/letter.webp", name: "Голубина пошта", title: L.title ? `«${L.title}»` : "Лист із печаткою Ордену" });
+    show({ id: "letter", art: "art/s/letter.webp", name: "Бортова пошта", title: L.title ? `«${L.title}»` : "Лист із пломбою корабля" });
     if (o && o.offer) {
-      const i = await ask(`✉ Голуб приніс лист із печаткою Ордену${fromName ? ". Від: " + fromName : ""}.`, ["Зламати печатку", "Пізніше"], "hall__acts--row");
+      const i = await ask(`✉ Голуб приніс лист із пломбою корабля${fromName ? ". Від: " + fromName : ""}.`, ["Зламати пломбу", "Пізніше"], "hall__acts--row");
       if (i === "closed") return false;
       if (i === 1) { await say("Лист чекатиме в «Дні» — до кінця тижня."); if (isOpen()) close(); return "later"; }
-    } else if ((await say(`✉ Лист із печаткою Ордену${fromName ? ". Від: " + fromName : ""}. Торкнись, щоб зламати печатку.`)) === "closed") return false;
+    } else if ((await say(`✉ Лист із пломбою корабля${fromName ? ". Від: " + fromName : ""}. Торкнись, щоб зламати пломбу.`)) === "closed") return false;
     show(from);
     const pk = window.ORDO_DAY && window.ORDO_DAY.picker ? window.ORDO_DAY.picker("l:" + lid, L.n) : null;
     const ok = await runDialog(L, pk && pk.on);
@@ -632,7 +632,7 @@
     if (id === "moment") { const DY = window.ORDO_DAY; return DY && DY.playMomentId ? DY.playMomentId(text) : null; }
     if (id === "supreme" && mode === "legend") return morningSupreme();
     if (id === "xfer") { const T = window.ORDO_TREASURY; return T && T.xfer ? T.xfer(text) : null; }     // миттєва вість про переказ
-    /* Сенешаль і літописець (вісті глашатая, напр. зі Скарбниці): сказав — і зала зачиняється; раніше такий виклик мовчки губився */
+    /* Інтендант і Каллі (вісті глашатая, напр. зі Трюму): сказав — і зала зачиняється; раніше такий виклик мовчки губився */
     if (id === "seneschal" || id === "chronicler") { stage(id); if (text && (await say(text)) === "closed") return; close(); return; }
     const K = D().KEEPERS || {}; if (!K[id]) return;
     const v = (D().VOWS || []).find((x) => x.id === id);
@@ -641,7 +641,7 @@
     if (v) return callKeeper(id);
     const tales = K.supreme.tales || [];
     for (;;) {
-      const o = (tales.length ? [["tale", "Розкажи історію"]] : []).concat(hasArch("supreme") ? [["arch", "Твої слова для мене"]] : []).concat([["bye", "Дякую, Магістре"]]);
+      const o = (tales.length ? [["tale", "Розкажи історію"]] : []).concat(hasArch("supreme") ? [["arch", "Твої слова для мене"]] : []).concat([["bye", "Дякую, Командоре"]]);
       const i = await ask(pick(MENU_Q), o.map((x) => x[1]), o.length > 2 ? "hall__acts--list" : "hall__acts--row");
       if (i === "closed") return;
       if (o[i][0] === "tale") { if (!(await runDialog(fresh("tale.supreme", tales, 4).v))) return; continue; }
@@ -650,7 +650,7 @@
     }
   }
 
-  /* ранок: легендарна поява Верховного (діалог з варіантами) */
+  /* ранок: легендарна поява Командора (діалог з варіантами) */
   async function morningSupreme() {
     const M = D().SUPREME_MORNING; if (!M) return;
     show(SUPREME);
@@ -659,11 +659,12 @@
     if (isOpen()) close();
   }
 
-  /* сцена для інших модулів (День, квести): храмовник за id, далі say / ask / runDialog */
+  /* сцена для інших модулів (День, квести): офіцер за id, далі say / ask / runDialog */
   function stage(id, extra) {
     const v = (D().VOWS || []).find((x) => x.id === id);
     const who = id === "seneschal" ? Object.assign({ id: "seneschal", head: "plume" }, D().SENESCHAL || {})
       : id === "chronicler" ? Object.assign({ id: "chronicler", head: "hood" }, D().CHRONICLER || {})
+      : id === "narrator" ? Object.assign({ id: "narrator", head: "hood" }, (D().KEEPERS || {}).narrator || {})
       : v ? { id, icon: v.icon } : SUPREME;
     show(Object.assign({}, who, extra || {}));
   }

@@ -1192,11 +1192,12 @@ window.ORDO_START = function () {
     const py = peek("y", Y);
     if ((!py || (!py.items.length && !py.skip)) && now.getMonth() < 11) tasks.push({ t: "entry", kind: "y", key: Y });
     /* 30.11.2026: цілі наступного місяця — раніше строку (вміст ENTRY_EARLY), після «Готовий» Командору; «Ще ні» — спитає знову за 3 год */
+    const go = Date.now() - (LS.get("ordo.k.entryGo", 0) || 0) < 3600e3;
     Object.keys(D.ENTRY_EARLY || {}).forEach((ek) => { const [kd, k] = ek.split(":"); if (kd !== "m" || k <= M) return; const P = peek("m", k);
-      if ((!P || (!P.items.length && !P.skip)) && Date.now() - (LS.get("ordo.k.entryGo", 0) || 0) < 3600e3) tasks.push({ t: "entry", kind: "m", key: k }); });
+      if ((!P || !P.items.length) && go) tasks.push({ t: "entry", kind: "m", key: k }); });     // власник сам попросив Командора — навіть якщо колись натиснув «Пізніше»
     const pm = peek("m", M);
     const manualM = !!(D.ENTRY_EARLY || {})["m:" + M];     // цілі цього місяця — лише коли власник покличе Командора («Визначити цілі»)
-    if ((!pm || (!pm.items.length && !pm.skip)) && now.getDate() <= 20 && (!manualM || Date.now() - (LS.get("ordo.k.entryGo", 0) || 0) < 3600e3) && !tasks.some((x) => x.t === "entry" && x.key === M)) tasks.push({ t: "entry", kind: "m", key: M });
+    if ((!pm || (!pm.items.length && (!pm.skip || (manualM && go)))) && now.getDate() <= 20 && (!manualM || go) && !tasks.some((x) => x.t === "entry" && x.key === M)) tasks.push({ t: "entry", kind: "m", key: M });
     return tasks;
   }
   function updateGoalsDot() { const d = $("goalsDot"); if (d) d.hidden = !pendingTasks().some((t) => t.t === "review"); }
@@ -1801,6 +1802,7 @@ window.ORDO_START = function () {
   function entryTask(kind, key) {
     return new Promise(async (resolve) => {
       const P = per(kind, key), C = D.COUNCIL;
+      LS.del("ordo.k.entryGo");                         // прохання до Командора виконано — «Пізніше» не відкриватиме вікно знову при кожному вході
       /* Рада екіпажу відкриває інтендант (місяць) або Командор (рік) */
       const SP = C && C.special && C.special[kind + ":" + key], H = window.ORDO_HALL;
       if (SP && H) {                                    // особлива Рада: легендарна розмова з Командором, цілі — лише після «Готовий»
@@ -1832,7 +1834,7 @@ window.ORDO_START = function () {
       let closing = false;
       const finish = async (skip, line) => {
         if (closing) return; closing = true;
-        if (skip && !P.items.length) P.skip = true; saveG(); cleanup();
+        if (skip && !P.items.length) P.skip = true; else if (P.items.length) P.skip = false; saveG(); cleanup();
         if (C && line) { voice("enVoice", witness(kind, null), line); await wait(1700); }
         resolve();
       };

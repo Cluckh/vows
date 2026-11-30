@@ -195,57 +195,34 @@ window.ORDO_START = function () {
       try { S[name](); } catch (e) {}
     }
 
-    /* ---- музика «Сталої» (30.11.2026): спокійний генеративний sci-fi, три треки по черзі ----
-       секвенсор на шістнадцятих: бочка, хай-хет, клеп, басова лінія, арпеджіо, акорди з «качанням» від бочки.
-       Уночі — повільніше, без ударних. Старий «собор» (бурдон, хор, дзвони) прибрано повністю. */
-    const MUSIC_VOL = .16;
+    /* ---- музика «Сталої» (30.11.2026, v3): справжні треки CC0 з OpenGameArt (music/CREDITS.txt) замість синтезу ----
+       граються по черзі в перемішаному порядку з плавним входом і виходом; уночі — лише найспокійніші й тихіше. */
+    const MUSIC_VOL = .32;
+    const TRACKS = ["steller-dreams", "first-light-particles", "exploration-theme", "magnificent-cosmos", "observing-the-star", "spacelife-14"];
+    const CALM = ["steller-dreams", "first-light-particles", "observing-the-star"];
     let M = null;
-    /* 30.11.2026 (v2): спокійний ембієнт-sci-fi без шумових звуків (без хетів, клепів і бочки): м'які акорди, пульс баса, рідке арпеджіо */
-    const TRACKS = [
-      { bpm: 84, root: 45, prog: [[0, 3, 7, 10], [-4, 0, 3, 7], [-9, -5, -2, 2], [-2, 2, 5, 9]], arp: [0, 7, 12, 15, 12, 7, 3, 7] },
-      { bpm: 78, root: 43, prog: [[0, 3, 7, 10], [-2, 2, 5, 9], [-4, 0, 3, 7], [-5, -2, 2, 5]], arp: [0, 3, 7, 12, 7, 3, 10, 7] },
-      { bpm: 88, root: 41, prog: [[0, 4, 7, 11], [-3, 0, 4, 7], [-7, -3, 0, 4], [-5, -1, 2, 5]], arp: [12, 7, 4, 7, 11, 7, 4, 0] }
-    ];
-    function bassN(f, t, d) { const o = ac.createOscillator(), g = ac.createGain(); o.type = "sine"; o.frequency.value = f;
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(.06, t + .06); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(M.out); o.start(t); o.stop(t + d + .05); }
-    function arpN(f, t, v) { const o = ac.createOscillator(), lp = ac.createBiquadFilter(), g = ac.createGain(); o.type = "triangle"; o.frequency.value = f;
-      lp.type = "lowpass"; lp.frequency.value = M.cut; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .02); g.gain.exponentialRampToValueAtTime(0.0001, t + .9);
-      o.connect(lp); lp.connect(g); g.connect(M.out); g.connect(M.send); o.start(t); o.stop(t + 1); }
-    function chord(notes, t, d) { notes.forEach((f, i) => [-5, 5].forEach((c) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = i === 0 ? "sine" : "triangle"; o.frequency.value = f; o.detune.value = c;
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(.014, t + 1.6); g.gain.setValueAtTime(.014, t + d - 1.2); g.gain.linearRampToValueAtTime(0.0001, t + d + .8);
-      o.connect(g); g.connect(M.padF); o.start(t); o.stop(t + d + 1); })); }
-    function step(t) {        // одна восьма
-      const T = TRACKS[M.tr], s = M.step % 8, bar = Math.floor(M.step / 8), ch = T.prog[bar % 4], R = T.root, sp = 60 / (night ? T.bpm * .8 : T.bpm) / 2;
-      if (s === 0) chord(ch.map((x) => N(R + 12 + x)), t, sp * 8);
-      if (s === 0 || (s === 4 && !night)) bassN(N(R + ch[0]), t, sp * 3.5);
-      if (bar % 8 >= 1 && Math.random() < (night ? .25 : .55)) arpN(N(R + 24 + ch[0] + T.arp[s]), t, night ? .009 : .013);
-      M.cut = 700 + 900 * (.5 + .5 * Math.sin(M.step / 48 * Math.PI));
-      M.step++; if (M.step % (8 * 32) === 0) M.tr = (M.tr + 1) % TRACKS.length;
-      return sp;
-    }
-    function tick() {
-      if (!M) return;
-      while (M.next < now() + .25) M.next += step(M.next);
-      M.timer = setTimeout(tick, 60);
+    function nextTrack() {
+      const list = night ? CALM : TRACKS; if (!M.queue.length) M.queue = list.slice().sort(() => Math.random() - .5).filter((x) => x !== M.cur);
+      M.cur = M.queue.shift() || list[0]; return "music/" + M.cur + ".mp3";
     }
     function musicStart(force) {
       if (M || (!force && (!enabled || !music || !ac || !master || ac.state !== "running" || document.hidden))) return;
-      const c = ac, t = now();
-      const out = c.createGain(), send = c.createGain(), pad = c.createGain(), padF = c.createBiquadFilter(), lp = c.createBiquadFilter();
-      lp.type = "lowpass"; lp.frequency.value = night ? 1400 : 2600;
-      out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(MUSIC_VOL, t + 4);
-      padF.type = "lowpass"; padF.frequency.value = night ? 700 : 1100; padF.connect(pad); pad.connect(out);
-      out.connect(lp); lp.connect(master); send.gain.value = .25; send.connect(verb);
-      M = { out, lp, pad, padF, send, srcs: [], tr: Math.floor(Math.random() * TRACKS.length), step: 0, cut: 1500, next: t + .3, timer: null };
-      if (!force) tick();
+      const c = ac, t = now(), el = new Audio(); el.preload = "auto"; el.crossOrigin = "anonymous";
+      const out = c.createGain(); out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(night ? MUSIC_VOL * .6 : MUSIC_VOL, t + 3);
+      let src = null; try { src = c.createMediaElementSource(el); src.connect(out); out.connect(master); } catch (e) {}
+      M = { el, out, src, queue: [], cur: null };
+      const play = () => { if (!M || M.el !== el) return; el.src = nextTrack(); el.play().catch(() => {}); };
+      el.addEventListener("ended", () => setTimeout(play, 1500));
+      el.addEventListener("error", () => setTimeout(play, 3000));
+      if (!force) play();
     }
     function musicStop() {
       if (!M) return;
-      const m = M; M = null; clearTimeout(m.timer);
-      const t = now(); m.out.gain.cancelScheduledValues(t); m.out.gain.setValueAtTime(Math.max(.0001, m.out.gain.value), t); m.out.gain.exponentialRampToValueAtTime(0.0001, t + 2);
-      setTimeout(() => { try { m.out.disconnect(); m.lp.disconnect(); } catch (e) {} }, 2300);
+      const m = M; M = null;
+      try { const t = now(); m.out.gain.cancelScheduledValues(t); m.out.gain.setValueAtTime(Math.max(.0001, m.out.gain.value), t); m.out.gain.exponentialRampToValueAtTime(0.0001, t + 1.5); } catch (e) {}
+      setTimeout(() => { try { m.el.pause(); m.el.removeAttribute("src"); m.el.load(); m.out.disconnect(); } catch (e) {} }, 1600);
     }
-    function setNight(v) { night = v; if (M) M.lp.frequency.setTargetAtTime(v ? 1400 : 2600, now(), 3); }
+    function setNight(v) { const ch = night !== v; night = v; if (M && ch) { try { M.out.gain.setTargetAtTime(v ? MUSIC_VOL * .6 : MUSIC_VOL, now(), 3); } catch (e) {} M.queue = []; } }
 
     function unlock() {
       if (!enabled) return;
@@ -270,7 +247,8 @@ window.ORDO_START = function () {
       get enabled() { return enabled; }, get music() { return music; },
       set(v) { enabled = v; LS.set("ordo.sound", v); if (v) unlock(); else musicStop(); },
       setMusic(v) { music = v; LS.set("ordo.music", v); if (v) unlock(); else musicStop(); },
-      _test: { build: (c) => { ac = c; M = null; build(c); }, S, music: (dur) => { musicStart(true); while (M.next < dur) M.next += step(M.next); } }
+      _test: { build: (c) => { ac = c; M = null; build(c); }, S, music: () => { musicStart(true); return M; } },
+      musicNow: () => (M ? { cur: M.cur, t: Math.round(M.el.currentTime), paused: M.el.paused } : null)
     };
   })();
   ["pointerdown", "touchend", "keydown"].forEach((ev) => document.addEventListener(ev, FX.unlock, { passive: true }));

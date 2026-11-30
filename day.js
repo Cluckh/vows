@@ -3160,11 +3160,11 @@
       seenMoments: Object.keys(S.mom || {}), heardNews: Object.keys(S.heard || {}).map((k) => k.split(":")[0] + ":" + k.split(":")[1])
     };
   }
-  let wAt = LS.get("ordo.k.writerAt", 0);
+  let wAt = LS.get("ordo.k.writerAt2", 0);      // 30.11.2026: нове ім'я — нове зведення (сюжет, цілі грудня, екіпаж) іде писарю одразу після оновлення
   /* зведення для писаря: з 20.11.2026 — у базу (srv writer_state, зашифроване ключем вмісту), не на GitHub */
   async function writerSync(force) {
     const V = window.ORDO_VAULT, C = CLD(); if (!V || !V.seal || !C || (!force && Date.now() - wAt < 45 * 60e3)) return;      // писар уночі бачить останнє зведення — не старше ~45 хв від останнього відкриття
-    try { const box = await V.seal(writerState()); if (box && (await C.srvSet("writer_state", box))) { wAt = Date.now(); LS.set("ordo.k.writerAt", wAt); } } catch (e) {}
+    try { const box = await V.seal(writerState()); if (box && (await C.srvSet("writer_state", box))) { wAt = Date.now(); LS.set("ordo.k.writerAt2", wAt); } } catch (e) {}
   }
   /* те, що написав писар: нові квести (у пул), репліки офіцерів, листи, події-сцени */
   let DROP = LS.get("ordo.k.drop", null), dAt = 0;

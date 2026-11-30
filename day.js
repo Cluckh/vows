@@ -2129,7 +2129,7 @@
     const open = its.filter(({ t, r }) => { const s = stOf(t, r, k); return s === "open" || s === "part" && k >= today(); });
     const shut = its.filter((x) => !open.includes(x));
     const doneN = its.filter(({ t, r }) => isWin(stOf(t, r, k))).length;
-    const live = Q.list.filter((q) => q.st === "active" || (q.st === "done" && q.end === k));
+    const live = Q.list.filter((q) => (q.st === "active" || (q.st === "done" && q.end === k)) && (q.from || q.offerOn || "9999") >= "2026-11-30");   // квести епохи Ордену — не показуємо
     const dayXP = Object.values(X.e).filter((e) => e.d === k).reduce((a, e) => a + e.xp, 0);
     const segR = ""; let h = "";                 // 21.11: рівень і звання — у Журналі, не на Дні
     h += `<div class="dy-nav"><button type="button" data-dnav="-1" aria-label="Попередній день">‹</button>
@@ -2955,7 +2955,7 @@
     const lv = levelOf(totalXP()), p = Math.min(1, (lv.xp - lv.from) / (lv.to - lv.from));
     const last14 = []; for (let i = 13; i >= 0; i--) { const k = add(today(), -i); last14.push({ k, xp: Object.values(X.e).filter((e) => e.d === k).reduce((a, e) => a + e.xp, 0) }); }
     const mx = Math.max(50, ...last14.map((x) => x.xp));
-    const qn = (r) => Q.list.filter((q) => q.st === "done" && q.rar === r && (q.end || "") >= "2026-11-30").length;
+    const qn = (r) => Q.list.filter((q) => q.st === "done" && q.rar === r && (q.from || q.offerOn || "9999") >= "2026-11-30").length;
     const vowMedals = (D().VOWS || []).map((v) => { const s = API().streak ? API().streak(v) : 0; const tiers = [30, 90, 180, 365].filter((n) => s >= n); return tiers.length ? { v, n: tiers[tiers.length - 1] } : null; }).filter(Boolean);
     let h = `<section class="st-sec dy-glory"><div class="st-h">Імпульс</div>
       <div class="dy-g__top">${emblem(lv.ri, "em--big")}<div><b class="dy-g__rank">${esc(lv.rank.name)}</b><span class="dy-g__lv">рівень ${lv.L} · ${fmtN(lv.xp)} досвіду</span>
@@ -2975,7 +2975,7 @@
     if (vowMedals.length) h += `<div class="dy-ach__g"><span>Пломби протоколів</span><em>${vowMedals.length}</em></div>`;
     h += vowMedals.map((m) => `<div class="dy-a is-on dy-a--vow"><svg><use href="#i-${m.v.icon}"/></svg><b>${esc(m.v.name)} · ${m.n}</b><span>пломба протоколу</span></div>`).join("");
     h += `</div><div class="st-h st-h--sub">Шлях звань</div><ol class="dy-ranks">${RANKS.map((r, i) => `<li class="${i < lv.ri ? "is-past" : i === lv.ri ? "is-on" : ""}" data-rank="${i}" role="button">${rankFace(i)}<b>${esc(r.name)}</b><span>з ${r.lv}-го</span></li>`).join("")}</ol>`;
-    const done = Q.list.filter((q) => q.st === "done" && (q.end || "") >= "2026-11-30").slice(-6).reverse();
+    const done = Q.list.filter((q) => q.st === "done" && (q.from || q.offerOn || "9999") >= "2026-11-30").slice(-6).reverse();
     if (done.length) h += `<div class="st-h st-h--sub">Хроніка квестів</div><ul class="dy-qlog">${done.map((q) => `<li class="dy-q--${q.rar}"><b><i class="dy-qlog__ok">✓</i>${esc(q.t)}</b><span>${human(q.end)} · ${qRew(q)}</span></li>`).join("")}</ul>`;
     return h + `</section>`;
   }

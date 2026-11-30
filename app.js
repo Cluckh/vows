@@ -206,15 +206,22 @@ window.ORDO_START = function () {
     function chordAt(t) {
       const len = night ? 15 + Math.random() * 4 : 8 + Math.random() * 2;
       const notes = CH[M.ch].slice();
-      notes.forEach((m) => voice(N(m), t, len + 4, night ? .028 : .03, M.pad, 2.5, 4));
+      notes.forEach((m, i) => padAt(N(m) * (i === 0 ? .5 : 1), t, len + 3, night ? .018 : .022));
       if (!night) {
         const step = .3, arp = notes.concat(notes.map((m) => m + 12)), pat = Math.random() < .5 ? [0, 1, 2, 3, 4, 5, 4, 2] : [0, 2, 1, 3, 2, 4, 3, 5];
-        for (let i = 0, x = t + 1; x < t + len - .5; i++, x += step) synthAt(N(arp[pat[i % pat.length]]), x, i % 4 === 0 ? .016 : .011);
+        for (let i = 0, x = t + 1; x < t + len - .5; i++, x += step) synthAt(N(arp[pat[i % pat.length]]), x, i % 4 === 0 ? .034 : .024);
         for (let x = t + 1; x < t + len; x += step * 2) bassAt(N(notes[0] - 12), x);
       }
       if (Math.random() < (night ? .35 : .6)) bellAt(N(pick(BELLS)), t + 1 + Math.random() * (len - 2));
       M.ch = pick(NEXT[M.ch]);
       return len;
+    }
+    function padAt(f, t, dur, vol) {      // синт-пад: три розстроєні пилки крізь фільтр, що повільно «дихає» (замість хору)
+      const lp = ac.createBiquadFilter(), g = ac.createGain(); lp.type = "lowpass"; lp.Q.value = 2;
+      lp.frequency.setValueAtTime(500, t); lp.frequency.linearRampToValueAtTime(1600 + Math.random() * 800, t + dur * .5); lp.frequency.linearRampToValueAtTime(600, t + dur);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 2.2); g.gain.setValueAtTime(vol, t + dur - 3); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      [-12, 0, 12].forEach((c) => { const o = ac.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; o.detune.value = c + (Math.random() - .5) * 4; o.connect(lp); o.start(t); o.stop(t + dur + .1); });
+      lp.connect(g); g.connect(M.pad);
     }
     function synthAt(f, t, g) {
       const o = ac.createOscillator(), a = ac.createGain(), lp = ac.createBiquadFilter();
@@ -223,7 +230,7 @@ window.ORDO_START = function () {
     }
     function bassAt(f, t) {
       const o = ac.createOscillator(), a = ac.createGain(); o.type = "triangle"; o.frequency.value = f;
-      env(a.gain, t, .01, .05, .35); o.connect(a); a.connect(M.pad); o.start(t); o.stop(t + .6);
+      env(a.gain, t, .01, .09, .35); o.connect(a); a.connect(M.pad); o.start(t); o.stop(t + .6);
     }
     function bellAt(f, t) {      // радіосигнал: два короткі «піпи» з відлунням
       [0, .16].forEach((d) => { const o = ac.createOscillator(), a = ac.createGain(); o.type = "sine"; o.frequency.value = f * 1.5;

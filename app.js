@@ -2388,6 +2388,47 @@ window.ORDO_START = function () {
     crest.prepend(box);
     setInterval(nightTick, 60000);
   })();
+  /* ---- 30.11.2026: згортання блоків на всіх вкладках (тап по заголовку; вибір пам'ятає пристрій, ordo.k.fold) ----
+     sec — заголовок-перший-нащадок ховає всю секцію, а підзаголовки (sub) — свій відрізок до наступного;
+     run — кожен заголовок ховає сусідів до наступного заголовка чи «стопу». Перерендер вкладки — правила накладаються знову. */
+  (function folds() {
+    const RULES = [
+      { tab: "armory", box: "#armoryBody > section", mode: "sec", sub: ":scope > .st-h--sub" },
+      { tab: "treasury", box: "#treasuryBody > section", mode: "sec", sub: ":scope > .st-h--sub" },
+      { tab: "stats", box: "#statsBody > .dy-glory", mode: "run", head: ":scope > .st-h" },
+      { tab: "stats", box: "#statsBody", mode: "run", head: ":scope > .st-h, :scope > .st-month", stop: "section, .md, .lb-open, .st-seg" },
+      { tab: "day", box: "#dayBody section.dy-sec", mode: "sec" }
+    ];
+    const ST = () => LS.get("ordo.k.fold", {}) || {};
+    const norm = (t) => (t || "").toLowerCase().replace(/[^a-zа-яіїєґ']+/g, " ").trim().split(" ").slice(0, 3).join(" ");
+    const isHead = (el, r) => el.matches(r.head);
+    function runOf(h, r) {                                     // сусіди після заголовка до наступного заголовка / стопу
+      const bare = (x) => x && x.replace(/:scope\s*>\s*/g, "");          // matches() не знає :scope контейнера
+      const out = []; for (let n = h.nextElementSibling; n; n = n.nextElementSibling) { if ((r.head && n.matches(bare(r.head))) || (r.sub && n.matches(bare(r.sub))) || (r.stop && n.matches(r.stop))) break; out.push(n); }
+      return out;
+    }
+    function apply() {
+      const S = ST();
+      RULES.forEach((r) => document.querySelectorAll(r.box).forEach((box) => {
+        const heads = [];
+        if (r.mode === "sec") { const h = box.firstElementChild; if (h) heads.push({ h, id: r.tab + ":" + ([...box.classList].find((c) => !/^(st-sec|is-)/.test(c)) || norm(h.textContent)), all: [...box.children].slice(1) });
+          if (r.sub) box.querySelectorAll(r.sub).forEach((h) => { if (h !== box.firstElementChild) heads.push({ h, id: r.tab + ":" + norm(h.textContent), all: runOf(h, r) }); }); }
+        else box.querySelectorAll(r.head).forEach((h) => heads.push({ h, id: r.tab + ":" + (h.classList.contains("st-month") ? "протоколи періоду" : norm(h.textContent)), all: runOf(h, r) }));
+        heads.forEach(({ h, id, all }) => { if (!all.length) return; const sh = !!S[id]; h.classList.add("fold-h"); h.classList.toggle("is-shut", sh); h.dataset.foldId = id; h._fold = all; });
+        /* сховане — об'єднання всіх згорнутих (секція й підвідрізки) */
+        const hid = new Set(); heads.forEach(({ h }) => { if (h.classList.contains("is-shut") && h._fold) h._fold.forEach((x) => hid.add(x)); });
+        heads.forEach(({ h }) => (h._fold || []).forEach((x) => { if (!hid.has(x)) x.classList.remove("fold-hid"); })); hid.forEach((x) => x.classList.add("fold-hid"));
+      }));
+    }
+    document.addEventListener("click", (e) => {
+      const h = e.target.closest(".fold-h"); if (!h || !h.dataset.foldId) return;
+      if (e.target.closest("button, a, input, select, [role=button]") && !e.target.closest("button.fold-h")) return;
+      const S = ST(); S[h.dataset.foldId] = !h.classList.contains("is-shut"); LS.set("ordo.k.fold", S); FX.buzz("light"); apply();
+    });
+    let q = 0; const mo = new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; apply(); }); });
+    ["armoryBody", "treasuryBody", "statsBody", "dayBody"].forEach((id) => { const el = $(id); if (el) mo.observe(el, { childList: true, subtree: true }); });
+    apply();
+  })();
   renderSound();
   sync();
   /* 22.11: застосунок, що «спав» (збережений веб-застосунок на компі, вкладка з учора), прокидається — спершу свіже з бази, потім ритуал і сцени.

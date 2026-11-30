@@ -2426,3 +2426,8 @@ body::after{opacity:.9;background-image:
 .gl-sec.is-shut>.gl-fold-h,.sty-card.is-shut>.gl-fold-h{margin-bottom:0}
 .sty-card>.gl-fold-h{margin-bottom:10px}
 .sty-card.is-shut{margin-bottom:12px}
+/* 30.11.2026: згортання блоків на всіх вкладках */
+.fold-hid{display:none!important}
+.fold-h{cursor:pointer;position:relative;padding-right:24px!important;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.fold-h::after{content:"";position:absolute;right:6px;top:50%;width:7px;height:7px;border-right:1.5px solid var(--ash);border-bottom:1.5px solid var(--ash);transform:translateY(-75%) rotate(45deg);transition:transform .2s}
+.fold-h.is-shut::after{transform:translateY(-50%) rotate(-45deg)}

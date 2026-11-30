@@ -1195,8 +1195,8 @@ window.ORDO_START = function () {
     if ((!py || (!py.items.length && !py.skip)) && now.getMonth() < 11) tasks.push({ t: "entry", kind: "y", key: Y });
     /* 30.11.2026: цілі наступного місяця — раніше строку (вміст ENTRY_EARLY), після «Готовий» Командору; «Ще ні» — спитає знову за 3 год */
     const go = Date.now() - (LS.get("ordo.k.entryGo", 0) || 0) < 3600e3;
-    Object.keys(D.ENTRY_EARLY || {}).forEach((ek) => { const [kd, k] = ek.split(":"); if (kd !== "m" || k <= M) return; const P = peek("m", k);
-      if ((!P || !P.items.length) && go) tasks.push({ t: "entry", kind: "m", key: k }); });     // власник сам попросив Командора — навіть якщо колись натиснув «Пізніше»
+    Object.keys(D.ENTRY_EARLY || {}).forEach((ek) => { const [kd, k] = ek.split(":"); if ((kd !== "m" && kd !== "y") || k <= (kd === "m" ? M : Y)) return; const P = peek(kd, k);
+      if ((!P || !P.items.length) && go) tasks.push({ t: "entry", kind: kd, key: k }); });          // 31.12.2026: цілі 2027 — після сцени старту (y:2027)     // власник сам попросив Командора — навіть якщо колись натиснув «Пізніше»
     const pm = peek("m", M);
     const manualM = !!(D.ENTRY_EARLY || {})["m:" + M];     // цілі цього місяця — лише коли власник покличе Командора («Визначити цілі»)
     if ((!pm || (!pm.items.length && (!pm.skip || (manualM && go)))) && now.getDate() <= 20 && (!manualM || go) && !tasks.some((x) => x.t === "entry" && x.key === M)) tasks.push({ t: "entry", kind: "m", key: M });

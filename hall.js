@@ -681,9 +681,10 @@
     for (;;) {
       /* 30.11.2026: цілі наступного місяця — коли власник сам скаже Командору (вміст ENTRY_EARLY) */
       const goalsK = (() => { const E = D().ENTRY_EARLY || {}, G = (() => { try { return JSON.parse(localStorage.getItem("ordo.goals") || "{}"); } catch (e) { return {}; } })();
-        return Object.keys(E).map((x) => x.split(":")).find(([kd, k]) => kd === "m" && !(((G.m || {})[k] || {}).items || []).length) || null; })();
+        const td = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
+        return Object.keys(E).filter((x) => E[x] === true || (typeof E[x] === "string" && td >= E[x])).map((x) => x.split(":")).find(([kd, k]) => (kd === "m" || kd === "y") && !(((G[kd] || {})[k] || {}).items || []).length && k >= (kd === "y" ? td.slice(0, 4) : td.slice(0, 7))) || null; })();
       const MN = ["січень", "лютий", "березень", "квітень", "травень", "червень", "липень", "серпень", "вересень", "жовтень", "листопад", "грудень"];
-      const o = (goalsK ? [["goals", `Визначити цілі на ${MN[+goalsK[1].slice(5) - 1]}`]] : []).concat([["word", "Що скажете сьогодні?"]]).concat(lifeNext(K.supreme) ? [["life", (K.supreme.menu || {}).life || "Розкажіть про себе"]] : []).concat(tales.length ? [["tale", "Розкажіть історію"]] : []).concat(hasArch("supreme") ? [["arch", "Що ви мені казали"]] : []).concat([["hard", "Мені важко — тривожний протокол"], ["bye", "Дякую, Командоре"]]);
+      const o = (goalsK ? [["goals", goalsK[0] === "y" ? `Визначити цілі на ${goalsK[1]} рік` : `Визначити цілі на ${MN[+goalsK[1].slice(5) - 1]}`]] : []).concat([["word", "Що скажете сьогодні?"]]).concat(lifeNext(K.supreme) ? [["life", (K.supreme.menu || {}).life || "Розкажіть про себе"]] : []).concat(tales.length ? [["tale", "Розкажіть історію"]] : []).concat(hasArch("supreme") ? [["arch", "Що ви мені казали"]] : []).concat([["hard", "Мені важко — тривожний протокол"], ["bye", "Дякую, Командоре"]]);
       const i = await ask(pick(MENU_Q), o.map((x) => x[1]), o.length > 2 ? "hall__acts--list" : "hall__acts--row");
       if (i === "closed") return;
       if (o[i][0] === "life") { if (!(await lifeTalk(K.supreme))) return; show(SUPREME); continue; }

@@ -1987,14 +1987,17 @@
       siren: (v) => (!!sl.siren || N.kind === "siren") === !!v, rough: (v) => roughNight(t0) === !!v,
       meal: (v) => (J.meal || Jy.meal) === v, meal_y: (v) => Jy.meal === v,
       app_gt: (o) => Object.entries(o || {}).every(([n, m]) => appMin(t0, n) > m), app_lt: (o) => Object.entries(o || {}).every(([n, m]) => appMin(t0, n) < m),
-      pages_gt: (v) => pagesOn(t0) > v, perfect_y: (v) => perfect(add(t0, -1)) === !!v
+      pages_gt: (v) => pagesOn(t0) > v, perfect_y: (v) => perfect(add(t0, -1)) === !!v,
+      gate_ok: (id) => { const g = window.ORDO_STORY && window.ORDO_STORY.gate ? window.ORDO_STORY.gate(id) : null; return !!(g && g.passed); },
+      gate_no: (id) => { const g = window.ORDO_STORY && window.ORDO_STORY.gate ? window.ORDO_STORY.gate(id) : null; return !!(g && !g.passed); }
     };
     return Object.entries(c).every(([k, v]) => (chk[k] ? chk[k](v) : false));
   }
+  /* 30.11.2026: сцени сюжету «Сталої» (точки маршруту, старт) живуть у вмісті — STORY.scenes; писар їх не стирає. Формат — як момент писаря */
+  const allMoments = () => ((DROP && Array.isArray(DROP.moments)) ? DROP.moments : []).concat(((D().STORY || {}).scenes || []).filter((m) => !(DROP && (DROP.moments || []).some((x) => x.id === m.id))));
   function momentsAt(at) {
-    if (!DROP || !Array.isArray(DROP.moments)) return [];
     const t0 = today(), hm2 = hmNow2();
-    return DROP.moments.filter((m) => m && m.id && Array.isArray(m.n) && m.n.length && (m.at || "open") === at && !(S.mom && S.mom[m.id])
+    return allMoments().filter((m) => m && m.id && Array.isArray(m.n) && m.n.length && (m.at || "open") === at && !(S.mom && S.mom[m.id])
       && (!m.on || m.on <= t0) && t0 <= (m.until || m.on || add(dropDay() || t0, 2))
       && (!m.from || hm2 >= m.from) && (!m.to || hm2 <= m.to) && momentIf(m.if))
       .sort((a, b) => RANK[rarOk(b.rar)] - RANK[rarOk(a.rar)]);
@@ -2054,13 +2057,15 @@
     if (!replay && m.gift && window.ORDO_GOLD) window.ORDO_GOLD.gift(m.gift, m.id);
     if (h.isOpen() && !replay) h.close();
     refreshViews();
+    /* 30.11.2026: сцена старту → Командор і цілі року (ENTRY_EARLY) — одразу після неї */
+    if (!replay && m.then === "entry") { LS.set("ordo.k.entryGo", Date.now()); try { localStorage.removeItem("ordo.k.entryAsk"); } catch (e) {} setTimeout(() => document.dispatchEvent(new Event("visibilitychange")), 1200); }
     return res;
   }
   const replayArchive = (key) => { const e = (S.arch || {})[key]; if (!e) return null; return e.n ? playMoment({ id: key, mid: e.mid, who: e.who, rar: e.rar, n: e.n, art: e.art }, true) : null; };
   /* показане до появи архіву — теж в архів (з поточної видачі писаря) */
   function backfillArchive() {
     if (!DROP) return; let ch = false; S.arch = S.arch || {};
-    (DROP.moments || []).forEach((m) => { if (S.mom && S.mom[m.id] && !S.arch["m:" + m.id] && Array.isArray(m.n)) { S.arch["m:" + m.id] = { d: S.mom[m.id], at: Date.parse(S.mom[m.id] + "T12:00:00") || Date.now(), who: m.who || "supreme", rar: rarOk(m.rar), title: m.title || (m.n[0] && m.n[0].s || "").slice(0, 60), n: m.n, art: !!m.art, mid: m.id }; ch = true; } });
+    allMoments().forEach((m) => { if (S.mom && S.mom[m.id] && !S.arch["m:" + m.id] && Array.isArray(m.n)) { S.arch["m:" + m.id] = { d: S.mom[m.id], at: Date.parse(S.mom[m.id] + "T12:00:00") || Date.now(), who: m.who || "supreme", rar: rarOk(m.rar), title: m.title || (m.n[0] && m.n[0].s || "").slice(0, 60), n: m.n, art: !!m.art, mid: m.id }; ch = true; } });
     const d0 = dropDay() || today();
     Object.entries(DROP.news || {}).forEach(([id, n]) => { const key = `${id}:${d0}:${(n.t || "").length}`; if (n.t && S.heard && S.heard[key] && !S.arch["n:" + key]) { S.arch["n:" + key] = { d: S.heard[key], at: Date.now(), who: id, rar: rarOk(n.rar), title: n.t.slice(0, 60), n: [{ s: n.t }] }; ch = true; } });
     if (ch) saveS();
@@ -2105,7 +2110,7 @@
     if ((await h.say(n.t)) !== "closed" && n.n.length) await h.runDialog({ n: n.n });
     if (h.isOpen()) h.close(); refreshViews();
   }
-  const playMomentId = (id) => { const m = DROP && Array.isArray(DROP.moments) && DROP.moments.find((x) => x.id === id); return m ? playMoment(m) : null; };
+  const playMomentId = (id) => { const m = allMoments().find((x) => x.id === id); return m ? playMoment(m) : null; };
   function budgetLine(q) {
     const sp = qSpent(q), m = T() ? T().money : (x) => x;
     if (sp == null) return `<span class="dy-num"><em>чекаю виписку банку</em></span>`;

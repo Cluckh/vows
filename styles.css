@@ -2451,3 +2451,19 @@ body::after{opacity:.9;background-image:
 .gs-note:focus{outline:none;border-color:var(--gold)}
 .gs-note-ro{font-style:italic;color:var(--ash);margin:-4px 0 12px}
 .gl-cm{display:block;font-family:var(--f-serif);font-style:italic;font-size:13.5px;line-height:1.35;color:var(--ash);margin:2px 0 3px;white-space:pre-line}
+/* 30.11.2026 (v2): сингулярний — не фіолет міфічного, а зоряне небо: глибокий синій, світло-блакитний, білі зорі */
+:root{--q-sing:#a9d8ff;--sing-g:radial-gradient(1px 1px at 14% 38%,#fff 70%,transparent 100%),radial-gradient(1px 1px at 46% 62%,#fff 70%,transparent 100%),radial-gradient(1.2px 1.2px at 78% 30%,#fff 70%,transparent 100%),
+  linear-gradient(100deg,#4f7dff 0%,#9fd4ff 22%,#ffffff 38%,#7fb6ff 56%,#3e64ff 74%,#c8ecff 92%,#4f7dff 100%)}
+.gs-rar button.rar-sing,.dy-rar button.rar-sing{color:#eaf6ff;border-color:rgba(140,196,255,.55);text-shadow:0 0 8px rgba(150,205,255,.75);
+  background:radial-gradient(1px 1px at 9% 30%,#fff 70%,transparent),radial-gradient(1px 1px at 23% 78%,#cfe8ff 70%,transparent),radial-gradient(1.3px 1.3px at 41% 22%,#fff 70%,transparent),
+  radial-gradient(1px 1px at 58% 70%,#fff 70%,transparent),radial-gradient(1px 1px at 74% 35%,#bfe0ff 70%,transparent),radial-gradient(1.3px 1.3px at 91% 66%,#fff 70%,transparent),
+  linear-gradient(120deg,#07102e 0%,#13307a 42%,#1f4fb0 60%,#0a1846 100%)}
+.gs-rar button.rar-sing.is-on,.dy-rar button.rar-sing.is-on{border-color:#cfe8ff;color:#fff;box-shadow:0 0 16px rgba(120,180,255,.55),inset 0 0 14px rgba(160,210,255,.25);animation:singTw 3.2s ease-in-out infinite}
+@keyframes singTw{0%,100%{box-shadow:0 0 12px rgba(120,180,255,.4),inset 0 0 10px rgba(160,210,255,.18)}50%{box-shadow:0 0 22px rgba(170,215,255,.75),inset 0 0 18px rgba(200,230,255,.32)}}
+.dy-news.rar-sing,.gl-it.rar-sing,.dy-it.rar-sing,.gd-chest.rar-sing,.ach-ban.rar-sing{border-color:rgba(150,205,255,.6)!important;
+  background:radial-gradient(120% 90% at 20% 0%,rgba(60,110,255,.24),transparent 60%),radial-gradient(90% 80% at 90% 100%,rgba(150,210,255,.14),transparent 60%),rgba(6,12,34,.78)}
+.entry__list li.en-it.rar-sing em{color:var(--q-sing)}
+@keyframes singGlow{0%,100%{box-shadow:0 0 18px rgba(80,140,255,.35),inset 0 0 22px rgba(60,110,255,.18)}50%{box-shadow:0 0 34px rgba(160,210,255,.6),inset 0 0 30px rgba(200,235,255,.22)}}
+.gs-rar button.rar-sing,.dy-rar button.rar-sing,.gs-rar button.rar-sing.is-on,.dy-rar button.rar-sing.is-on{background:radial-gradient(1.6px 1.6px at 8% 32%,#fff 60%,transparent),radial-gradient(1.2px 1.2px at 19% 76%,#d6ecff 60%,transparent),radial-gradient(2px 2px at 37% 24%,#fff 55%,transparent),
+  radial-gradient(1.2px 1.2px at 52% 72%,#fff 60%,transparent),radial-gradient(1.6px 1.6px at 66% 30%,#cfe6ff 60%,transparent),radial-gradient(1.2px 1.2px at 80% 78%,#fff 60%,transparent),radial-gradient(2px 2px at 93% 40%,#fff 55%,transparent),
+  linear-gradient(115deg,#091a52 0%,#1d47b8 38%,#3d82e6 58%,#173a9a 78%,#081446 100%)}

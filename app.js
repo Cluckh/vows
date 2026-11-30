@@ -1668,6 +1668,9 @@ window.ORDO_START = function () {
         h += `<div class="cmp__ops gs-src">${accs.map((x) => `<button type="button" data-gjar="${esc(x.label)}" class="${it.jar === x.label ? "is-on" : ""}">${esc(x.label)} · ${T.money(x.bal, x.cur)}</button>`).join("") || `<span class="cmp__hint">чекаю виписку банку</span>`}</div>`; }
       if (src === "weight") h += `<div class="cmp__ops gs-src">${[["avg7", "середня за 7 днів"], ["last", "останнє зважування"]].map(([v, n]) => `<button type="button" data-gwm="${v}" class="${(it.wmode || "avg7") === v ? "is-on" : ""}">${n}</button>`).join("")}</div>`;
       if (src && src !== "link") h += `<p class="cmp__hint">${src === "jar" ? "Баланс рахунку чи банки з виписки підставляється сам (4 рази на день)." : src === "faith" ? "Дні без жодного зриву за період — рахуються самі, коли день минув." : src === "allvows" ? `Дні без жодного зриву в усіх протоколах${it.from ? " з " + fmtKey(it.from) : ""} — рахуються самі, коли день минув. Відмітки вікон — не зрив.` : src === "journal" ? "Дні, коли віддано доповідь, — рахуються самі." : src === "weight" ? "Вага зі «Здоровʼя» підставляється щодня; середня згладжує коливання води." : src === "poker" ? "Роздачі з HM3 підставляються самі." : src === "mind" ? "Медитації: з листопада — дні, коли у фокусі «Усвідомленість» сумарно набралось 10+ хв; до того — сесії, як було." : src === "pages" ? "Сторінки, прочитані за цей період, — сума приростів зі справи читання (сторінка, до якої дійшов). Не номер сторінки в книжці." : src === "gym" || src === "cardio" ? "Тренування зі Спортвідсіку рахуються самі." : src === "books" ? "Дочитані за період книжки з полиці рахуються самі." : src === "games" ? "Пройдені за період ігри з бібліотеки рахуються самі." : "Дані зі «Здоровʼя» підставляються самі."}</p>`;
+      /* 30.11.2026: сторінки — показати, де ти зараз у книжці і на якій сторінці ціль закриється */
+      if (src === "pages" && t === "count" && DY && DY.bookNow) { const bn = DY.bookNow();
+        if (bn) h += `<p class="cmp__hint gs-book">Зараз: «${esc(bn.t)}», с. ${fmtN(bn.page)}${bn.pages ? ` з ${fmtN(bn.pages)}` : ""}.${it.target > 0 ? ` Ціль закриється, коли дійдеш до с. ${fmtN(bn.page + Math.max(0, it.target - (it.cur || 0)))}.` : ""}</p>`; }
     }
     if (!locked) {
       if (t === "once" && !draft) h += `<button class="btn ${it.done ? "btn--ghost" : "btn--gold"}" type="button" data-gs="once">${it.done ? "Зняти позначку" : "Виконано"}</button>`;
@@ -1821,7 +1824,10 @@ window.ORDO_START = function () {
     clearTimeout(gsGuessT); gsGuessT = setTimeout(() => {
       if (!gs || gs.draft !== d) return;
       if (!gs.touched) { const g = guess(d.t || ""), keep = { id: d.id, t: d.t, rar: d.rar };
-        if (g.type !== tyOf(d) || ((g.type === "count" || g.type === "measure" || g.type === "vows") && g.target && g.target !== d.target)) { Object.keys(d).forEach((k) => delete d[k]); Object.assign(d, keep, blankFor(g.type, keep.t, null)); } }
+        /* «дочитати до 400 сторінки» — це не 400 сторінок, а скільки лишилось від поточної сторінки книжки */
+        const pm = (d.t || "").match(/до\s*(?:с(?:тор)?\.?\s*)?(\d{2,5})(?:\s*-?\s*(?:ї|ої|й|ой))?\s*(?:сторін|стор\.|с\.)/i), bn = pm && window.ORDO_DAY && window.ORDO_DAY.bookNow ? window.ORDO_DAY.bookNow() : null;
+        if (pm && bn && +pm[1] > bn.page) { g.type = "count"; g.target = +pm[1] - bn.page; keep.src = "pages"; }
+        if (g.type !== tyOf(d) || ((g.type === "count" || g.type === "measure" || g.type === "vows") && g.target && g.target !== d.target)) { Object.keys(d).forEach((k) => delete d[k]); Object.assign(d, keep, blankFor(g.type, keep.t, null)); if (g.target && g.type === "count") d.target = g.target; } }
       renderGoalSheet();
     }, 450);
   });

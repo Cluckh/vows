@@ -99,3 +99,7 @@
 /* клятви: рядки — в один ряд по дві, печатка в шапці не накладається на заголовок */
 .pl-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .vhead__pl{top:auto;bottom:18px}
+/* 30.11.2026: маршрут «Стали» — на всю ширину «Курсу», карта ліворуч, сюжетні місії праворуч */
+#goalsBody>.sty-card{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);column-gap:34px;align-items:start}
+#goalsBody>.sty-card .sty-gate{margin-top:0}
+#goalsBody>.sty-card .sty-map{height:520px}

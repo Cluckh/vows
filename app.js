@@ -576,6 +576,12 @@ window.ORDO_START = function () {
   /* ---- рідкісні знаки дня ---- */
   function daySigns() {
     const signs = [], marks = [100, 50, 30, 10, 3, 1];
+    /* 30.11.2026: брифінг «Стали» — щоранку етап подорожі: доба етапу й сюжетні місії */
+    { const STY = window.ORDO_STORY, p = STY && STY.period ? STY.period() : null;
+      if (p) { const dd = (a, b) => Math.round((Date.parse(b + "T12:00:00") - Date.parse(a + "T12:00:00")) / 864e5), t0 = todayKey(), from = p.id === "p0" ? "2026-12-01" : p.from;
+        const G = (window.ORDO_DATA.STORY.gates || []).find((g) => g.period === p.id), g = G && STY.gate ? STY.gate(G.id) : null, pre = t0 < from;
+        signs.push({ kicker: `Етап · ${p.t}`, num: pre ? dd(t0, from) : dd(from, t0) + 1, unit: pre ? "до початку підготовки" : `${p.id === "p0" ? "доба підготовки" : "доба етапу"} з ${dd(from, p.to) + 1}`,
+          vow: g ? `сюжетні місії: ${g.done} з ${g.need}` : p.sub, text: p.sub }); } }
     D.VOWS.forEach((v) => {
       const s = streak(v), nm = nextMilestone(s);
       if (nm && nm >= 180 && marks.includes(nm - s)) {
@@ -1227,7 +1233,7 @@ window.ORDO_START = function () {
     if ((!py || (!py.items.length && !py.skip)) && now.getMonth() < 11) tasks.push({ t: "entry", kind: "y", key: Y });
     /* 30.11.2026: цілі наступного місяця — раніше строку (вміст ENTRY_EARLY), після «Готовий» Командору; «Ще ні» — спитає знову за 3 год */
     Object.keys(D.ENTRY_EARLY || {}).forEach((ek) => { const [kd, k] = ek.split(":"); if (kd !== "m" || k <= M) return; const P = peek("m", k);
-      if ((!P || (!P.items.length && !P.skip)) && Date.now() - (LS.get("ordo.k.entryAsk", 0) || 0) > 3 * 3600e3) tasks.push({ t: "entry", kind: "m", key: k }); });
+      if ((!P || (!P.items.length && !P.skip)) && Date.now() - (LS.get("ordo.k.entryAsk", 0) || 0) > 3 * 3600e3 && (!window.ORDO_STORY || !window.ORDO_STORY.onbDone || window.ORDO_STORY.onbDone())) tasks.push({ t: "entry", kind: "m", key: k }); });
     const pm = peek("m", M);
     if ((!pm || (!pm.items.length && !pm.skip)) && now.getDate() <= 20) tasks.push({ t: "entry", kind: "m", key: M });
     return tasks;

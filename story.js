@@ -67,10 +67,10 @@
   function cardHTML() {
     const p = period(); if (!p) return "";
     const St = S(), idx = St.periods.indexOf(p);
-    return `<section class="sty-card" data-sty="1"><div class="sty-map" style="background-image:url(${esc(p.map)})">${mapSVG(p, false)}
+    return `<div class="sty-card" data-sty="1"><div class="sty-map" style="background-image:url(${esc(p.map)})">${mapSVG(p, false)}
         <div class="sty-map__cap"><span class="sty-kicker">Маршрут «Стали» · ${idx === 0 ? "передстарт" : `етап ${idx} з ${St.periods.length - 1}`}</span><b>${esc(p.t)}</b><em>${esc(p.sub)}</em></div>
         <ol class="sty-legs">${St.periods.map((q, i) => `<li class="${q === p ? "is-on" : q.to < today() ? "is-past" : ""}" title="${esc(q.t)}"><i></i></li>`).join("")}</ol></div>
-      ${gateHTML(gateOf(p))}</section>`;
+      ${gateHTML(gateOf(p))}</div>`;
   }
   function miniHTML() {
     const p = period(), g = p && gateOf(p); if (!g || g.over) return "";
@@ -98,6 +98,32 @@
   window.ORDO_STORY = { period, gate, launched, cardHTML, miniHTML, intro, progress };
 })();
 /* заставка етапу: коли ранковий брифінг і сцени вже позаду (сторінка спокійна) */
-(() => { let n = 0; const t = setInterval(() => { n++; if (n > 90) return clearInterval(t);
+(() => { let n = 0; const t = setInterval(() => { n++; if (n > 300) return clearInterval(t);
   const intro = document.getElementById("intro"), calm = (!intro || intro.hasAttribute("hidden")) && !document.querySelector(".rite:not([hidden]), .sty-intro") && !(window.ORDO_HALL && window.ORDO_HALL.isOpen && window.ORDO_HALL.isOpen()) && !document.body.classList.contains("in-rite");
-  if (calm && window.ORDO_DATA && window.ORDO_DATA.STORY && window.ORDO_DAY) { clearInterval(t); setTimeout(() => window.ORDO_STORY.intro(), 1500); } }, 2000); })();
+  if (calm && window.ORDO_DATA && window.ORDO_DATA.STORY && window.ORDO_DAY && window.ORDO_STORY.onbDone && window.ORDO_STORY.onbDone()) { clearInterval(t); setTimeout(() => window.ORDO_STORY.intro(), 1500); } }, 2000); })();
+/* 30.11.2026 (v2): ВСТУП нової епохи — як історія й туторіал у грі, раз (спільно для всіх пристроїв):
+   брифінг (дата, етап, порада дня) → Оповідач → карта етапу → екіпаж по черзі (що змінилось) → лише тоді цілі на грудень (Командор). */
+(() => {
+  const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
+  const KEY = "ordo.k.onb.s2", wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const calm = () => { const it = document.getElementById("intro"); return (!it || it.hasAttribute("hidden")) && !document.querySelector(".rite.show, #riteEntry.show, .sty-intro") && !(window.ORDO_HALL && window.ORDO_HALL.isOpen && window.ORDO_HALL.isOpen()); };
+  const untilCalm = async (ms) => { let ok = 0; for (let i = 0; i < 600 && ok < (ms || 2) ; i++) { await wait(1000); ok = calm() ? ok + 1 : 0; } };
+  let busy = false;
+  async function onboarding(force) {
+    const O = window.ORDO_DATA && window.ORDO_DATA.STORY && window.ORDO_DATA.STORY.onboarding; if (!O || busy) return;
+    if (!force && LS.get(KEY, 0)) return;
+    if (!force) { const C = window.ORDO_CLOUD; try { if (C && C.claim && !(await C.claim("onb:s2"))) { LS.set(KEY, 1); return; } } catch (e) {} }
+    busy = true;
+    await untilCalm(2);
+    const rp = document.getElementById("replay"); if (rp) { rp.click(); await wait(1500); await untilCalm(2); }        // 1. брифінг: дата, етап, порада дня
+    const H = window.ORDO_HALL;
+    for (const st of O) {
+      if (st.map) { try { await window.ORDO_STORY.intro(true); } catch (e) {} await wait(800); continue; }
+      if (!H) continue; H.stage(st.who); await wait(400); await H.runDialog(st); if (H.isOpen()) H.close(); await wait(1100);
+    }
+    LS.set(KEY, 1); LS.set("ordo.k.story.seen.p0", 1); busy = false;
+    document.dispatchEvent(new Event("visibilitychange"));                                                          // далі — Рада з Командором і цілі на грудень
+  }
+  window.ORDO_STORY.onboarding = onboarding; window.ORDO_STORY.onbDone = () => !!LS.get(KEY, 0) && !busy;
+  let n = 0; const t = setInterval(() => { if (++n > 60) return clearInterval(t); if (window.ORDO_DATA && window.ORDO_DATA.STORY && window.ORDO_HALL && window.ORDO_DAY) { clearInterval(t); setTimeout(() => onboarding(), 2500); } }, 2000);
+})();

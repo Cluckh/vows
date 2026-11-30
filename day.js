@@ -3114,7 +3114,14 @@
     /* виконання за 2 тижні — з тих самих справ дня, що й у списку (перенесені рахуються там, де зроблені) */
     const rate = (t) => { let o = 0, w = 0; days14.forEach((k) => { if (k > t0) return; const x = items(k).find((y) => y.t.id === t.id); if (!x) return; const st = stOf(t, x.r, k); if (st === "moved" || st === "cancel") return; o++; if (isWin(st)) w++; }); return o ? `${w}/${o}` : null; };
     const G = LS.get("ordo.goals", { y: {}, m: {} }), mk = t0.slice(0, 7), yk = t0.slice(0, 4);
-    const goals = (P) => P ? (P.items || []).map((it) => Object.assign({ t: it.t, type: it.type || "once", done: !!it.done, cur: it.cur, target: it.target }, it.lost ? { lost: it.lost } : {})) : [];
+    const goals = (P) => P ? (P.items || []).map((it) => Object.assign({ t: it.t, type: it.type || "once", done: !!it.done, cur: it.cur, target: it.target, rar: it.rar || "rare" }, it.lost ? { lost: it.lost } : {}, it.note ? { note: it.note } : {}, it.src ? { src: it.src } : {})) : [];
+    /* 30.11.2026: писарю — і наступний період (цілі, виставлені наперед), і сюжет: етап, сюжетні місії, що пілот уже дізнався про екіпаж */
+    const nm = (() => { const d = new Date(+t0.slice(0, 4), +t0.slice(5, 7), 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; })(), ny = String(+yk + 1);
+    const SY = window.ORDO_STORY, story = (() => { try { const p = SY && SY.period ? SY.period() : null, St = D().STORY || {}, g0 = p && (St.gates || []).find((x) => x.period === p.id), g = g0 && SY.gate ? SY.gate(g0.id) : null;
+      return p ? { period: { id: p.id, t: p.t, from: p.from, to: p.to }, stops: (p.stops || []).map((x) => ({ d: x.d, t: x.t })), launched: SY.launched ? !!SY.launched() : null,
+        gate: g ? { id: g.id, t: g.t, need: g.need, done: g.done, passed: g.passed, from: g.from, to: g.to, left: g.left, items: g.items.map((x) => ({ t: x.t, k: x.k, n: x.n, v: Math.round(x.v || 0), ok: x.ok })) } : null,
+        scenesSeen: ((St.scenes || []).filter((m) => S.mom && S.mom[m.id]).map((m) => m.id)) } : null; } catch (e) { return null; } })();
+    const crew = (() => { const L = D().LIFE || {}, o = {}; Object.keys(L).forEach((w) => { let h = []; try { h = JSON.parse(localStorage.getItem("ordo.hall.life." + w) || "[]") || []; } catch (e) {} o[w] = { heard: h.length, of: L[w].length, bios: h.map((i) => (L[w][i] || {}).bio).filter(Boolean) }; }); return o; })();
     const T = window.ORDO_TREASURY;
     return {
       at: new Date().toISOString(), today: t0, weekday: WDL[wd(t0)],
@@ -3136,7 +3143,8 @@
         days: x.broken ? diff(x.from || x.d, x.broken) : diff(x.from || x.d, t0) + 1 })),     // присяги власника (з 24.11): для квестів «днів присяги» й слова на віхах
       achievements: Object.keys(ACH),
       armory: window.ORDO_ARM && window.ORDO_ARM.writer ? (() => { try { return window.ORDO_ARM.writer(); } catch (e) { return null; } })() : null,   // Спортвідсік й бібліотека: план залу, ваги, місяць, книжки, ігри
-      goals: { month: goals(G.m && G.m[mk]), year: goals(G.y && G.y[yk]) },
+      goals: { month: goals(G.m && G.m[mk]), year: goals(G.y && G.y[yk]), nextMonth: { key: nm, items: goals(G.m && G.m[nm]) }, nextYear: { key: ny, items: goals(G.y && G.y[ny]) } },
+      story, crew,
       gym: sessions().slice(-6).map((x) => ({ d: x.k, ex: x.ex.map((e) => `${e.n} ${e.sets.map((z) => `${z.r || "?"}×${z.w || 0}`).join(",")}`), note: x.note || "", text: (x.text || "").slice(0, 500) })),
       steps: { month: periodSteps(t0.slice(0, 7)), year: periodSteps(t0.slice(0, 4)) },
       faith: Object.assign(faith(), { comeback: comeback() }),
@@ -3264,7 +3272,7 @@
   }
   function shown() { settle(); render(); setTimeout(scenes, 700); }
 
-  window.ORDO_DAY = { init, trainDays, orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, moveInfo: () => moveIdx(), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, openJournal, periodSteps, periodHands, periodMind, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
+  window.ORDO_DAY = { init, writerState: () => writerState(), trainDays, orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, moveInfo: () => moveIdx(), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, openJournal, periodSteps, periodHands, periodMind, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
     nextGym: (from) => nextMarked(from, (t) => isGym(t) && !CARDIO_RE.test(t.t || "")), nextCardio: (from) => nextMarked(from, (t) => CARDIO_RE.test(t.t || "")),
     rwAt: () => (X && X.rw && X.rw[RW_DAY]) || 0, rwAt2: () => (X && X.rw && X.rw[RW_DAY + ":2"]) || 0, purge, sleepMin: (k) => { const h = hDay(k) || {}; return h.sleepMin || (S.sleep[k] && S.sleep[k].min) || null; }, ranks: () => RANKS, openChron: (L) => { const c = chapterOf(L) || (D().CHRONICLE || [])[0]; if (c) openSheet("chron", c.n); }, trainDays, gymOpen, sessions, roughNight, nightKind: (k) => (S.night[k] || {}).kind || null, isFullDay: (k) => perfect(k),
     books: () => BK, bookStart: (t, pages, art) => { const nid = "b" + uid(); BK.list[nid] = { id: nid, t, pages: pages || null, from: 0, start: today(), mt: Date.now(), art: art || null }; BK.cur = nid; BK.curAt = Date.now(); saveBK(); render(); return nid; },

@@ -1654,7 +1654,8 @@ window.ORDO_START = function () {
     const it = P.items.find((i) => i.id === gs.id); if (!it) { closeGoalSheet(); return; }
     const t = tyOf(it), locked = !!P.res;
     let h = `<div class="gs-kicker">${locked ? "Запечатано · " : gs.fresh ? "Ціль додано · " : ""}${lbl}</div>
-      <div class="gs-title rar-${it.rar || "rare"}">${esc(it.t)}</div>${gs.fresh && !locked ? `<p class="cmp__hint gs-fresh">Налаштуй рідкість, джерело даних і привʼязку — або просто закрий: усе це можна змінити й пізніше.</p>` : ""}`;
+      ${!locked && gs.ren ? `<div class="gs-ren"><textarea id="gsRen" rows="2" maxlength="140">${esc(it.t)}</textarea><div class="gs-ren__b"><button class="btn btn--gold" type="button" data-gs="renok">Зберегти</button><button class="btn btn--ghost" type="button" data-gs="rencancel">Скасувати</button></div></div>`
+        : `<div class="gs-title rar-${it.rar || "rare"}">${esc(it.t)}${locked ? "" : `<button type="button" class="gs-pen" data-gs="ren" aria-label="Перейменувати ціль"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4Z M14 6l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button>`}</div>`}${gs.fresh && !locked ? `<p class="cmp__hint gs-fresh">Налаштуй рідкість, джерело даних і привʼязку — або просто закрий: усе це можна змінити й пізніше.</p>` : ""}`;
     if (!locked) h += `<div class="cmp__types gs-types">${Object.keys(GT).map((k) => `<button type="button" data-gty="${k}" class="${k === t ? "is-on" : ""}">${GT[k].name}</button>`).join("")}</div>`;
     if (!locked) { const E = window.ORDO_ECON, RN = Object.assign({ common: "звичайна", rare: "рідкісна", legend: "легендарна", myth: "міфічна" }, gs.kind === "y" && !P.items.some((x) => x.rar === "sing" && x.id !== it.id) ? { sing: "сингулярна" } : {}), ek = gs.kind === "y" ? "year" : "month";   // сингулярна — лише річна й одна на рік (30.11.2026)
       if (E) { const DY = window.ORDO_DAY, law = (r) => DY && DY.goalLaw ? DY.goalLaw(gs.kind, gs.key, P.items.map((x) => (x.id === it.id ? Object.assign({}, x, { rar: r }) : x)), Object.assign({}, it, { rar: r })) : 1;
@@ -1731,6 +1732,12 @@ window.ORDO_START = function () {
       gs.id = n.id; gs.fresh = true; renderGoalSheet(); renderGoals(); updateGoalsDot(); return;    // 30.11: одразу повне налаштування — рідкість, дані, привʼязка
     }
     if (!it || P.res) return;
+    /* 30.11.2026: перейменувати ціль (і записи в журналі, щоб історія читалась тією ж назвою) */
+    if (act === "ren") { gs.ren = true; renderGoalSheet(); setTimeout(() => { const t = $("gsRen"); if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); } }, 60); return; }
+    if (act === "rencancel") { gs.ren = false; renderGoalSheet(); return; }
+    if (act === "renok") { const v = (($("gsRen") || {}).value || "").replace(/\s+/g, " ").trim(); if (!v) { FX.buzz("light"); return; }
+      gs.ren = false; if (v !== it.t) { it.t = v; LOG.forEach((x) => { if (x.k === "goal" && x.gid === it.id) x.t = v; }); saveLog(); saveG(); FX.play("add", true); FX.buzz("medium"); }
+      renderGoalSheet(); renderGoals(); return; }
     const stp = e.target.closest("[data-step]");
     if (stp) { const d = +stp.dataset.step; stepApply(it, stp.dataset.sk, (c) => c + d); return; }
     const gty = e.target.closest("[data-gty]");

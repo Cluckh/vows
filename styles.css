@@ -2439,3 +2439,10 @@ body::after{opacity:.9;background-image:
 .entry__list li.en-it.rar-myth em{color:var(--q-myth)}
 .entry__list li.en-it.rar-sing em{color:var(--q-sing,#7ff3ff)}
 .gs-fresh{margin:-4px 0 12px}
+/* 30.11.2026: перейменування цілі в аркуші */
+.gs-pen{display:inline-flex;vertical-align:middle;width:30px;height:30px;margin:-4px 0 0 6px;align-items:center;justify-content:center;border-radius:50%;color:var(--ash);border:1px solid var(--edge-soft)}
+.gs-pen svg{width:15px;height:15px}
+.gs-ren{margin-bottom:12px}
+.gs-ren textarea{width:100%;font:inherit;font-family:var(--f-serif);font-size:19px;color:var(--bone);background:rgba(0,0,0,.35);border:1px solid var(--gold);border-radius:12px;padding:10px 12px;resize:none}
+.gs-ren__b{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.gs-ren__b .btn{margin:0}

@@ -195,44 +195,32 @@ window.ORDO_START = function () {
       try { S[name](); } catch (e) {}
     }
 
-    /* ---- музика «Сталої» (30.11.2026): динамічний генеративний sci-fi, кілька треків по черзі ----
+    /* ---- музика «Сталої» (30.11.2026): спокійний генеративний sci-fi, три треки по черзі ----
        секвенсор на шістнадцятих: бочка, хай-хет, клеп, басова лінія, арпеджіо, акорди з «качанням» від бочки.
        Уночі — повільніше, без ударних. Старий «собор» (бурдон, хор, дзвони) прибрано повністю. */
     const MUSIC_VOL = .16;
     let M = null;
+    /* 30.11.2026 (v2): спокійний ембієнт-sci-fi без шумових звуків (без хетів, клепів і бочки): м'які акорди, пульс баса, рідке арпеджіо */
     const TRACKS = [
-      { bpm: 112, root: 45, prog: [[0, 3, 7], [-4, 0, 3], [-9, -5, -2], [-2, 2, 5]], arp: [0, 7, 12, 15, 12, 7, 3, 7], bass: [0, 0, 12, 0, 0, 12, 0, 7] },
-      { bpm: 104, root: 43, prog: [[0, 3, 7], [-2, 2, 5], [-4, 0, 3], [-5, -2, 2]], arp: [0, 3, 7, 12, 7, 3, 10, 7], bass: [0, 12, 0, 12, 0, 7, 0, 10] },
-      { bpm: 118, root: 40, prog: [[0, 3, 7], [-4, 0, 3], [-7, -4, 0], [-5, -1, 2]], arp: [12, 7, 3, 7, 15, 12, 7, 3], bass: [0, 0, 0, 12, 0, 0, 7, 10] }
+      { bpm: 84, root: 45, prog: [[0, 3, 7, 10], [-4, 0, 3, 7], [-9, -5, -2, 2], [-2, 2, 5, 9]], arp: [0, 7, 12, 15, 12, 7, 3, 7] },
+      { bpm: 78, root: 43, prog: [[0, 3, 7, 10], [-2, 2, 5, 9], [-4, 0, 3, 7], [-5, -2, 2, 5]], arp: [0, 3, 7, 12, 7, 3, 10, 7] },
+      { bpm: 88, root: 41, prog: [[0, 4, 7, 11], [-3, 0, 4, 7], [-7, -3, 0, 4], [-5, -1, 2, 5]], arp: [12, 7, 4, 7, 11, 7, 4, 0] }
     ];
-    function kick(t, v) { const o = ac.createOscillator(), g = ac.createGain(); o.type = "sine"; o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + .14);
-      g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + .32); o.connect(g); g.connect(M.out); o.start(t); o.stop(t + .35);
-      M.pad.gain.cancelScheduledValues(t); M.pad.gain.setValueAtTime(.35, t); M.pad.gain.linearRampToValueAtTime(1, t + .22); }   // «качання» акордів від бочки
-    function hat(t, v, open) { const n = ac.createBufferSource(), hp = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = M.noise; hp.type = "highpass"; hp.frequency.value = 7000;
-      g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + (open ? .18 : .05)); n.connect(hp); hp.connect(g); g.connect(M.out); n.start(t, Math.random()); n.stop(t + .2); }
-    function clap(t, v) { const n = ac.createBufferSource(), bp = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = M.noise; bp.type = "bandpass"; bp.frequency.value = 1600; bp.Q.value = .8;
-      g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + .16); n.connect(bp); bp.connect(g); g.connect(M.out); g.connect(M.send); n.start(t, Math.random()); n.stop(t + .2); }
-    function bassN(f, t, d) { const o = ac.createOscillator(), lp = ac.createBiquadFilter(), g = ac.createGain(); o.type = "sawtooth"; o.frequency.value = f;
-      lp.type = "lowpass"; lp.Q.value = 6; lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(180, t + d);
-      g.gain.setValueAtTime(.07, t); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(lp); lp.connect(g); g.connect(M.out); o.start(t); o.stop(t + d + .02); }
-    function arpN(f, t, v) { const o = ac.createOscillator(), lp = ac.createBiquadFilter(), g = ac.createGain(); o.type = "square"; o.frequency.value = f;
-      lp.type = "lowpass"; lp.frequency.setValueAtTime(M.cut, t); lp.Q.value = 5; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + .18);
-      o.connect(lp); lp.connect(g); g.connect(M.out); g.connect(M.send); o.start(t); o.stop(t + .2); }
-    function chord(notes, t, d) { notes.forEach((f) => [-7, 7].forEach((c) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = "sawtooth"; o.frequency.value = f; o.detune.value = c;
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(.012, t + .4); g.gain.setValueAtTime(.012, t + d - .3); g.gain.linearRampToValueAtTime(0.0001, t + d);
-      o.connect(g); g.connect(M.padF); o.start(t); o.stop(t + d + .05); })); }
-    function step(t) {        // одна шістнадцята
-      const T = TRACKS[M.tr], s = M.step % 16, bar = Math.floor(M.step / 16), ch = T.prog[bar % 4], R = T.root, sp = 60 / (night ? T.bpm * .8 : T.bpm) / 4;
-      if (s === 0) chord(ch.map((x) => N(R + 12 + x)), t, sp * 16);
-      if (!night) {
-        if (s % 4 === 0 && !(bar % 8 === 7 && s === 12)) kick(t, .5);
-        if (s % 4 === 2) hat(t, .045, s === 14); else if (s % 2 === 1) hat(t, .018);
-        if (s === 4 || s === 12) clap(t, bar % 2 ? .06 : .045);
-        if (s % 2 === 0) bassN(N(R + ch[0] + T.bass[(s / 2) % 8]), t, sp * 1.6);
-      }
-      if (bar % 16 >= (night ? 0 : 2)) arpN(N(R + 24 + ch[0] + T.arp[s % 8]), t, night ? .012 : .018);
-      M.cut = 900 + 1700 * (.5 + .5 * Math.sin(M.step / 64 * Math.PI));          // фільтр арпеджіо повільно «дихає»
-      M.step++; if (M.step % (16 * 32) === 0) M.tr = (M.tr + 1) % TRACKS.length;  // новий трек кожні 32 такти
+    function bassN(f, t, d) { const o = ac.createOscillator(), g = ac.createGain(); o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(.06, t + .06); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g); g.connect(M.out); o.start(t); o.stop(t + d + .05); }
+    function arpN(f, t, v) { const o = ac.createOscillator(), lp = ac.createBiquadFilter(), g = ac.createGain(); o.type = "triangle"; o.frequency.value = f;
+      lp.type = "lowpass"; lp.frequency.value = M.cut; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + .02); g.gain.exponentialRampToValueAtTime(0.0001, t + .9);
+      o.connect(lp); lp.connect(g); g.connect(M.out); g.connect(M.send); o.start(t); o.stop(t + 1); }
+    function chord(notes, t, d) { notes.forEach((f, i) => [-5, 5].forEach((c) => { const o = ac.createOscillator(), g = ac.createGain(); o.type = i === 0 ? "sine" : "triangle"; o.frequency.value = f; o.detune.value = c;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(.014, t + 1.6); g.gain.setValueAtTime(.014, t + d - 1.2); g.gain.linearRampToValueAtTime(0.0001, t + d + .8);
+      o.connect(g); g.connect(M.padF); o.start(t); o.stop(t + d + 1); })); }
+    function step(t) {        // одна восьма
+      const T = TRACKS[M.tr], s = M.step % 8, bar = Math.floor(M.step / 8), ch = T.prog[bar % 4], R = T.root, sp = 60 / (night ? T.bpm * .8 : T.bpm) / 2;
+      if (s === 0) chord(ch.map((x) => N(R + 12 + x)), t, sp * 8);
+      if (s === 0 || (s === 4 && !night)) bassN(N(R + ch[0]), t, sp * 3.5);
+      if (bar % 8 >= 1 && Math.random() < (night ? .25 : .55)) arpN(N(R + 24 + ch[0] + T.arp[s]), t, night ? .009 : .013);
+      M.cut = 700 + 900 * (.5 + .5 * Math.sin(M.step / 48 * Math.PI));
+      M.step++; if (M.step % (8 * 32) === 0) M.tr = (M.tr + 1) % TRACKS.length;
       return sp;
     }
     function tick() {
@@ -244,12 +232,11 @@ window.ORDO_START = function () {
       if (M || (!force && (!enabled || !music || !ac || !master || ac.state !== "running" || document.hidden))) return;
       const c = ac, t = now();
       const out = c.createGain(), send = c.createGain(), pad = c.createGain(), padF = c.createBiquadFilter(), lp = c.createBiquadFilter();
-      lp.type = "lowpass"; lp.frequency.value = night ? 1800 : 5000;
+      lp.type = "lowpass"; lp.frequency.value = night ? 1400 : 2600;
       out.gain.setValueAtTime(0.0001, t); out.gain.exponentialRampToValueAtTime(MUSIC_VOL, t + 4);
-      padF.type = "lowpass"; padF.frequency.value = night ? 900 : 1500; padF.connect(pad); pad.connect(out);
-      out.connect(lp); lp.connect(master); send.gain.value = .35; send.connect(verb);
-      const noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-      M = { out, lp, pad, padF, send, noise, srcs: [], tr: Math.floor(Math.random() * TRACKS.length), step: 0, cut: 1500, next: t + .3, timer: null };
+      padF.type = "lowpass"; padF.frequency.value = night ? 700 : 1100; padF.connect(pad); pad.connect(out);
+      out.connect(lp); lp.connect(master); send.gain.value = .25; send.connect(verb);
+      M = { out, lp, pad, padF, send, srcs: [], tr: Math.floor(Math.random() * TRACKS.length), step: 0, cut: 1500, next: t + .3, timer: null };
       if (!force) tick();
     }
     function musicStop() {
@@ -258,7 +245,7 @@ window.ORDO_START = function () {
       const t = now(); m.out.gain.cancelScheduledValues(t); m.out.gain.setValueAtTime(Math.max(.0001, m.out.gain.value), t); m.out.gain.exponentialRampToValueAtTime(0.0001, t + 2);
       setTimeout(() => { try { m.out.disconnect(); m.lp.disconnect(); } catch (e) {} }, 2300);
     }
-    function setNight(v) { night = v; if (M) M.lp.frequency.setTargetAtTime(v ? 1800 : 5000, now(), 3); }
+    function setNight(v) { night = v; if (M) M.lp.frequency.setTargetAtTime(v ? 1400 : 2600, now(), 3); }
 
     function unlock() {
       if (!enabled) return;

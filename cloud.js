@@ -289,6 +289,17 @@
     } catch (e) { return true; }
   }
 
+  /* 30.11.2026: велика одноразова сцена (вступ епохи, заставка етапу) — лише коли база точно відповіла «твоє»; не відповіла — null (спробуємо пізніше, а не покажемо вдруге) */
+  async function claimStrict(k) {
+    if (!active) return null;
+    if (won[k] != null) return won[k];
+    try {
+      const r = await Promise.race([sb.rpc("claim", { k, d: dev() }), new Promise((res) => setTimeout(() => res({ timeout: 1 }), 4000))]);
+      if (r.timeout || r.error) return null;
+      won[k] = !!r.data; put("ordo.k.claims", won); return won[k];
+    } catch (e) { return null; }
+  }
+
   /* ------------------------------------- серверні дані (19.11.2026: замість файлів на GitHub)
      srv — те, що пишуть функції бази: health (журнал здоровʼя з iPhone), inbox (капсула вістей), push_state (що надіслав глашатай).
      Читати може лише власник; змінюються наживо (realtime) — srvOn(k, cb) кличе cb(val) щоразу. */
@@ -348,7 +359,7 @@
   }
   window.ORDO_CLOUD = {
     artBlob, srvGet, srvSet, srvOn, call, ingestKey, pushSub,
-    init, whenReady, signIn, signUp, signOut, claim, catchUp, onSet, flush: sendDirty, resyncAll,
+    init, whenReady, signIn, signUp, signOut, claim, claimStrict, catchUp, onSet, flush: sendDirty, resyncAll,
     active: () => active, user: () => user && user.email, status: () => ({ status, err: lastErr, pend: pend.size, ts: lastTs, caughtAt }),
     _t: { flatten, unflatten }
   };

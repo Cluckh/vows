@@ -83,7 +83,7 @@
   async function intro(force) {
     const p = period(); if (!p || busy) return;
     const key = "ordo.k.story.seen." + p.id; if (!force && LS.get(key, 0)) return;
-    if (!force) { const C = window.ORDO_CLOUD; try { if (C && C.claim && !(await C.claim("story:" + p.id))) { LS.set(key, 1); return; } } catch (e) {} }
+    if (!force) { const C = window.ORDO_CLOUD; try { if (C && C.claimStrict && C.active && C.active()) { const w = await C.claimStrict("story:" + p.id); if (w === false) { LS.set(key, 1); return; } if (w == null) return; } } catch (e) { return; } }
     LS.set(key, 1); busy = true;
     const St = S(), idx = St.periods.indexOf(p), el = document.createElement("div");
     el.className = "sty-intro"; el.setAttribute("role", "dialog");
@@ -113,7 +113,7 @@
   async function onboarding(force) {
     const O = window.ORDO_DATA && window.ORDO_DATA.STORY && window.ORDO_DATA.STORY.onboarding; if (!O || busy) return;
     if (!force && LS.get(KEY, 0)) return;
-    if (!force) { const C = window.ORDO_CLOUD; try { if (C && C.claim && !(await C.claim("onb:s2"))) { LS.set(KEY, 1); return; } } catch (e) {} }
+    if (!force) { const C = window.ORDO_CLOUD; try { if (C && C.claimStrict && C.active && C.active()) { const w = await C.claimStrict("onb:s2"); if (w === false) { LS.set(KEY, 1); return; } if (w == null) return; } } catch (e) { return; } }    // база мовчить — не показуємо (вступ уже міг бути на іншому пристрої)
     busy = true;
     await untilCalm(2);
     const rp = document.getElementById("replay"); if (rp) { rp.click(); await wait(1500); await untilCalm(2); }        // 1. брифінг: дата, етап, порада дня

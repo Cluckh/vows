@@ -444,7 +444,7 @@
   const pastAch = (id) => { const A = LS.get("ordo.ach", {}) || {}; return !!(A[id] && A[id] < "2026-12-01"); };
   const achArt = (id) => ART[(pastAch(id) ? "ach0:" : "ach:") + id] || null;
   const wantAch = (ids) => want(ids.map((id) => (pastAch(id) ? "ach0:" : "ach:") + id));
-  const artName = (kind0, id) => { const kind = kind0 === "ach0" ? "ach" : S2K.has(kind0) ? "s2" + kind0 : kind0; let h = 2166136261; const s = kind + ":" + id; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16).padStart(8, "0"); };
+  const artName = (kind0, id) => { const kind = kind0 === "ach0" ? "ach" : S2K.has(kind0) ? "s2" + kind0 : kind0; let h = 2166136261; const av = ((window.ORDO_DATA || {}).ART_V || {})[kind0 + ":" + id], s = kind + ":" + id + (av ? "#" + av : ""); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16).padStart(8, "0"); };
   let artBusy = false;
   const SCENES = ["chest", "chestc", "shop", "treasury", "levelup", "night", "weekchest", "fp", "fpx"];     // seal / sealx — ціла й розбита пломба присяги (з 24.11)
   const scene = (n) => ART["scene:" + n] || null;

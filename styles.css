@@ -2467,3 +2467,6 @@ body::after{opacity:.9;background-image:
 .gs-rar button.rar-sing,.dy-rar button.rar-sing,.gs-rar button.rar-sing.is-on,.dy-rar button.rar-sing.is-on{background:radial-gradient(1.6px 1.6px at 8% 32%,#fff 60%,transparent),radial-gradient(1.2px 1.2px at 19% 76%,#d6ecff 60%,transparent),radial-gradient(2px 2px at 37% 24%,#fff 55%,transparent),
   radial-gradient(1.2px 1.2px at 52% 72%,#fff 60%,transparent),radial-gradient(1.6px 1.6px at 66% 30%,#cfe6ff 60%,transparent),radial-gradient(1.2px 1.2px at 80% 78%,#fff 60%,transparent),radial-gradient(2px 2px at 93% 40%,#fff 55%,transparent),
   linear-gradient(115deg,#091a52 0%,#1d47b8 38%,#3d82e6 58%,#173a9a 78%,#081446 100%)}
+/* 1.12.2026: виконана справа-число — без галочки поверх відсотка (чорна рисочка збоку), відсоток темний на світлому колі */
+.dy-mark--n::after{content:none!important;display:none!important}
+.st-done .dy-mark--n,.st-fix .dy-mark--n{color:#06122a}

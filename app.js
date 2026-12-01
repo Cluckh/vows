@@ -1831,6 +1831,8 @@ window.ORDO_START = function () {
         /* «дочитати до 400 сторінки» — це не 400 сторінок, а скільки лишилось від поточної сторінки книжки */
         const pm = (d.t || "").match(/до\s*(?:с(?:тор)?\.?\s*)?(\d{2,5})(?:\s*-?\s*(?:ї|ої|й|ой))?\s*(?:сторін|стор\.|с\.)/i), bn = pm && window.ORDO_DAY && window.ORDO_DAY.bookNow ? window.ORDO_DAY.bookNow() : null;
         if (pm && bn && +pm[1] > bn.page) { g.type = "count"; g.target = +pm[1] - bn.page; keep.src = "pages"; }
+        /* 1.12.2026: «0 зривів у грудні» — це лічильник «дні всіх протоколів» на всі дні періоду (вікна — не зрив), а не стрік ≥ N (вікно заморожує день) */
+        if (/(^|[^0-9])(0|нуль|без|жодного)\s*зрив/i.test(d.t || "")) { g.type = "count"; g.target = gs.kind === "y" ? (+gs.key % 4 ? 365 : 366) : daysIn(gs.key); keep.src = "allvows"; }
         if (g.type !== tyOf(d) || ((g.type === "count" || g.type === "measure" || g.type === "vows") && g.target && g.target !== d.target)) { Object.keys(d).forEach((k) => delete d[k]); Object.assign(d, keep, blankFor(g.type, keep.t, null)); if (g.target && g.type === "count") d.target = g.target; } }
       renderGoalSheet();
     }, 450);

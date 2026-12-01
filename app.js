@@ -584,7 +584,8 @@ window.ORDO_START = function () {
       /* 30.11.2026: лаконічно — віха як чіп «◎ 500 · 106 д»; без «ціль» і «вірних» */
       const ms = nm ? `<span class="oath__ms" title="наступна віха"><i></i>${nm}<em>${nm - s} д</em></span>` : `<span class="oath__ms is-all"><i></i>усі віхи</span>`;
       let sub;
-      if (v.window) sub = `<span class="win" data-mark="${v.id}" role="button" aria-label="Відмітити вікно">${winPill(v)}</span>${frozen ? `<span class="oath__frost">сьогодні заморожено</span>` : ms}`;
+      const nw = v.window && !frozen ? nextWin(v) : null;
+      if (v.window) sub = `<span class="win" data-mark="${v.id}" role="button" aria-label="Відмітити вікно">${winPill(v)}</span>${frozen ? `<span class="oath__frost">сьогодні заморожено${v.window.gap ? ` · наступне з ${fmtKey((() => { const d = new Date(); d.setDate(d.getDate() + v.window.gap); return keyOf(d); })())}` : ""}</span>` : nw ? `<span class="oath__frost">вікно — з ${fmtKey(nw)}</span>` : ms}`;
       else sub = ms;
       const li = document.createElement("li");
       const btn = document.createElement("div");
@@ -789,6 +790,9 @@ window.ORDO_START = function () {
   /* window.gap — не частіше ніж раз на стільки днів (Чистота: раз на тиждень); скільки днів від попередньої відмітки */
   const sinceMark = (v) => { const t = todayKey(), last = LOG.filter((e) => e.k === "mark" && e.v === v.id && e.d < t).map((e) => e.d).sort().pop();
     return last ? dayDiff(parseLocal(t), parseLocal(last)) : Infinity; };
+  /* 1.12.2026: вікно з паузою (Фільтр — раз на 7 днів): з якого дня наступне не буде зривом */
+  const nextWin = (v) => { const W = v.window; if (!W || !W.gap) return null; const last = LOG.filter((e) => e.k === "mark" && e.v === v.id).map((e) => e.d).sort().pop(); if (!last) return null;
+    const d = parseLocal(last); d.setDate(d.getDate() + W.gap); const k = keyOf(d); return k > todayKey() ? k : null; };
   function markPlan(v, n) {
     const W = v.window, used = windowsUsed(v), ex = todayMark(v);
     if (W.perDay && n > W.perDay) return "breach-count";
@@ -805,7 +809,8 @@ window.ORDO_START = function () {
     else if (plan === "update") txt = `Сьогодні вже відмічено: <b>${ex.n}</b>. Онови кількість за день — вікно не витрачається вдруге.`;
     else if (plan === "breach-gap") { const k = sinceMark(v); txt = `Попередня відмітка — ${k} ${daysWord(k)} тому. Не частіше разу на ${W.gap === 7 ? "тиждень" : W.gap + " днів"}: ця відмітка — зрив, стрік з нуля.`; }
     else if (plan === "breach-limit") txt = `Вікна ${MONTHS_LOC[new Date().getMonth()]} вичерпано (${W.limit} з ${W.limit}). Ця відмітка — зрив, стрік з нуля.`;
-    else txt = `Використати вікно? Лишиться <b>${W.limit - used - 1} з ${W.limit}</b>. День заморожується — стрік не згорає.`;
+    else { const nx = (() => { if (!W.gap) return ""; const d = new Date(); d.setDate(d.getDate() + W.gap); return ` Наступне — не раніше <b>${fmtShort(d)}</b>: частіше ніж раз на ${W.gap === 7 ? "тиждень" : W.gap + " днів"} — уже зрив.`; })();
+      txt = `Використати вікно? Лишиться <b>${W.limit - used - 1} з ${W.limit}</b>. День заморожується — стрік не згорає.${nx}`; }
     if (t) t.innerHTML = txt;
     const bad = plan.startsWith("breach");
     if (yes) { yes.textContent = bad ? "Відмітити — зрив" : plan === "update" ? "Оновити" : "Відмітити"; yes.className = bad ? "btn btn--reset" : "btn btn--gold"; }

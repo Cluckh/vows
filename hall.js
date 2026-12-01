@@ -531,25 +531,25 @@
       const opts = [];
       if (k.proto) opts.push(["proto", MN.proto]);
       if (lifeNext(k)) opts.push(["life", MN.life]);
-      if (k.talks && k.talks.length) opts.push(["talk", MN.talk]);
-      if (k.tales && k.tales.length) opts.push(["tale", MN.tale]);
-      if (k.gains && k.gains.length) opts.push(["gain", MN.gain]);
+      /* 1.12.2026 (власник: «забагато пунктів»): «Поговорімо» — одна кнопка на розмову, історію чи «що дає стрік», по черзі навмання; «Ще слово» — прибрано */
+      if ((k.talks && k.talks.length) || (k.tales && k.tales.length) || (k.gains && k.gains.length)) opts.push(["chat", MN.talk]);
       if (hasArch(vowId)) opts.push(["arch", MN.arch]);
-      opts.push(["line", MN.line], ["bye", MN.bye]);
+      opts.push(["bye", MN.bye]);
       const i = await ask(lead || pick(MENU_Q), opts.map((o) => o[1]), "hall__acts--list"); lead = null;
       if (i === "closed") return;
       const what = opts[i][0];
       if (what === "bye") { close(); return; }
       if (what === "line") { lead = fresh("keeper." + vowId, k.lines, 6).v; continue; }
-      let ok = true;
-      if (what === "gain") ok = await tellGain(v, k);
+      let ok = true, chat = what;
+      if (what === "chat") { const pool = [].concat(k.talks && k.talks.length ? ["talk", "talk"] : [], k.tales && k.tales.length ? ["tale", "tale"] : [], k.gains && k.gains.length ? ["gain"] : []); chat = pool[Math.floor(Math.random() * pool.length)] || "talk"; }
+      if (chat === "gain") ok = await tellGain(v, k);
       if (what === "proto") ok = await protoTalk(v, k);
       if (what === "life") { ok = await lifeTalk(k); if (ok) show({ id: vowId, icon: v.icon }); }
-      if (what === "tale") ok = await runDialog(fresh("tale." + vowId, k.tales, 3).v);
-      if (what === "talk") ok = await runDialog(fresh("talk." + vowId, k.talks, 3).v);
+      if (chat === "tale") ok = await runDialog(fresh("tale." + vowId, k.tales, 3).v);
+      if (chat === "talk") ok = await runDialog(fresh("talk." + vowId, k.talks, 3).v);
       if (what === "arch") ok = await archiveMenu(vowId);
       if (!ok) return;
-      if ((what === "tale" || what === "talk") && Math.random() < 0.08) await keeperChest(vowId, k);   // зрідка після історії — контейнер від офіцера (не частіше разу на день)
+      if ((chat === "tale" || chat === "talk") && Math.random() < 0.08) await keeperChest(vowId, k);   // зрідка після історії — контейнер від офіцера (не частіше разу на день)
     }
   }
   /* 30.11.2026: «мій протокол» — офіцер про свій протокол і живий коментар до прогресу; «розкажи про себе» — розділи життя (відкривають досьє) */
@@ -558,7 +558,7 @@
     const P = k.proto, st = API().protoStats ? API().protoStats(v.id) : null; if (!P || !st) return true;
     const dw = (n) => (API().daysWord ? API().daysWord(n) : "днів"), o = Object.assign({}, st, { dw: dw(st.streak), name: v.name });
     if ((await say(fillT(P.about, o))) === "closed") return false;
-    const facts = `Зараз ${st.streak} ${dw(st.streak)}, рекорд ${st.best}.${st.next ? ` До віхи ${st.next} — ${st.left} ${dw(st.left)}.` : ""} За 30 діб: ${st.clean30} з ${st.all30} чистих${st.breaks ? `, зривів цього місяця: ${st.breaks}` : ""}.${st.win ? ` Вікна місяця: ${st.win.used} з ${st.win.limit}.` : ""}`;
+    const facts = `${st.next ? `До віхи ${st.next} — ${st.left} ${dw(st.left)}. ` : ""}Зараз ${st.streak} ${dw(st.streak)}, рекорд ${st.best}.${st.breaks ? ` Зривів цього місяця: ${st.breaks}.` : ""}${st.win ? ` Вікна місяця: ${st.win.used} з ${st.win.limit}.` : ""}`;     // 1.12: вперед, без «за 30 діб» (власник: «час — вперед»)
     if ((await say(facts)) === "closed") return false;
     const mood = st.streak === 0 || (st.fell30 && st.streak < 7) ? "fall" : st.next && st.left <= Math.max(3, Math.round(st.next * 0.1)) ? "near" : st.streak >= 30 ? "strong" : "steady";
     const L = P[mood] || P.steady || []; const t = Array.isArray(L) ? L[Math.floor(Math.random() * L.length)] : L;
@@ -684,10 +684,11 @@
         const td = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
         return Object.keys(E).filter((x) => E[x] === true || (typeof E[x] === "string" && td >= E[x])).map((x) => x.split(":")).find(([kd, k]) => (kd === "m" || kd === "y") && !(((G[kd] || {})[k] || {}).items || []).length && k >= (kd === "y" ? td.slice(0, 4) : td.slice(0, 7))) || null; })();
       const MN = ["січень", "лютий", "березень", "квітень", "травень", "червень", "липень", "серпень", "вересень", "жовтень", "листопад", "грудень"];
-      const o = (goalsK ? [["goals", goalsK[0] === "y" ? `Визначити цілі на ${goalsK[1]} рік` : `Визначити цілі на ${MN[+goalsK[1].slice(5) - 1]}`]] : []).concat([["word", "Що скажете сьогодні?"]]).concat(lifeNext(K.supreme) ? [["life", (K.supreme.menu || {}).life || "Розкажіть про себе"]] : []).concat(tales.length ? [["tale", "Розкажіть історію"]] : []).concat(hasArch("supreme") ? [["arch", "Що ви мені казали"]] : []).concat([["hard", "Мені важко — тривожний протокол"], ["bye", "Дякую, Командоре"]]);
+      const o = (goalsK ? [["goals", goalsK[0] === "y" ? `Визначити цілі на ${goalsK[1]} рік` : `Визначити цілі на ${MN[+goalsK[1].slice(5) - 1]}`]] : []).concat([["chat", "Поговорімо, Командоре"]]).concat(lifeNext(K.supreme) ? [["life", (K.supreme.menu || {}).life || "Розкажіть про себе"]] : []).concat(hasArch("supreme") ? [["arch", "Що ви мені казали"]] : []).concat([["hard", "Мені важко — тривожний протокол"], ["bye", "Дякую, Командоре"]]);
       const i = await ask(pick(MENU_Q), o.map((x) => x[1]), o.length > 2 ? "hall__acts--list" : "hall__acts--row");
       if (i === "closed") return;
       if (o[i][0] === "life") { if (!(await lifeTalk(K.supreme))) return; show(SUPREME); continue; }
+      if (o[i][0] === "chat") { o[i][0] = tales.length && Math.random() < 0.5 ? "tale" : "word"; }
       if (o[i][0] === "word") { const L = K.supreme.lines || []; if (L.length && (await say(fresh("keeper.supreme", L, 6).v)) === "closed") return; continue; }
       if (o[i][0] === "hard") { close(); setTimeout(() => panic(), 450); return; }
       if (o[i][0] === "goals") { try { localStorage.setItem("ordo.k.entryGo", JSON.stringify(Date.now())); localStorage.removeItem("ordo.k.entryAsk"); } catch (e) {} close(); setTimeout(() => document.dispatchEvent(new Event("visibilitychange")), 600); return; }

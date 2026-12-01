@@ -268,7 +268,7 @@ window.ORDO_START = function () {
        (списки протоколів, цілей, Журнал, шторки, введення цілей), накладок немає —
        вібрація лишається на нерухомих кнопках: вкладки, кнопки під табло, вікна
        підтвердження, ревю «Виконав / Не виконав». */
-    const SCROLLS = "#oaths, #goalsBody, #statsBody, #dayBody, .sheet, #riteEntry, .kc";
+    const SCROLLS = "#oaths, #goalsBody, #statsBody, #dayBody, .sheet, #riteEntry, .kc, .hall__acts--list";     // 1.12: список варіантів у діалозі — прокручується (накладки не перехоплюють дотик)
     const skip = (el) => /^(INPUT|TEXTAREA|SELECT|LABEL)$/.test(el.tagName) || el.classList.contains("hx-ovl") || !!el.closest(SCROLLS);
     function dress(el) {
       if (skip(el) || el.querySelector(":scope > .hx-ovl")) return;

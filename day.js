@@ -921,7 +921,7 @@
     if (moveMemo && moveMemo.v === logVer && Date.now() - moveMemo.at < 3000) return moveMemo.m;
     const wk = {}, m = { bad: {}, wk: {} }, free = MOVE_FREE + GEAR("moveGuard");
     Object.keys(S.log).forEach((k) => { if (k < MOVE_FROM) return; const day = S.log[k];
-      Object.keys(day).forEach((id) => { const r = day[id]; if (r && r.st === "moved" && !r.auto && !r.early && S.tasks[id]) (wk[wkKey(k)] || (wk[wkKey(k)] = [])).push({ k, at: r.at || 0 }); }); });
+      Object.keys(day).forEach((id) => { const r = day[id]; if (r && r.st === "moved" && !r.auto && !r.early && !r.ext && S.tasks[id]) (wk[wkKey(k)] || (wk[wkKey(k)] = [])).push({ k, at: r.at || 0 }); }); });
     Object.keys(wk).forEach((w) => { const l = wk[w].sort((a, b) => a.at - b.at || (a.k < b.k ? -1 : 1)); m.wk[w] = { n: l.length, free };
       l.forEach((x, i) => { if (i >= free) m.bad[x.k] = (m.bad[x.k] || 0) + 1; }); });
     moveMemo = { v: logVer, at: Date.now(), m }; return m;
@@ -1872,7 +1872,7 @@
     const wr = isGym(t) && GYM.w[wKey(k, t.id)];
     if (wr && (wr.text || "").trim()) bits.push(wr.fin ? "записано" : "✎ запис триває");
     if (r && r.from) bits.push(`перенесено з ${human(r.from)}`);
-    if (r && r.st === "moved" && r.to) bits.push(r.early ? `зроблено наперед ${human(r.to)}` : `перенесено на ${human(r.to)}`);
+    if (r && r.st === "moved" && r.to) bits.push(r.early ? `зроблено наперед ${human(r.to)}` : `перенесено на ${human(r.to)}${r.ext ? " · не від мене" : ""}`);
     if (r && r.st === "done" && r.early) bits.push(`зроблено наперед ${human(r.early)}`);
     if (r && r.note) bits.push(`<i>${esc(r.note)}</i>`);
     else if (t.notes && t.notes.length <= 40) bits.push(`<i>${esc(t.notes)}</i>`);
@@ -2336,6 +2336,10 @@
         <div class="sheet__stat">${[repText(t), t.time, RARN[rarOf(t)] + " · " + ECON.task[rarOf(t)][0] + " досв"].filter(Boolean).join(" · ")}${ch ? ` · поспіль ${ch}` : ""}</div>
         ${t.notes ? `<p class="dy-note dy-note--t">${esc(t.notes)}</p>` : ""}
         ${t.link === "goals" ? `<button type="button" class="btn btn--line" data-ds="goals">Відкрити Цілі</button>` : ""}`;
+      /* 2.12.2026: уже зроблений перенос — можна позначити «причина не від мене» (тоді не рахується в ліміт переносів) */
+      { const sk = r && r.st === "moved" ? k : r && r.from ? r.from : null, sr = sk ? rec(sk, t.id) : null;
+        if (sr && sr.st === "moved" && !sr.auto && !sr.early && sk >= MOVE_FROM) { sh.extK = sk;
+          h += `<label class="dy-ext"><input type="checkbox" id="dsExt2"${sr.ext ? " checked" : ""}><span>Перенос ${sk === k ? "" : `з ${human(sk)} `}— причина не від мене</span></label>`; } }
       if (isRead(t) && !fut) h += bookBlock(k);
       if (cnt) h += `<div class="dy-f dy-f--row dy-f--cur"><label>Зараз</label><input class="dy-in dy-in--n" id="dsC" inputmode="decimal" value="${(r && r.cur) || 0}"><span class="dy-unit">/ ${fmtN(t.target)} ${esc(t.unit || "")}</span></div>`;
       if (!fut) {
@@ -2553,7 +2557,9 @@
       const mw = k >= MOVE_FROM ? (moveIdx().wk[wkKey(k)] || { n: 0, free: MOVE_FREE + GEAR("moveGuard") }) : null;
       const mNote = !mw ? "" : mw.n >= mw.free ? `<p class="dy-note dy-note--t">Це вже ${mw.n + 1}-й перенос цього тижня (без наслідків — ${mw.free}). Перенесеш — ${k === today() ? "сьогодні" : human(k)} не буде ідеальним днем.</p>`
         : `<p class="dy-note">Переносів цього тижня: ${mw.n} з ${mw.free} без наслідків.</p>`;
+      const extN = Object.keys(S.log).filter((d) => d >= MOVE_FROM && wkKey(d) === wkKey(k)).reduce((n, d) => n + Object.values(S.log[d] || {}).filter((r) => r && r.ext).length, 0);
       h += `<div class="gs-kicker">Перенести</div><div class="sheet__title dy-sht">${esc(S.tasks[sh.id].t)}</div>${mNote}
+        <label class="dy-ext"><input type="checkbox" id="dsExt"><span>Причина не від мене — без наслідків${extN ? ` <em>(цього тижня вже ${extN})</em>` : ""}</span></label>
         <div class="dy-acts dy-acts--col">
           ${k < today() ? `<button type="button" class="btn btn--line" data-dmv="${today()}">На сьогодні</button>` : ""}
           <button type="button" class="btn btn--line" data-dmv="${k < t1 ? t1 : add(k, 1)}">На ${k < t1 ? "завтра" : "наступний день"}</button>
@@ -2643,11 +2649,13 @@
   function onSheetChange(e) {
     if (!sh) return;
     if (e.target.id === "dsM" && e.target.value) moveTo(e.target.value);
+    if (e.target.id === "dsExt2" && sh.extK) { const before = totalXP(), sr = rec(sh.extK, sh.id); if (sr && sr.st === "moved") { setRec(sh.extK, sh.id, { ext: e.target.checked ? 1 : null }); moveMemo = null; buzz("light"); after(before); } }
   }
   function moveTo(k2) {
     const id = sh.id, k = sh.k, before = totalXP();
     if (k2 === k) return;
-    setRec(k, id, { st: "moved", to: k2 });
+    const ext = !!($("dsExt") && $("dsExt").checked);          // 2.12.2026: причина не від власника (нараду перенесли) — перенос не рахується
+    setRec(k, id, Object.assign({ st: "moved", to: k2 }, ext ? { ext: 1 } : {}));
     setRec(k2, id, { from: k, st: null });
     buzz("light"); closeSheet(); after(before);
   }

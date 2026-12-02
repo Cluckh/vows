@@ -2470,3 +2470,7 @@ body::after{opacity:.9;background-image:
 /* 1.12.2026: виконана справа-число — без галочки поверх відсотка (чорна рисочка збоку), відсоток темний на світлому колі */
 .dy-mark--n::after{content:none!important;display:none!important}
 .st-done .dy-mark--n,.st-fix .dy-mark--n{color:#06122a}
+/* 2.12.2026: перенос із незалежної причини */
+.dy-ext{display:flex;align-items:center;gap:10px;margin:4px 0 12px;padding:10px 12px;border:1px solid var(--edge-soft);border-radius:12px;font-size:14px;color:var(--bone);cursor:pointer}
+.dy-ext input{width:20px;height:20px;accent-color:var(--gold-2);flex:none}
+.dy-ext em{color:var(--ash);font-style:italic}

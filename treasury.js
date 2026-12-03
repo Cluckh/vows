@@ -247,7 +247,7 @@
     for (let i = 0; i < 4 && !t; i++) { if (i) await new Promise((r) => setTimeout(r, 1500)); await load(true); t = B && B.watch ? B.watch.find((x) => x.id === id) : null; }
     if (!t) return;
     if (t.w === "dignity" && ownWhite(t)) return;                                 // це виведення кредитів на білу — питати нема про що
-    if (W.seen[t.id]) { h.stage(t.w); await h.say("Про цей переказ ти вже відповів. Дякую."); if (h.isOpen()) h.close(); return; }
+    if (W.seen[t.id]) return;                                                     // 3.12.2026: уже відповів (у застосунку чи з іншого пуша) — мовчки, без зайвої сцени
     if (await watchScene(t)) { const h2 = H(); if (h2 && h2.isOpen()) h2.close(); }
   }
   async function scenes() {

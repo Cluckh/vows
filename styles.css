@@ -2410,6 +2410,13 @@ body::after{opacity:.9;background-image:
 .sty-tl li::before{content:"";position:absolute;left:-19px;top:5px;width:9px;height:9px;border-radius:50%;background:#03050b;border:1.5px solid rgba(196,230,255,.7)}
 .sty-tl li.is-past::before{background:var(--gold-2);border-color:#fff}
 .sty-tl li.is-on::before{background:#fff;box-shadow:0 0 10px #8fd0ff}
+/* 3.12.2026: картина досягнутої точки маршруту; тап — на весь екран */
+.sty-tl__art{float:right;margin:0 0 4px 10px;width:64px;height:44px;padding:0;border:1px solid rgba(196,230,255,.35);border-radius:8px;overflow:hidden;background:#03050b;cursor:zoom-in}
+.sty-tl__art img{width:100%;height:100%;object-fit:cover;display:block}
+.sty-tl li::after{content:"";display:block;clear:both}
+.sty-view{position:fixed;inset:0;z-index:1200;background:rgba(2,4,10,.92);display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;transition:opacity .3s;cursor:zoom-out}
+.sty-view.in{opacity:1}
+.sty-view img{max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
 .sty-tl b{display:block;font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;color:var(--gold-2);font-weight:500}
 .sty-tl span{font-size:13px;color:var(--ash);line-height:1.4}
 /* табличка персонажа в залі: читається на будь-якому фоні */

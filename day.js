@@ -1946,7 +1946,11 @@
   /* усе, що писар пише, має рідкість: common (біле) · rare (жовте) · legend (помаранчеве) · myth (фіолетове) */
   const RANK = { common: 0, rare: 1, legend: 2, myth: 3, sing: 4 }, RARW = { common: "звичайне", rare: "рідкісне", legend: "легендарне", myth: "міфічне", sing: "сингулярне" };
   const rarOk = (r) => (RANK[r] != null ? r : "common");
-  const whoOf = (g) => g === "supreme" ? (D().KEEPERS || {}).supreme : g === "seneschal" ? D().SENESCHAL : g === "chronicler" ? D().CHRONICLER : (D().KEEPERS || {})[g];
+  /* 3.12.2026: писар може називати екіпаж короткими ключами (kofi, marta…) і гостей (g:<id>) — в архіві це картка відповідного офіцера, гості — у Журналі Каллі */
+  const CREWK = { sol: "supreme", kofi: "sobriety", hiro: "gambling", marta: "nicotine", viss: "dignity", mateus: "treasury", kalli: "chronicler" };
+  const archWho = (w) => CREWK[w] || (String(w || "").startsWith("g:") ? "chronicler" : w);
+  const whoOf = (g) => { if (String(g || "").startsWith("g:")) return (D().GUESTS || {})[g.slice(2)]; g = CREWK[g] || g;
+    return g === "supreme" ? (D().KEEPERS || {}).supreme : g === "seneschal" ? D().SENESCHAL : g === "chronicler" ? D().CHRONICLER : (D().KEEPERS || {})[g]; };
   const dropDay = () => (DROP && DROP.at ? keyOf(new Date(DROP.at)) : null);
   /* «Слово дня»: свіжі репліки — у день видачі (і наступний, якщо писар пропустить ніч), а не навмання серед вічних фраз; тап — наступна */
   function newsLines() {
@@ -2058,7 +2062,7 @@
       if (S.mom && S.mom[m.id]) return true;                                 // вже показано — вдруге сам не відкривається (лише з архіву)
       if (!(await claimOk("m:" + m.id))) { S.mom = S.mom || {}; S.mom[m.id] = S.mom[m.id] || today(); saveS(); refreshViews(); return true; }    // показав інший пристрій
       S.mom = S.mom || {}; S.mom[m.id] = today(); saveS();
-      archive("m:" + m.id, { who: m.who || "supreme", rar: rarOk(m.rar), title: m.title || (m.n[0] && m.n[0].s || "").slice(0, 60), n: m.n, art: m.art && m.art.lib ? { lib: m.art.lib } : !!m.art, mid: m.id });
+      archive("m:" + m.id, { who: archWho(m.who || "supreme"), as: archWho(m.who || "supreme") !== (m.who || "supreme") ? m.who : undefined, rar: rarOk(m.rar), title: m.title || (m.n[0] && m.n[0].s || "").slice(0, 60), n: m.n, art: m.art && m.art.lib ? { lib: m.art.lib } : !!m.art, mid: m.id });
       refreshViews();                                                         // тизер і крапка зникають одразу, ще до діалогу
     }
     const art = m.art && m.art.lib ? `art/s/lib/${String(m.art.lib).replace(/[^a-z0-9-]/g, "")}.webp`       // 3.12.2026: готова картина з бібліотеки «Сталої» (етапи, гості, місця на кораблі)
@@ -2080,13 +2084,13 @@
     if (!replay && m.then === "entry") { LS.set("ordo.k.entryGo", Date.now()); try { localStorage.removeItem("ordo.k.entryAsk"); } catch (e) {} setTimeout(() => document.dispatchEvent(new Event("visibilitychange")), 1200); }
     return res;
   }
-  const replayArchive = (key) => { const e = (S.arch || {})[key]; if (!e) return null; return e.n ? playMoment({ id: key, mid: e.mid, who: e.who, rar: e.rar, n: e.n, art: e.art }, true) : null; };
+  const replayArchive = (key) => { const e = (S.arch || {})[key]; if (!e) return null; return e.n ? playMoment({ id: key, mid: e.mid, who: e.as || e.who, rar: e.rar, n: e.n, art: e.art }, true) : null; };
   /* показане до появи архіву — теж в архів (з поточної видачі писаря) */
   function backfillArchive() {
     if (!DROP) return; let ch = false; S.arch = S.arch || {};
-    allMoments().forEach((m) => { if (S.mom && S.mom[m.id] && !S.arch["m:" + m.id] && Array.isArray(m.n)) { S.arch["m:" + m.id] = { d: S.mom[m.id], at: Date.parse(S.mom[m.id] + "T12:00:00") || Date.now(), who: m.who || "supreme", rar: rarOk(m.rar), title: m.title || (m.n[0] && m.n[0].s || "").slice(0, 60), n: m.n, art: m.art && m.art.lib ? { lib: m.art.lib } : !!m.art, mid: m.id }; ch = true; } });
+    allMoments().forEach((m) => { if (S.mom && S.mom[m.id] && !S.arch["m:" + m.id] && Array.isArray(m.n)) { S.arch["m:" + m.id] = { d: S.mom[m.id], at: Date.parse(S.mom[m.id] + "T12:00:00") || Date.now(), who: archWho(m.who || "supreme"), as: archWho(m.who || "supreme") !== (m.who || "supreme") ? m.who : undefined, rar: rarOk(m.rar), title: m.title || (m.n[0] && m.n[0].s || "").slice(0, 60), n: m.n, art: m.art && m.art.lib ? { lib: m.art.lib } : !!m.art, mid: m.id }; ch = true; } });
     const d0 = dropDay() || today();
-    Object.entries(DROP.news || {}).forEach(([id, n]) => { const key = `${id}:${d0}:${(n.t || "").length}`; if (n.t && S.heard && S.heard[key] && !S.arch["n:" + key]) { S.arch["n:" + key] = { d: S.heard[key], at: Date.now(), who: id, rar: rarOk(n.rar), title: n.t.slice(0, 60), n: [{ s: n.t }] }; ch = true; } });
+    Object.entries(DROP.news || {}).forEach(([id, nl]) => (Array.isArray(nl) ? nl : [nl]).forEach((n) => { if (!n) return; const key = `${id}:${d0}:${(n.t || "").length}`; if (n.t && S.heard && S.heard[key] && !S.arch["n:" + key]) { S.arch["n:" + key] = { d: S.heard[key], at: Date.now(), who: id, rar: rarOk(n.rar), title: n.t.slice(0, 60), n: [{ s: n.t }] }; ch = true; } }));
     if (ch) saveS();
   }
   async function momentScene(at) {

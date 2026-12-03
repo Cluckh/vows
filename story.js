@@ -55,6 +55,8 @@
       <div class="sty-ship" style="left:${sx}%;top:${sy}%"><i></i><svg viewBox="-3 -3 6 6"><path d="M0 -2.6 L1.6 1.8 L0 1 L-1.6 1.8 Z"/></svg></div></div>`;
   }
 
+  /* 3.12.2026: картина точки маршруту (бібліотека art/s/lib) — лише коли корабель уже там: майбутнє не підглянеш. Тап — на весь екран */
+  const artOf = (s) => s.lib && s.d <= today() ? `<button type="button" class="sty-tl__art" data-sty-art="art/s/lib/${esc(s.lib)}.webp" aria-label="Картина: ${esc(s.t)}"><img src="art/s/lib/${esc(s.lib)}.webp" alt="" loading="lazy"></button>` : "";
   /* --- картка для «Курсу» (і коротка для «Доби») --- */
   function gateHTML(g) {
     if (!g) return "";
@@ -70,7 +72,7 @@
     return `<div class="sty-card" data-sty="1"><div class="sty-map" style="background-image:url(${esc(p.map)})">${mapSVG(p, false)}
         <div class="sty-map__cap"><span class="sty-kicker">Маршрут «Сталої» · ${idx === 0 ? "передстарт" : `етап ${idx} з ${St.periods.length - 1}`}</span><b>${esc(p.t)}</b><em>${esc(p.sub)}</em></div>
         <ol class="sty-legs">${St.periods.map((q, i) => `<li class="${q === p ? "is-on" : q.to < today() ? "is-past" : ""}" title="${esc(q.t)}"><i></i></li>`).join("")}</ol></div>
-      ${p.stops.some((s) => s.ev) ? `<ol class="sty-tl">${p.stops.map((s) => `<li class="${s.d < today() ? "is-past" : s.d === today() ? "is-on" : ""}"><b>${esc(human(s.d))} · ${esc(s.t)}</b><span>${esc(s.ev || "")}</span></li>`).join("")}</ol>` : ""}
+      ${p.stops.some((s) => s.ev || s.lib) ? `<ol class="sty-tl">${p.stops.map((s) => `<li class="${s.d < today() ? "is-past" : s.d === today() ? "is-on" : ""}">${artOf(s)}<b>${esc(human(s.d))} · ${esc(s.t)}</b><span>${esc(s.ev || "")}</span></li>`).join("")}</ol>` : ""}
       ${gateHTML(gateOf(p))}</div>`;
   }
   function miniHTML() {
@@ -95,6 +97,9 @@
     busy = false;
   }
 
+  document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("[data-sty-art]"); if (!a) return;
+    const el = document.createElement("div"); el.className = "sty-view"; el.innerHTML = `<img src="${esc(a.dataset.styArt)}" alt="">`;
+    el.addEventListener("click", () => { el.classList.remove("in"); setTimeout(() => el.remove(), 300); }); document.body.appendChild(el); requestAnimationFrame(() => el.classList.add("in")); });
   document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-sty-go]"); if (b) { const t = document.querySelector('[data-tab="goals"]'); if (t) t.click(); } });
   window.ORDO_STORY = { period, gate, launched, cardHTML, miniHTML, intro, progress };
 })();

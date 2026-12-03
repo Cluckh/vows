@@ -1006,7 +1006,27 @@ window.ORDO_START = function () {
   const tzHTML = (place) => (window.ORDO_DAY && window.ORDO_DAY.teaserHTML ? window.ORDO_DAY.teaserHTML(place) : "");
   function renderTreasury() {
     const box = $("treasuryBody"); if (!box) return;
-    box.innerHTML = tzHTML("treasury") + (window.ORDO_GOLD ? window.ORDO_GOLD.html() : "") + (window.ORDO_TREASURY ? window.ORDO_TREASURY.statsHTML() : "");
+    box.innerHTML = tzHTML("treasury") + (window.ORDO_GOLD ? window.ORDO_GOLD.html() : "") + (window.ORDO_TREASURY ? window.ORDO_TREASURY.statsHTML() : "") + mechHTML();
+  }
+  /* 3.12.2026: довідник механік корабля — внизу Трюму, згорнутий (тап по заголовку) */
+  function mechHTML() {
+    const M = [
+      ["Кредити", "1 кредит = 1 ₴ на білій картці. Заробляєш за справи дня, ідеальні доби, доповіді, зал, кроки, ранній підйом, цілі, місії, віхи протоколів і слова екіпажу. «На білу картку» — вивести на забаганки; або витратити в крамниці інтенданта."],
+      ["Біла картка й «Паливо»", "Забаганки (фастфуд, солодке, ігри, гаджети, розваги) — лише з білої. Поповнюють її тільки кредити й кешаути покеру. Забаганка з чорної — зрив, якщо того ж дня не переклав рівну суму з білої на чорну. Родина, рахунки, продукти, кава, книги, зал — не зрив."],
+      ["Ідеальна доба", "Щонайменше 3 справи, усі виконані (перенесені й скасовані не рахуються), без зайвого переносу. +20 кредитів; ідеальний тиждень — ще +80."],
+      ["Імпульс", "Ідеальні доби поспіль без зривів підсилюють кредити дня: +1 % за кожну, до +80 %. Неідеальна доба забирає 10 %, зрив — обнуляє."],
+      ["Квантовий стрибок", "Флуктуація на користь корабля: 5 % шансу, що кредити за місію чи ідеальну добу подвояться. Талісмани додають шанс."],
+      ["Переноси", "Два ручні переноси на тиждень — без наслідків; далі доба, з якої переніс, не буде ідеальною. Галочка «причина не від мене» — перенос не рахується."],
+      ["Тривожний протокол", "Червона кнопка на «Добі»: навантаження справ удвічі менше, нагороди дня — половина, доки не виконаєш місію відновлення. Повна доба одразу після — Відродження, кредити ×1,5."],
+      ["Вікна (Фільтр, Раціон)", "4 на місяць: доба заморожена — стрік не росте й не згорає. П'яте — зрив. Фільтр — не частіше ніж раз на 7 діб."],
+      ["Місії", "Пропонують офіцери (уранці, за подіями) і Каллі вночі. Рідкісні, легендарні, міфічні, сингулярні. Виконана — кредити, інколи жетон, контейнер чи обладнання."],
+      ["Маневр", "Ризикова місія із заставою кредитів: виконав — застава вертається подвоєною; ні — згорає."],
+      ["Обладнання", "5 слотів: шолом, скафандр, гаджет, модуль корабля, талісман. Випадає з місій і контейнерів; дає бонуси — більше кредитів, шанс квантового стрибка, перекидання місій тощо. Стріків протоколів не захищає жодне."],
+      ["Контейнери й жетони", "Контейнер — до 2 на тиждень (рівень, тиждень, дар офіцера, місія): кредити, жетони, обладнання. Жетони: перекидання місії, відстрочка (+1 доба), друге дихання (провалена місія — ще спроба)."],
+      ["Рідкість", "Звичайна · рідкісна · легендарна · міфічна · сингулярна (до 5 на рік, лише про цілий рік; одна сингулярна ціль року)."],
+      ["Сюжетні місії", "Наприкінці кожного етапу — контрольна точка: виконай потрібну кількість (у грудні 3 з 5) — «Стала» летить далі; ні — етап затягується."]
+    ];
+    return `<section class="st-sec mx"><div class="st-h">Як усе працює</div><dl class="mx-l">${M.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join("")}</dl></section>`;
   }
   function renderStats() {
     const box = $("statsBody"); if (!box) return;
@@ -2459,7 +2479,7 @@ window.ORDO_START = function () {
         if (r.mode === "sec") { const h = box.firstElementChild; if (h) heads.push({ h, id: r.tab + ":" + ([...box.classList].find((c) => !/^(st-sec|is-)/.test(c)) || norm(h.textContent)), all: [...box.children].slice(1) });
           if (r.sub) box.querySelectorAll(r.sub).forEach((h) => { if (h !== box.firstElementChild) heads.push({ h, id: r.tab + ":" + norm(h.textContent), all: runOf(h, r) }); }); }
         else box.querySelectorAll(r.head).forEach((h) => heads.push({ h, id: r.tab + ":" + (h.classList.contains("st-month") ? "протоколи періоду" : norm(h.textContent)), all: runOf(h, r) }));
-        heads.forEach(({ h, id, all }) => { if (!all.length) return; const sh = !!S[id]; h.classList.add("fold-h"); h.classList.toggle("is-shut", sh); h.dataset.foldId = id; h._fold = all; });
+        heads.forEach(({ h, id, all }) => { if (!all.length) return; const sh = id in S ? !!S[id] : id === "treasury:mx"; h.classList.add("fold-h"); h.classList.toggle("is-shut", sh); h.dataset.foldId = id; h._fold = all; });
         /* сховане — об'єднання всіх згорнутих (секція й підвідрізки) */
         const hid = new Set(); heads.forEach(({ h }) => { if (h.classList.contains("is-shut") && h._fold) h._fold.forEach((x) => hid.add(x)); });
         heads.forEach(({ h }) => (h._fold || []).forEach((x) => { if (!hid.has(x)) x.classList.remove("fold-hid"); })); hid.forEach((x) => x.classList.add("fold-hid"));

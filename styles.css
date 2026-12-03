@@ -2474,3 +2474,7 @@ body::after{opacity:.9;background-image:
 .dy-ext{display:flex;align-items:center;gap:10px;margin:4px 0 12px;padding:10px 12px;border:1px solid var(--edge-soft);border-radius:12px;font-size:14px;color:var(--bone);cursor:pointer}
 .dy-ext input{width:20px;height:20px;accent-color:var(--gold-2);flex:none}
 .dy-ext em{color:var(--ash);font-style:italic}
+/* 3.12.2026: довідник механік у Трюмі */
+.mx-l{margin:6px 0 0}
+.mx-l dt{font-family:var(--f-display);font-size:13px;letter-spacing:.08em;color:var(--gold-2);margin-top:12px}
+.mx-l dd{margin:3px 0 0;font-size:14px;line-height:1.45;color:var(--bone)}

@@ -2492,3 +2492,8 @@ body::after{opacity:.9;background-image:
 .dy-news__reply.is-done{border-color:var(--edge-soft);color:var(--ash)}
 .dy-news{position:relative}
 .dy-news:has(.dy-news__reply) .dy-news__b{padding-bottom:30px}
+/* 3.12.2026: ремарки в діалогах */
+i.act{font-style:italic;color:var(--ash);font-family:var(--f-serif)}
+.hall__acts i.act{color:inherit;opacity:.85}
+/* 3.12.2026: формат «чат екіпажу» — рядки з нового рядка */
+.hall__say{white-space:pre-line}

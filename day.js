@@ -2018,7 +2018,7 @@
       .sort((a, b) => RANK[rarOk(b.rar)] - RANK[rarOk(a.rar)]);
   }
   /* усе, що офіцер сказав, лишається в його архіві — «Що ти мені казав» (у меню виклику, у Командора — серед інструментів, у картці персонажа) */
-  function archive(key, e) { S.arch = S.arch || {}; if (!S.arch[key]) { S.arch[key] = Object.assign({ d: today(), at: Date.now() }, e); saveS(); } }
+  function archive(key, e) { S.arch = S.arch || {}; if (!S.arch[key]) { if (e && e.title) e.title = String(e.title).replace(/\*/g, "").trim(); S.arch[key] = Object.assign({ d: today(), at: Date.now() }, e); saveS(); } }
   /* 30.11.2026: усе, що сказали храмовники до нової епохи, — «Архів Ордену» в Журналі (лише текст); у картках екіпажу — тільки нове */
   const ARCH_CUT = Date.parse("2026-11-30T13:00:00Z"), oldArch = (e) => (e.at || 0) < ARCH_CUT && e.who !== "narrator";
   const archiveFor = (who) => Object.entries(S.arch || {}).filter(([, e]) => e.who === who && !oldArch(e)).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).map(([key, e]) => Object.assign({ key }, e));

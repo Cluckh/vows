@@ -357,7 +357,8 @@
   /* слова рідкості — кольором: рідкісний (жовтий), легендарний (помаранчевий), міфічний (фіолетовий) у будь-якому відмінку.
      «звичайний» не фарбуємо — надто часте слово, а білий і так зливається з текстом. Приймає вже екранований HTML */
   const RW = { "рідкісн": "rare", "легендарн": "legend", "міфічн": "myth", "сингулярн": "sing" };
-  const mark = (html) => String(html).replace(/(^|[^\p{L}])((рідкісн|легендарн|міфічн)\p{L}*)/giu, (m, pre, w, st) => `${pre}<span class="rw rw--${RW[st.toLowerCase()]}">${w}</span>`);
+  /* 3.12.2026: *ремарка* — дія персонажа курсивом (STYLE.md: «ремарки дією»); слова рідкості — кольором */
+  const mark = (html) => String(html).replace(/\*([^*\n]{1,300})\*/g, '<i class="act">$1</i>').replace(/(^|[^\p{L}])((рідкісн|легендарн|міфічн)\p{L}*)/giu, (m, pre, w, st) => `${pre}<span class="rw rw--${RW[st.toLowerCase()]}">${w}</span>`);
   window.ORDO_MARK = mark;
   /* друкарський текст; торкання — докрутити */
   function type(text) {
@@ -366,7 +367,7 @@
     return new Promise((res) => {
       const fin = () => { el.innerHTML = mark(esc(text)); };                     // дописано — кольори рідкості
       if (reduce) { fin(); res(); return; }
-      let i = 0; const step = () => { i++; el.textContent = text.slice(0, i); if (i >= text.length) { clearInterval(t); typing = null; fin(); res(); } };
+      let i = 0; const step = () => { i++; el.textContent = text.slice(0, i).replace(/\*/g, ""); if (i >= text.length) { clearInterval(t); typing = null; fin(); res(); } };
       const t = setInterval(step, 24);
       typing = () => { clearInterval(t); fin(); typing = null; res(); };
     });

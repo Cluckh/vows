@@ -1502,6 +1502,7 @@
       type: p.type === "count" || p.type === "budget" ? p.type : "do", target: p.target || null, unit: p.unit || "", xp: ECON.quest[rar] ? ECON.quest[rar][0] : p.xp || 0,
       lift: p.lift && p.lift.ex ? { ex: p.lift.ex, w: +p.lift.w || 0, r: +p.lift.r || 0 } : null, cats: p.cats || null, limitPct: p.limitPct || 0, limit: p.limit || 0, vow: p.vow || null, app: p.app || null, appMax: p.appMax != null ? p.appMax : null, sessMax: +p.sessMax || null, stopBB: +p.stopBB || null, pledge: p.pledge || null, weight: p.weight || null,
       offer: p.offer || "", accept: p.accept || "", decline: p.decline || "", done: p.done || "",
+      ap: p.ap && typeof p.ap === "object" ? p.ap : null, doneN: Array.isArray(p.doneN) ? p.doneN : null, setF: p.set || null,     // 3.12: схвалення й прапорець за виконання, продовження сцени (вибір)
       chest: !!p.chest, hold: !!p.hold, flash: /^\d\d:\d\d$/.test(p.flash || "") ? p.flash : null, next: p.next && p.next.t ? p.next : null, step: p.step || 1,
       st: "offer", offerOn: today(), cur: 0 };
   }
@@ -1715,7 +1716,9 @@
     const h = H(); if (!h || h.isOpen()) return;
     const L = (D().DAY || {}).quest || {};
     h.stage(q.giver, { glow: glowOf(q.rar) });
-    await h.say(q.done || pick(L.done && L.done[q.rar]) || "Доручення виконано. Корабель це памʼятає.");
+    await h.say(q.done || pick(L.done && L.done[q.rar]) || "Місію виконано. Корабель це пам'ятає.");
+    if (window.ORDO_CREW && (q.ap || q.setF)) window.ORDO_CREW.apply({ t: "місія: " + (q.t || q.pid), ap: q.ap || null, set: q.setF || null });     // 3.12: виконана місія — схвалення того, хто просив
+    if (q.doneN && q.doneN.length && h.isOpen()) { const pk = picker("q:" + q.pid, q.doneN); const ok = await h.runDialog({ n: q.doneN }, pk && pk.on); if (pk) pk.end(ok); }
     if (q.next && !q.chained) {                                     // ланцюжок: наступний крок сюжету — одразу
       q.chained = 1; const nq = qFrom(Object.assign({ rar: q.rar, giver: q.giver, scope: "day" }, q.next), `${q.pid}>${(q.step || 1) + 1}`); nq.step = (q.step || 1) + 1;
       Q.list.push(nq); saveQ(); if (h.isOpen()) { await offerScene(nq); render(); return; }

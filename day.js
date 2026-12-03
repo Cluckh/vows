@@ -1949,23 +1949,36 @@
   function newsLines() {
     const d0 = dropDay(); if (!d0 || !DROP.lines || today() < d0 || today() > add(d0, 1)) return [];
     const out = []; Object.entries(DROP.lines).forEach(([g, ls]) => (Array.isArray(ls) ? ls : []).forEach((x) => {
-      const o = typeof x === "string" ? { t: x } : x; if (o && o.t) out.push({ g, t: o.t, rar: rarOk(o.rar) }); }));
+      const o = typeof x === "string" ? { t: x } : x, hm2 = hmNow2(); if (o && o.t && (!o.from || hm2 >= o.from) && (!o.to || hm2 <= o.to) && (!o.if || momentIf(o.if))) out.push({ g, t: o.t, rar: rarOk(o.rar), c: Array.isArray(o.c) ? o.c : null, nn: Array.isArray(o.n) ? o.n : null, reply: o.reply || "", key: `l:${d0}:${g}:${o.t.length}` }); }));
     return out.sort((a, b) => RANK[b.rar] - RANK[a.rar]);
   }
   let newsI = 0, newsOpen = false, nightOpen = false, dayMore = false;
+  /* 3.12.2026: інтерактивне бортове оголошення — підійти до того, хто оголосив, і відповісти (варіанти можуть міняти стосунки й прапорці) */
+  async function replyLine(i) {
+    const L = newsLines(), x = L[i % (L.length || 1)], h = H(); if (!x || !h || (!x.c && !x.nn)) return;
+    h.stage(x.g);
+    const nodes = x.c ? [{ s: x.t, c: x.c }] : [{ s: x.t }].concat(x.nn);
+    const pk = picker(x.key, nodes); const ok = await h.runDialog({ n: nodes }, pk && pk.on); if (pk) pk.end(ok);
+    S.lineAns = S.lineAns || {}; if (!S.lineAns[x.key]) { S.lineAns[x.key] = today(); archive("ln:" + x.key, { who: x.g, rar: x.rar, title: x.t.slice(0, 60), n: nodes }); }
+    saveS(); if (ok && h.isOpen()) h.close(); render();
+  }
   function newsHTML() {
     const L = newsLines(); if (!L.length) return "";
     const i = newsI % L.length, x = L[i], w = whoOf(x.g), M = window.ORDO_MARK || ((y) => y);
     return `<section class="dy-news dy-news--mini${newsOpen ? " is-open" : ""} rar-${x.rar}" data-dnews="1"><div class="dy-news__fig">${w && w.art ? `<img src="${esc(w.art)}" alt="">` : ""}</div>
+      ${(x.c || x.nn) ? `<button type="button" class="dy-news__reply${S.lineAns && S.lineAns[x.key] ? " is-done" : ""}" data-dreply="${i}">${S.lineAns && S.lineAns[x.key] ? "✓ " : ""}${esc(x.reply || (x.c ? "Відповісти" : "Підійти"))}</button>` : ""}
       <div class="dy-news__b"><span class="dy-news__k">Бортове оголошення${x.rar !== "common" ? ` · ${M(RARW[x.rar])}` : ""}${w ? ` · ${esc(w.name)}` : ""}${L.length > 1 ? ` <em>${i + 1}/${L.length}</em>` : ""}</span><p>${M(esc(x.t))}</p>
       ${L.length > 1 ? `<span class="dy-news__dots">${L.map((y, j) => `<i class="rar-${y.rar}${j === i ? " is-on" : ""}"></i>`).join("")}</span>` : ""}</div></section>`;
   }
   /* «є що сказати»: писар залишає офіцеру (або Командору) одне слово до наступної зустрічі — кнопка виклику світиться кольором рідкості */
+  /* 3.12.2026: вість може бути списком (кілька за день) і мати час доби (from / to «HH:MM») та умову if — «є що сказати» не лише зранку */
   function newsFor(id) {
-    const n = DROP && DROP.news && DROP.news[id]; if (!n || !n.t) return null;
-    const d0 = dropDay() || today(), until = n.until || add(d0, 3), key = `${id}:${d0}:${n.t.length}`;
-    if (today() < d0 || today() > until || (S.heard && S.heard[key])) return null;
-    if (Object.values(S.arch || {}).some((e) => e.who === id && e.n && e.n[0] && e.n[0].s === n.t)) return null;     // те саме слово вже чув (писар переніс зі старого drop) — не повторюємо
+    const raw = DROP && DROP.news && DROP.news[id]; if (!raw) return null;
+    const hm2 = hmNow2(), d0 = dropDay() || today();
+    const n = (Array.isArray(raw) ? raw : [raw]).find((x) => x && x.t && !(S.heard && S.heard[`${id}:${d0}:${x.t.length}`]) && (!x.from || hm2 >= x.from) && (!x.to || hm2 <= x.to) && (!x.if || momentIf(x.if))
+      && !Object.values(S.arch || {}).some((e) => e.who === id && e.n && e.n[0] && e.n[0].s === x.t)); if (!n) return null;
+    const until = n.until || add(d0, 3), key = `${id}:${d0}:${n.t.length}`;
+    if (today() < d0 || today() > until) return null;
     /* з 21.11: вість — це розмова, а не анонс: t — перша репліка, n — продовження (вузли { s, c? } як у подіях) */
     const nodes = Array.isArray(n.n) ? n.n.filter((x) => x && x.s) : [];
     return { t: n.t, n: nodes, rar: rarOk(n.rar), key };
@@ -1988,6 +2001,8 @@
       meal: (v) => (J.meal || Jy.meal) === v, meal_y: (v) => Jy.meal === v,
       app_gt: (o) => Object.entries(o || {}).every(([n, m]) => appMin(t0, n) > m), app_lt: (o) => Object.entries(o || {}).every(([n, m]) => appMin(t0, n) < m),
       pages_gt: (v) => pagesOn(t0) > v, perfect_y: (v) => perfect(add(t0, -1)) === !!v,
+      flag: (f) => !!(window.ORDO_CREW && window.ORDO_CREW.cond({ flag: f })), noflag: (f) => !!(window.ORDO_CREW && window.ORDO_CREW.cond({ noflag: f })),
+      ap_gt: (o) => !!(window.ORDO_CREW && window.ORDO_CREW.cond({ ap_gt: o })), ap_lt: (o) => !!(window.ORDO_CREW && window.ORDO_CREW.cond({ ap_lt: o })),
       gate_ok: (id) => { const g = window.ORDO_STORY && window.ORDO_STORY.gate ? window.ORDO_STORY.gate(id) : null; return !!(g && g.passed); },
       gate_no: (id) => { const g = window.ORDO_STORY && window.ORDO_STORY.gate ? window.ORDO_STORY.gate(id) : null; return !!(g && !g.passed); }
     };
@@ -2040,10 +2055,11 @@
       if (S.mom && S.mom[m.id]) return true;                                 // вже показано — вдруге сам не відкривається (лише з архіву)
       if (!(await claimOk("m:" + m.id))) { S.mom = S.mom || {}; S.mom[m.id] = S.mom[m.id] || today(); saveS(); refreshViews(); return true; }    // показав інший пристрій
       S.mom = S.mom || {}; S.mom[m.id] = today(); saveS();
-      archive("m:" + m.id, { who: m.who || "supreme", rar: rarOk(m.rar), title: m.title || (m.n[0] && m.n[0].s || "").slice(0, 60), n: m.n, art: !!m.art, mid: m.id });
+      archive("m:" + m.id, { who: m.who || "supreme", rar: rarOk(m.rar), title: m.title || (m.n[0] && m.n[0].s || "").slice(0, 60), n: m.n, art: m.art && m.art.lib ? { lib: m.art.lib } : !!m.art, mid: m.id });
       refreshViews();                                                         // тизер і крапка зникають одразу, ще до діалогу
     }
-    const art = m.art && window.ORDO_GOLD && window.ORDO_GOLD.artFor ? await window.ORDO_GOLD.artFor("moment", m.mid || m.id) : null;      // легендарне й міфічне — картина на весь фон
+    const art = m.art && m.art.lib ? `art/s/lib/${String(m.art.lib).replace(/[^a-z0-9-]/g, "")}.webp`       // 3.12.2026: готова картина з бібліотеки «Сталої» (етапи, гості, місця на кораблі)
+      : m.art && window.ORDO_GOLD && window.ORDO_GOLD.artFor ? await window.ORDO_GOLD.artFor("moment", m.mid || m.id) : null;      // легендарне й міфічне — картина на весь фон
     const gl = rarOk(m.rar) === "common" ? null : rarOk(m.rar);
     h.stage(m.who || "supreme", Object.assign({}, gl ? { glow: gl } : {}, art ? { scene: art } : {}));
     const pk = replay || isTestMo(m.id) ? null : picker("m:" + m.id, m.n);
@@ -2065,7 +2081,7 @@
   /* показане до появи архіву — теж в архів (з поточної видачі писаря) */
   function backfillArchive() {
     if (!DROP) return; let ch = false; S.arch = S.arch || {};
-    allMoments().forEach((m) => { if (S.mom && S.mom[m.id] && !S.arch["m:" + m.id] && Array.isArray(m.n)) { S.arch["m:" + m.id] = { d: S.mom[m.id], at: Date.parse(S.mom[m.id] + "T12:00:00") || Date.now(), who: m.who || "supreme", rar: rarOk(m.rar), title: m.title || (m.n[0] && m.n[0].s || "").slice(0, 60), n: m.n, art: !!m.art, mid: m.id }; ch = true; } });
+    allMoments().forEach((m) => { if (S.mom && S.mom[m.id] && !S.arch["m:" + m.id] && Array.isArray(m.n)) { S.arch["m:" + m.id] = { d: S.mom[m.id], at: Date.parse(S.mom[m.id] + "T12:00:00") || Date.now(), who: m.who || "supreme", rar: rarOk(m.rar), title: m.title || (m.n[0] && m.n[0].s || "").slice(0, 60), n: m.n, art: m.art && m.art.lib ? { lib: m.art.lib } : !!m.art, mid: m.id }; ch = true; } });
     const d0 = dropDay() || today();
     Object.entries(DROP.news || {}).forEach(([id, n]) => { const key = `${id}:${d0}:${(n.t || "").length}`; if (n.t && S.heard && S.heard[key] && !S.arch["n:" + key]) { S.arch["n:" + key] = { d: S.heard[key], at: Date.now(), who: id, rar: rarOk(n.rar), title: n.t.slice(0, 60), n: [{ s: n.t }] }; ch = true; } });
     if (ch) saveS();
@@ -2901,6 +2917,7 @@
     const xb = e.target.closest("[data-dxp]"); if (xb) { openSheet("xp", null, xb.dataset.dxp); return; }
     if (e.target.closest("[data-dsleep]") && (view || today()) === today()) { openSheet("sleep", null, today()); return; }
     if (e.target.closest("[data-dwatch]")) { openSheet("watch", null, today()); return; }
+    { const rp = e.target.closest("[data-dreply]"); if (rp) { buzz("light"); replyLine(+rp.dataset.dreply); return; } }     // 3.12: оголошення з розмовою
     if (e.target.closest("[data-dnews]")) { if (!newsOpen) newsOpen = true; else newsI++; buzz("light"); render(); return; }     // перший тап — розгорнути, далі — наступне слово
     if (e.target.closest("[data-dqtog]")) { LS.set("ordo.k.qOpen", !qOpenNow()); buzz("light"); render(); return; }
     if (e.target.closest("[data-dnight]")) { nightOpen = !nightOpen; buzz("light"); render(); return; }
@@ -3129,7 +3146,9 @@
       return p ? { period: { id: p.id, t: p.t, from: p.from, to: p.to }, stops: (p.stops || []).map((x) => ({ d: x.d, t: x.t })), launched: SY.launched ? !!SY.launched() : null,
         gate: g ? { id: g.id, t: g.t, need: g.need, done: g.done, passed: g.passed, from: g.from, to: g.to, left: g.left, items: g.items.map((x) => ({ t: x.t, k: x.k, n: x.n, v: Math.round(x.v || 0), ok: x.ok })) } : null,
         scenesSeen: ((St.scenes || []).filter((m) => S.mom && S.mom[m.id]).map((m) => m.id)) } : null; } catch (e) { return null; } })();
-    const crew = (() => { const L = D().LIFE || {}, o = {}; Object.keys(L).forEach((w) => { let h = []; try { h = JSON.parse(localStorage.getItem("ordo.hall.life." + w) || "[]") || []; } catch (e) {} o[w] = { heard: h.length, of: L[w].length, bios: h.map((i) => (L[w][i] || {}).bio).filter(Boolean) }; }); return o; })();
+    const crew = (() => { const L = D().LIFE || {}, o = {}, CR = window.ORDO_CREW; Object.keys(L).forEach((w) => { let h = []; try { h = JSON.parse(localStorage.getItem("ordo.hall.life." + w) || "[]") || []; } catch (e) {} o[w] = { heard: h.length, of: L[w].length, bios: h.map((i) => (L[w][i] || {}).bio).filter(Boolean) }; if (CR) { o[w].ap = CR.ap(w); o[w].level = CR.level(w); } });
+      if (CR) { const C = CR.get(); o.flags = Object.fromEntries(Object.entries(C.flags || {}).filter(([, v]) => v)); o.apLog = Object.values(C.log || {}).filter((e) => e && e.d >= add(t0, -21)).sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-30); }
+      return o; })();
     const T = window.ORDO_TREASURY;
     return {
       at: new Date().toISOString(), today: t0, weekday: WDL[wd(t0)],

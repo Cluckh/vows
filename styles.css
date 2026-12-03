@@ -2478,3 +2478,17 @@ body::after{opacity:.9;background-image:
 .mx-l{margin:6px 0 0}
 .mx-l dt{font-family:var(--f-display);font-size:13px;letter-spacing:.08em;color:var(--gold-2);margin-top:12px}
 .mx-l dd{margin:3px 0 0;font-size:14px;line-height:1.45;color:var(--bone)}
+/* 3.12.2026: стосунки екіпажу — знак над діалогом і рядок у картці */
+.hall__box{position:relative}
+.hall__ap{position:absolute;left:0;right:0;top:-42px;display:flex;justify-content:center;flex-wrap:wrap;gap:8px;opacity:0;transform:translateY(8px);transition:opacity .4s,transform .4s;pointer-events:none;z-index:3}
+.hall__ap.show{opacity:1;transform:none}
+.hall__ap span{font-family:var(--f-display);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;padding:6px 11px;border-radius:999px;background:rgba(6,12,30,.88);border:1px solid;backdrop-filter:blur(6px)}
+.hall__ap .is-up{color:#8fe3b0;border-color:rgba(143,227,176,.55)}
+.hall__ap .is-down{color:#ffab95;border-color:rgba(255,171,149,.55)}
+.kc__rel{margin:6px 0 0;font-size:14px;color:var(--ash)}
+.kc__rel b{font-weight:600}.kc__rel--up b{color:#8fe3b0}.kc__rel--down b{color:#ffab95}.kc__rel--eq b{color:var(--bone)}
+/* 3.12.2026: бортове оголошення з розмовою */
+.dy-news__reply{position:absolute;right:12px;bottom:10px;z-index:2;font-family:var(--f-display);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;padding:6px 12px;border-radius:999px;border:1px solid var(--gold-2);color:var(--gold-2);background:rgba(6,14,34,.8)}
+.dy-news__reply.is-done{border-color:var(--edge-soft);color:var(--ash)}
+.dy-news{position:relative}
+.dy-news:has(.dy-news__reply) .dy-news__b{padding-bottom:30px}

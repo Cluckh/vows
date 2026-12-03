@@ -290,6 +290,7 @@
         ${e.art ? `<figure class="kc__art"><img src="${esc(e.art)}" alt="${esc(e.name || "")}"></figure>` : ""}${views}
         <h2 class="kc__name">${esc(e.name || "")}</h2><p class="kc__title">${esc(e.title || "")}</p>${e.bio ? `<p class="kc__bio">${esc(e.bio)}</p>` : ""}
         ${e.motto ? `<blockquote class="kc__motto">«${esc(e.motto)}»</blockquote>` : ""}${stat ? `<p class="kc__stat">${stat}</p>` : ""}
+        ${(() => { const w = e.who; if (!w || !CREW_N[w]) return ""; const n = crewAp(w), lv = crewLevel(n); return `<p class="kc__rel kc__rel--${lv === "близький" || lv === "тепло" ? "up" : lv === "рівно" ? "eq" : "down"}">Ставлення до тебе: <b>${lv}</b></p>`; })()}
         ${e.sign ? `<h3 class="kc__h">Знак</h3><p class="kc__p">${esc(e.sign)}</p>` : ""}
         ${(() => { const L = lifeOf(e), h = lifeHeard(e), ab = [typeof e.about[0] === "string" ? e.about[0] : (e.about[0] || {}).t].filter(Boolean).concat(L.filter((c, i) => h.includes(i)).map((c) => c.bio)), more = L.length - L.filter((c, i) => h.includes(i)).length;     /* досьє: перший рядок + те, що сам розповів */
           return ab.length ? `<h3 class="kc__h">Досьє</h3>${ab.map((t) => `<p class="kc__p">${esc(t)}</p>`).join("")}${more ? `<p class="kc__p kc__more">ще ${more} ${more === 1 ? "сторінка" : more < 5 ? "сторінки" : "сторінок"} досьє — розпитай сам</p>` : ""}` : ""; })()}
@@ -395,13 +396,61 @@
     });
   }
   /* пройти діалог { n: [{ s, c? }] }; onPick(текст варіанта) — щоб День міг записати, що обрано */
-  async function runDialog(dlg, onPick) {
+  /* ===================================================== ЕКІПАЖ: СТОСУНКИ Й ПРАПОРЦІ =====
+     3.12.2026 (власник: «BG3 чи RDR2 у моєму трекері»; без кубика; стосунки — «по-справжньому»).
+     Варіант діалогу (c[]) може мати: ap { kofi: +1, hiro: -1 } — схвалення членів екіпажу; set / unset — сюжетні прапорці
+     (рядок або масив); if — показати варіант лише за умови; n — продовження (підвузли) після відповіді r.
+     Вузол (n[]) теж може мати if — пропускається, якщо умова хибна. Дані — ordo.crew (синхронізуються):
+     log { <ключ>: { d, who, v, why } } — схвалення рахується сумою журналу (однаково на всіх пристроях), flags { назва: дата }. */
+  const CREW_KEY = "ordo.crew";
+  const CREW_N = { sol: "Командор", kofi: "Кофі", hiro: "Хіро", marta: "Марта", viss: "Вісс", mateus: "Матеус", kalli: "Каллі" };
+  const crewGet = () => { try { const c = JSON.parse(localStorage.getItem(CREW_KEY) || "{}") || {}; c.log = c.log || {}; c.flags = c.flags || {}; return c; } catch (e) { return { log: {}, flags: {} }; } };
+  const crewSave = (c) => { try { localStorage.setItem(CREW_KEY, JSON.stringify(c)); } catch (e) {} try { window.dispatchEvent(new Event("storage")); } catch (e) {} };
+  const crewDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+  const crewHash = (t) => { let h = 2166136261; t = String(t || ""); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+  function crewAp(who) { const L = crewGet().log; let n = 0; Object.values(L).forEach((e) => { if (e && e.who === who) n += +e.v || 0; }); return n; }
+  const crewLevel = (n) => n >= 6 ? "близький" : n >= 2 ? "тепло" : n <= -6 ? "холодно" : n <= -2 ? "прохолодно" : "рівно";
+  function crewCond(o) {
+    if (!o) return true; const C = crewGet(), has = (f) => !!C.flags[f];
+    const arr = (x) => (Array.isArray(x) ? x : [x]);
+    if (o.flag && !arr(o.flag).every(has)) return false;
+    if (o.noflag && arr(o.noflag).some(has)) return false;
+    if (o.ap_gt && !Object.entries(o.ap_gt).every(([w, v]) => crewAp(w) > v)) return false;
+    if (o.ap_lt && !Object.entries(o.ap_lt).every(([w, v]) => crewAp(w) < v)) return false;
+    return true;
+  }
+  /* тихий знак над діалогом: «Марта схвалює» — як у BG3 */
+  function apSign(list) {
+    const box = $("hallBox"); if (!box || !list.length) return;
+    const el = document.createElement("div"); el.className = "hall__ap";
+    el.innerHTML = list.map(([w, v]) => `<span class="${v > 0 ? "is-up" : "is-down"}">${CREW_N[w] || w} ${v > 0 ? (v > 1 ? "дуже схвалює" : "схвалює") : (v < -1 ? "цього не забуде" : "не схвалює")}</span>`).join("");
+    box.appendChild(el); requestAnimationFrame(() => el.classList.add("show"));
+    setTimeout(() => { el.classList.remove("show"); setTimeout(() => el.remove(), 600); }, 2600);
+  }
+  function crewApply(c) {
+    if (!c || (!c.ap && !c.set && !c.unset)) return;
+    const C = crewGet(), d = crewDay(), sign = [];
+    if (c.ap) Object.entries(c.ap).forEach(([w, v]) => { v = Math.max(-3, Math.min(3, Math.round(+v || 0))); if (!v || !CREW_N[w]) return;
+      const key = `${d}:${w}:${crewHash(c.t)}`; if (C.log[key]) return; C.log[key] = { d, who: w, v, why: String(c.t || "").slice(0, 80) }; sign.push([w, v]); });
+    const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
+    arr(c.set).forEach((f) => { if (f && !C.flags[f]) C.flags[f] = d; });
+    arr(c.unset).forEach((f) => { if (f) C.flags[f] = null; });
+    crewSave(C); apSign(sign);
+  }
+  window.ORDO_CREW = { get: crewGet, ap: crewAp, level: (w) => crewLevel(crewAp(w)), cond: crewCond, apply: crewApply, names: CREW_N, flag: (f) => !!crewGet().flags[f] };
+
+  async function runDialog(dlg, onPick, depth) {
     for (const node of dlg.n) {
       if (!isOpen()) return false;
-      if (node.c && node.c.length) {
-        const i = await ask(node.s, node.c.map((c) => c.t)); if (i === "closed") return false;
-        if (onPick) try { onPick(node.c[i].t); } catch (e) {}
-        const r = await say(node.c[i].r); if (r === "closed") return false;
+      if (node.if && !crewCond(node.if)) continue;
+      const cs = (node.c || []).filter((c) => !c.if || crewCond(c.if));
+      if (cs.length) {
+        const i = await ask(node.s, cs.map((c) => c.t)); if (i === "closed") return false;
+        const ch = cs[i];
+        if (onPick) try { onPick(ch.t); } catch (e) {}
+        crewApply(ch);
+        if (ch.r) { const r = await say(ch.r); if (r === "closed") return false; }
+        if (Array.isArray(ch.n) && ch.n.length && (depth || 0) < 4 && !(await runDialog({ n: ch.n }, onPick, (depth || 0) + 1))) return false;
       } else { const r = await say(node.s); if (r === "closed") return false; }
     }
     return true;
@@ -708,11 +757,16 @@
   }
 
   /* сцена для інших модулів (День, квести): офіцер за id, далі say / ask / runDialog */
+  /* 3.12.2026: зручні ключі екіпажу для сцен писаря (who: "kofi", "marta"… — те саме, що офіцер протоколу) */
+  const CREW_HALL = { sol: "supreme", kofi: "sobriety", hiro: "gambling", marta: "nicotine", viss: "dignity", mateus: "treasury", kalli: "chronicler" };
+  const stageOf = (id) => { const v = (D().VOWS || []).find((x) => x.id === id); return id === "supreme" ? SUPREME : id === "chronicler" ? Object.assign({ id: "chronicler", head: "hood" }, D().CHRONICLER || {}) : v ? { id, icon: v.icon } : SUPREME; };
   function stage(id, extra) {
     const v = (D().VOWS || []).find((x) => x.id === id);
     const who = id === "seneschal" ? Object.assign({ id: "seneschal", head: "plume" }, D().SENESCHAL || {})
       : id === "chronicler" ? Object.assign({ id: "chronicler", head: "hood" }, D().CHRONICLER || {})
       : id === "narrator" ? Object.assign({ id: "narrator", head: "hood" }, (D().KEEPERS || {}).narrator || {})
+      : String(id || "").startsWith("g:") && (D().GUESTS || {})[id.slice(2)] ? Object.assign({ id, head: "hood" }, D().GUESTS[id.slice(2)])     // 3.12.2026: гості «Сталої» — власний портрет
+      : CREW_HALL[id] ? stageOf(CREW_HALL[id])
       : v ? { id, icon: v.icon } : SUPREME;
     show(Object.assign({}, who, extra || {}));
   }

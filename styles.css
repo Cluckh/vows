@@ -2536,3 +2536,7 @@ i.act{font-style:italic;color:var(--ash);font-family:var(--f-serif)}
 .hall__plate b .rel{margin-left:7px;vertical-align:middle;position:relative;top:-2px;width:17px;height:17px}
 .oath__kp.is-cool img,.md__fig.is-cool img{filter:saturate(.6)}
 .oath__kp.is-cold img,.md__fig.is-cold img{filter:saturate(.15) brightness(.85) hue-rotate(10deg)}
+/* 4.12.2026: довгий текст у розмові не вилазить за рамку — прокрутка всередині; для довгих — менший портрет і шрифт */
+.hall__say{overflow-y:auto;max-height:34vh;max-height:34dvh;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.hall--long{--box-res:min(600px,66vh);--box-res:min(600px,66dvh)}
+.hall--long .hall__say{font-size:16px;line-height:1.45;max-height:48vh;max-height:48dvh}

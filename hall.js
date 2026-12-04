@@ -204,7 +204,8 @@
     let g = null;
     hall.addEventListener("touchstart", (e) => {
       const acts = $("hallActs"), inActs = acts.contains(e.target) && acts.scrollHeight > acts.clientHeight + 1 && acts.scrollTop > 0;
-      g = e.touches.length > 1 || inActs ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY, mode: null, d: 0, v: 0, t: performance.now() };
+      const sy = $("hallSay"), inSay = sy && sy.contains(e.target) && sy.scrollHeight > sy.clientHeight + 1 && sy.scrollTop > 0;     // 4.12: прокрутка довгого тексту вгору — не змах «закрити»
+      g = e.touches.length > 1 || inActs || inSay ? null : { x: e.touches[0].clientX, y: e.touches[0].clientY, mode: null, d: 0, v: 0, t: performance.now() };
     }, { passive: true });
     hall.addEventListener("touchmove", (e) => {
       if (!g) return;
@@ -364,10 +365,13 @@
   function type(text) {
     if (typing) typing();                            // попередній друк — дописати й відпустити
     const el = $("hallSay"); el.textContent = ""; $("hallBox").classList.remove("has-tap");
+    /* 4.12.2026: довгий текст (чат екіпажу, лист) — портрет менший, шрифт дрібніший, а що не вмістилось — прокручується в рамці */
+    const long = String(text).length > 240 || (String(text).match(/\n/g) || []).length >= 4; if (hall) hall.classList.toggle("hall--long", long); el.scrollTop = 0;
+    const follow = () => { if (el.scrollHeight > el.clientHeight + 1) el.scrollTop = el.scrollHeight; };
     return new Promise((res) => {
-      const fin = () => { el.innerHTML = mark(esc(text)); };                     // дописано — кольори рідкості
+      const fin = () => { el.innerHTML = mark(esc(text)); follow(); };                     // дописано — кольори рідкості
       if (reduce) { fin(); res(); return; }
-      let i = 0; const step = () => { i++; el.textContent = text.slice(0, i).replace(/\*/g, ""); if (i >= text.length) { clearInterval(t); typing = null; fin(); res(); } };
+      let i = 0; const step = () => { i++; el.textContent = text.slice(0, i).replace(/\*/g, ""); follow(); if (i >= text.length) { clearInterval(t); typing = null; fin(); res(); } };
       const t = setInterval(step, 24);
       typing = () => { clearInterval(t); fin(); typing = null; res(); };
     });

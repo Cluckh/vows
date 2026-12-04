@@ -260,7 +260,7 @@
       } else { f.innerHTML = key; void f.offsetWidth; requestAnimationFrame(() => f.classList.add("drawn")); }
     }
     curWho = entry(who.id) ? who.id : "";
-    $("hallPlate").innerHTML = `<b>${esc(who.name || k.name || "")}${curWho ? `<i class="hall__info" aria-hidden="true">i</i>` : ""}</b><span>${esc(who.title || k.title || "")}</span>${(who.bio || k.bio) ? `<em>${esc(who.bio || k.bio)}</em>` : ""}`;
+    $("hallPlate").innerHTML = `<b>${esc(who.name || k.name || "")}${relBadge(who.id)}${curWho ? `<i class="hall__info" aria-hidden="true">i</i>` : ""}</b><span>${esc(who.title || k.title || "")}</span>${(who.bio || k.bio) ? `<em>${esc(who.bio || k.bio)}</em>` : ""}`;
     hall.classList.toggle("hall--supreme", who.id === "supreme");
     let sc = hall.querySelector(".hall__scene");                                 // легендарна чи міфічна сцена — картина на весь фон, діалог поверх
     if (!sc) { sc = document.createElement("div"); sc.className = "hall__scene"; sc.setAttribute("aria-hidden", "true"); hall.insertBefore(sc, hall.querySelector(".hall__rays")); }
@@ -406,7 +406,7 @@
   const CREW_KEY = "ordo.crew";
   const CREW_N = { sol: "Командор", kofi: "Кофі", hiro: "Хіро", marta: "Марта", viss: "Вісс", mateus: "Матеус", kalli: "Каллі" };
   const crewGet = () => { try { const c = JSON.parse(localStorage.getItem(CREW_KEY) || "{}") || {}; c.log = c.log || {}; c.flags = c.flags || {}; return c; } catch (e) { return { log: {}, flags: {} }; } };
-  const crewSave = (c) => { try { localStorage.setItem(CREW_KEY, JSON.stringify(c)); } catch (e) {} try { window.dispatchEvent(new Event("storage")); } catch (e) {} };
+  const crewSave = (c) => { try { localStorage.setItem(CREW_KEY, JSON.stringify(c)); } catch (e) {} try { window.dispatchEvent(new Event("storage")); window.dispatchEvent(new Event("ordo-crew")); } catch (e) {} };
   const crewDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const crewHash = (t) => { let h = 2166136261; t = String(t || ""); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
   function crewAp(who) { const L = crewGet().log; let n = 0; Object.values(L).forEach((e) => { if (e && e.who === who) n += +e.v || 0; }); return n; }
@@ -438,7 +438,21 @@
     arr(c.unset).forEach((f) => { if (f) C.flags[f] = null; });
     crewSave(C); apSign(sign);
   }
-  window.ORDO_CREW = { get: crewGet, ap: crewAp, level: (w) => crewLevel(crewAp(w)), cond: crewCond, apply: crewApply, names: CREW_N, flag: (f) => !!crewGet().flags[f] };
+  /* 4.12.2026 (власник: «індикатор на кожному персонажі, і щоб реагували згідно цього»): значок ставлення на портретах і табличці; холодні — блякнуть;
+     перша репліка залежить від ставлення (MOOD у вмісті: { <ключ>: { close, warm, cool, cold, refuse } }); «холодно» — розділів життя не розповідає */
+  const OFF2CREW = { supreme: "sol", sobriety: "kofi", temperance: "kofi", gambling: "hiro", nicotine: "marta", purity: "marta", dignity: "viss", silence: "viss", treasury: "mateus", seneschal: "mateus", chronicler: "kalli" };
+  const REL_CLS = { "близький": "close", "тепло": "warm", "рівно": "even", "прохолодно": "cool", "холодно": "cold" };
+  const relOf = (id) => { const w = OFF2CREW[id] || (CREW_N[id] ? id : null); if (!w) return null; const lv = crewLevel(crewAp(w)); return { w, lv, cls: REL_CLS[lv] }; };
+  const relBadge = (id) => { const r = relOf(id); return r ? `<i class="rel rel--${r.cls}" title="Ставлення до тебе: ${r.lv}" aria-label="Ставлення: ${r.lv}"></i>` : ""; };
+  function moodLead(id) {
+    const r = relOf(id), M = (D().MOOD || {})[r && r.w]; if (!r || !M) return null;
+    const L = M[r.cls], p = { close: 0.5, warm: 0.35, cool: 0.7, cold: 1 }[r.cls] || 0; if (!L || !L.length || Math.random() >= p) return null;
+    return fresh("mood." + r.w + "." + r.cls, L, Math.min(3, L.length - 1)).v;
+  }
+  /* «холодно»: розділ життя не розповідає — одна репліка відмови; true — відмовив */
+  async function coldRefuse(id) { const r = relOf(id), M = (D().MOOD || {})[r && r.w]; if (!r || r.cls !== "cold" || !M || !M.refuse || !M.refuse.length) return false;
+    await say(fresh("mood.refuse." + r.w, M.refuse, 2).v); return true; }
+  window.ORDO_CREW = { rel: relOf, badge: relBadge, get: crewGet, ap: crewAp, level: (w) => crewLevel(crewAp(w)), cond: crewCond, apply: crewApply, names: CREW_N, flag: (f) => !!crewGet().flags[f] };
 
   async function runDialog(dlg, onPick, depth) {
     for (const node of dlg.n) {
@@ -575,7 +589,7 @@
     if (nw) { DY.heard(vowId); if ((await say(nw.t)) === "closed") return; if (nw.n && nw.n.length && !(await runDialog({ n: nw.n }))) return; }
     else if (k.talks && k.talks.length && Math.random() < 0.3) {          // інколи офіцер сам заводить розмову
       const t = fresh("talk." + vowId, k.talks, 3); if (!(await runDialog(t.v))) return;
-    } else lead = fresh("keeper." + vowId, k.lines, 6).v;
+    } else lead = moodLead(vowId) || fresh("keeper." + vowId, k.lines, 6).v;
     const MN = Object.assign({ proto: "Як мій протокол?", life: "Розкажи про себе", gain: "Що мені дає цей стрік?", tale: "Розкажи історію", talk: "Поговорімо", arch: "Що ти мені казав", line: "Ще слово", bye: "Дякую" }, k.menu || {});
     for (;;) {
       const opts = [];
@@ -594,7 +608,7 @@
       if (what === "chat") { const pool = [].concat(k.talks && k.talks.length ? ["talk", "talk"] : [], k.tales && k.tales.length ? ["tale", "tale"] : [], k.gains && k.gains.length ? ["gain"] : []); chat = pool[Math.floor(Math.random() * pool.length)] || "talk"; }
       if (chat === "gain") ok = await tellGain(v, k);
       if (what === "proto") ok = await protoTalk(v, k);
-      if (what === "life") { ok = await lifeTalk(k); if (ok) show({ id: vowId, icon: v.icon }); }
+      if (what === "life") { if (!(await coldRefuse(vowId))) { ok = await lifeTalk(k); if (ok) show({ id: vowId, icon: v.icon }); } }
       if (chat === "tale") ok = await runDialog(fresh("tale." + vowId, k.tales, 3).v);
       if (chat === "talk") ok = await runDialog(fresh("talk." + vowId, k.talks, 3).v);
       if (what === "arch") ok = await archiveMenu(vowId);
@@ -718,7 +732,7 @@
       for (;;) { const o = (lifeNext(C) ? [["life", (C.menu || {}).life || "Розкажи про себе"]] : []).concat(hasArch("chronicler") ? [["arch", "Наш журнал розмов"]] : []).concat([["bye", "Дякую, Каллі"]]);
         if (o.length === 1) { close(); return; }
         const i = await ask("Ще щось для журналу?", o.map((x) => x[1]), "hall__acts--list"); if (i === "closed") return;
-        if (o[i][0] === "life") { if (!(await lifeTalk(C))) return; stage(id); continue; }
+        if (o[i][0] === "life") { if (await coldRefuse("chronicler")) continue; if (!(await lifeTalk(C))) return; stage(id); continue; }
         if (o[i][0] === "arch") { if (!(await archiveMenu("chronicler"))) return; stage(id); continue; }
         close(); return; } }
     if (id === "seneschal") { stage(id); if (text && (await say(text)) === "closed") return; close(); return; }
@@ -737,7 +751,7 @@
       const o = (goalsK ? [["goals", goalsK[0] === "y" ? `Визначити цілі на ${goalsK[1]} рік` : `Визначити цілі на ${MN[+goalsK[1].slice(5) - 1]}`]] : []).concat([["chat", "Поговорімо, Командоре"]]).concat(lifeNext(K.supreme) ? [["life", (K.supreme.menu || {}).life || "Розкажіть про себе"]] : []).concat(hasArch("supreme") ? [["arch", "Що ви мені казали"]] : []).concat([["hard", "Мені важко — тривожний протокол"], ["bye", "Дякую, Командоре"]]);
       const i = await ask(pick(MENU_Q), o.map((x) => x[1]), o.length > 2 ? "hall__acts--list" : "hall__acts--row");
       if (i === "closed") return;
-      if (o[i][0] === "life") { if (!(await lifeTalk(K.supreme))) return; show(SUPREME); continue; }
+      if (o[i][0] === "life") { if (await coldRefuse("supreme")) continue; if (!(await lifeTalk(K.supreme))) return; show(SUPREME); continue; }
       if (o[i][0] === "chat") { o[i][0] = tales.length && Math.random() < 0.5 ? "tale" : "word"; }
       if (o[i][0] === "word") { const L = K.supreme.lines || []; if (L.length && (await say(fresh("keeper.supreme", L, 6).v)) === "closed") return; continue; }
       if (o[i][0] === "hard") { close(); setTimeout(() => panic(), 450); return; }
@@ -776,6 +790,6 @@
   /* 30.11.2026: тап по символу — розмова з Командором (вість, якщо є, або її слово; далі меню) */
   async function commander() { const DY = window.ORDO_DAY, n = DY && DY.newsFor ? DY.newsFor("supreme") : null, K = D().KEEPERS || {};
     if (n) { DY.heard("supreme"); show(SUPREME); if ((await say(n.t)) === "closed") return; if (n.n && n.n.length && !(await runDialog({ n: n.n }))) return; return summon("supreme"); }
-    const L = (K.supreme && K.supreme.lines) || []; return summon("supreme", L.length ? fresh("keeper.supreme", L, 6).v : "Я на містку, пілоте. Про що поговоримо?"); }
+    const L = (K.supreme && K.supreme.lines) || []; return summon("supreme", moodLead("supreme") || (L.length ? fresh("keeper.supreme", L, 6).v : "Я на містку, пілоте. Про що поговоримо?")); }
   window.ORDO_HALL = { commander, stage, say, choose, runDialog, figure, panic, callKeeper, fall, morningSupreme, council, verdict, summon, letter, card, isOpen, close, fresh, gainAt };
 })();

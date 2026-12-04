@@ -73,7 +73,15 @@
         <div class="sty-map__cap"><span class="sty-kicker">Маршрут «Сталої» · ${idx === 0 ? "передстарт" : `етап ${idx} з ${St.periods.length - 1}`}</span><b>${esc(p.t)}</b><em>${esc(p.sub)}</em></div>
         <ol class="sty-legs">${St.periods.map((q, i) => `<li class="${q === p ? "is-on" : q.to < today() ? "is-past" : ""}" title="${esc(q.t)}"><i></i></li>`).join("")}</ol></div>
       ${p.stops.some((s) => s.ev || s.lib) ? `<ol class="sty-tl">${p.stops.map((s) => `<li class="${s.d < today() ? "is-past" : s.d === today() ? "is-on" : ""}">${artOf(s)}<b>${esc(human(s.d))} · ${esc(s.t)}</b><span>${esc(s.ev || "")}</span></li>`).join("")}</ol>` : ""}
-      ${gateHTML(gateOf(p))}</div>`;
+      ${gateHTML(gateOf(p))}${arcsHTML()}</div>`;
+  }
+  /* 4.12.2026: «Історії на борту» — сюжетні арки писаря, зібрані по частинах (лише вже побачене); тап по частині — перечитати */
+  function arcsHTML() {
+    const DY = window.ORDO_DAY, L = DY && DY.arcs ? DY.arcs() : []; if (!L.length) return "";
+    const dm = (k) => { const [, m, d] = String(k || "").split("-"); return d ? `${+d}.${m}` : ""; };
+    return `<div class="sty-arcs"><div class="sty-arcs__h"><span class="sty-tag">ІСТОРІЇ</span><b>Історії на борту</b></div>
+      ${L.map((a, i) => `<details class="sty-arc${a.done ? " is-done" : ""}"${i === 0 && !a.done ? " open" : ""}><summary><b>${esc(a.t)}</b><em>${a.parts.length} ${a.parts.length === 1 ? "частина" : a.parts.length < 5 ? "частини" : "частин"} · ${a.done ? "завершено" : "триває"}</em></summary>
+        <ol>${a.parts.map((x, j) => `<li><button type="button" class="sty-arc__p rar-${esc(x.rar)}" data-arc-play="${esc(x.key)}">${x.art ? `<img src="${esc(x.art)}" alt="">` : ""}<span><i>${j + 1} · ${esc(dm(x.d))}${x.who ? " · " + esc(x.who) : ""}</i>${esc(x.title)}</span></button></li>`).join("")}</ol></details>`).join("")}</div>`;
   }
   function miniHTML() {
     const p = period(), g = p && gateOf(p); if (!g || g.over) return "";
@@ -97,6 +105,9 @@
     busy = false;
   }
 
+  document.addEventListener("click", async (e) => { const b = e.target.closest && e.target.closest("[data-arc-play]"); if (!b) return;
+    const DY = window.ORDO_DAY, H = window.ORDO_HALL; if (!DY || !DY.replayArchive || (H && H.isOpen())) return;
+    await DY.replayArchive(b.dataset.arcPlay); if (H && H.isOpen()) H.close(); });
   document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("[data-sty-art]"); if (!a) return;
     const el = document.createElement("div"); el.className = "sty-view"; el.innerHTML = `<img src="${esc(a.dataset.styArt)}" alt="">`;
     el.addEventListener("click", () => { el.classList.remove("in"); setTimeout(() => el.remove(), 300); }); document.body.appendChild(el); requestAnimationFrame(() => el.classList.add("in")); });

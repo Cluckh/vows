@@ -565,6 +565,10 @@ window.ORDO_START = function () {
     const L = v.window.limit, used = Math.min(L, windowsUsed(v)), over = oversIn(v);
     return '<span class="wd wd--on"></span>'.repeat(L - used) + '<span class="wd"></span>'.repeat(used) + '<span class="wd wd--over"></span>'.repeat(over);
   }
+  /* 4.12.2026: ставлення екіпажу — значок на портреті (ORDO_CREW у hall.js), холодні блякнуть */
+  const relB = (id) => (window.ORDO_CREW && window.ORDO_CREW.badge ? window.ORDO_CREW.badge(id) : "");
+  const relCls = (id) => { const r = window.ORDO_CREW && window.ORDO_CREW.rel ? window.ORDO_CREW.rel(id) : null; return r && (r.cls === "cold" || r.cls === "cool") ? ` is-${r.cls}` : ""; };
+  window.addEventListener("ordo-crew", () => { clearTimeout(window.__crewT); window.__crewT = setTimeout(() => { try { renderBoard(); } catch (e) {} }, 300); });
   function renderBoard() {
     renderPledges();
     const ct = $("crestTitle"); if (ct) ct.textContent = D.APP_CONFIG.title;
@@ -594,7 +598,7 @@ window.ORDO_START = function () {
         `<span class="oath__icon"><svg><use href="#i-${v.icon}"></use></svg></span>` +
         `<span class="oath__body"><span class="oath__name">${v.name}</span><span class="oath__sub">${sub}</span></span>` +
         `<span class="oath__count"><span class="oath__num" data-n="${s}">${s}</span><span class="oath__unit">${daysWord(s)}</span></span>` +
-        (D.KEEPERS && D.KEEPERS[v.id] ? `<span class="oath__kp${nf(v.id) ? ` has-news rar-${nf(v.id).rar}` : ""}" data-kp="${v.id}" role="button" aria-label="Покликати офіцера: ${D.KEEPERS[v.id].name}">${D.KEEPERS[v.id].art ? `<img src="${D.KEEPERS[v.id].art}" alt="">` : `<svg><use href="#i-helm"></use></svg>`}</span>` : "") +
+        (D.KEEPERS && D.KEEPERS[v.id] ? `<span class="oath__kp${nf(v.id) ? ` has-news rar-${nf(v.id).rar}` : ""}${relCls(v.id)}" data-kp="${v.id}" role="button" aria-label="Покликати офіцера: ${D.KEEPERS[v.id].name}">${D.KEEPERS[v.id].art ? `<img src="${D.KEEPERS[v.id].art}" alt="">` : `<svg><use href="#i-helm"></use></svg>`}${relB(v.id)}</span>` : "") +
         `<span class="oath__ring" style="width:${prog}%"></span>`;
       btn.addEventListener("click", (e) => {
         const pill = e.target.closest && e.target.closest("[data-mark]");
@@ -947,7 +951,7 @@ window.ORDO_START = function () {
 
   /* медальйон офіцера з реплікою (Каллі, Інтендант) */
   const cardId = (who) => who === D.SENESCHAL ? "seneschal" : who === D.CHRONICLER ? "chronicler" : Object.keys(D.KEEPERS || {}).find((k) => D.KEEPERS[k] === who) || "";
-  const medallion = (who, fig, text, cls) => window.ORDO_HALL && who ? `<div class="md${cls ? " " + cls : ""}"><div class="md__fig"${who.art ? ` data-card="${cardId(who)}"` : ""}>${who.art ? `<img class="md__img" src="${esc(who.art)}" alt="">` : window.ORDO_HALL.figure(typeof fig === "string" ? { head: fig } : fig)}</div>
+  const medallion = (who, fig, text, cls) => window.ORDO_HALL && who ? `<div class="md${cls ? " " + cls : ""}"><div class="md__fig${who.art ? relCls(cardId(who)) : ""}"${who.art ? ` data-card="${cardId(who)}"` : ""}>${who.art ? relB(cardId(who)) : ""}${who.art ? `<img class="md__img" src="${esc(who.art)}" alt="">` : window.ORDO_HALL.figure(typeof fig === "string" ? { head: fig } : fig)}</div>
     <div class="md__txt"><div class="md__who">${esc(who.name)} · ${esc(who.title)}</div><p class="md__say">${esc(text)}</p></div></div>` : "";
   const fill = (tpl, o) => tpl.replace(/\{(\w+)\}/g, (_, k) => o[k] != null ? o[k] : "");
   function chronicler() {

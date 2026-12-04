@@ -2072,7 +2072,9 @@
     const gl = rarOk(m.rar) === "common" ? null : rarOk(m.rar);
     h.stage(m.who || "supreme", Object.assign({}, gl ? { glow: gl } : {}, art ? { scene: art } : {}));
     const pk = replay || isTestMo(m.id) ? null : picker("m:" + m.id, m.n);
-    const res = await h.runDialog({ n: m.n }, pk && pk.on);
+    /* 4.12.2026: перечитування з архіву — лише читання: вибори не міняють стосунків і прапорців удруге */
+    const strip = (ns) => (ns || []).map((x) => Object.assign({}, x, x.c ? { c: x.c.map((c) => { const o = Object.assign({}, c); delete o.ap; delete o.set; delete o.unset; delete o.if; if (o.n) o.n = strip(o.n); return o; }) } : {}));
+    const res = await h.runDialog({ n: replay ? strip(m.n) : m.n }, pk && pk.on);
     if (pk) pk.end(res);
     if (!replay && m.reward && !isTestMo(m.id) && !X.e["mo:" + m.id]) {
       const before = totalXP(), [xp, gold] = MO_REW[rarOk(m.rar)];
@@ -2085,6 +2087,24 @@
     /* 30.11.2026: сцена старту → Командор і цілі року (ENTRY_EARLY) — одразу після неї */
     if (!replay && m.then === "entry") { LS.set("ordo.k.entryGo", Date.now()); try { localStorage.removeItem("ordo.k.entryAsk"); } catch (e) {} setTimeout(() => document.dispatchEvent(new Event("visibilitychange")), 1200); }
     return res;
+  }
+  /* 4.12.2026: сюжетні арки — частини однієї історії (моменти писаря) зібрані в «Курсі» → «Історії на борту».
+     Момент: arc: "<id>"; опис арки — ARCS у вмісті або DROP.arcs { <id>: { t, done?, ids? } } (ids — частини, показані до появи поля arc).
+     Позначка лягає в сам архів (e.arc) і назва — в S.arcT, тож історія лишається зібраною, навіть коли писар прибере її з видачі */
+  const arcDefs = () => Object.assign({}, D().ARCS || {}, (DROP && DROP.arcs) || {});
+  function arcs() {
+    const A = arcDefs(), byId = {}; let ch = false;
+    Object.entries(A).forEach(([a, x]) => ((x && x.ids) || []).forEach((id) => { byId[id] = a; }));
+    allMoments().forEach((m) => { if (m && m.arc) byId[m.id] = m.arc; });
+    Object.values(S.arch || {}).forEach((e) => { const a = e.mid && byId[e.mid]; if (a && e.arc !== a) { e.arc = a; ch = true; } });
+    S.arcT = S.arcT || {}; Object.entries(A).forEach(([a, x]) => { if (!x || !x.t) return; const o = S.arcT[a] || {}; if (o.t !== x.t || !!o.done !== !!x.done) { S.arcT[a] = { t: x.t, done: !!x.done }; ch = true; } });
+    if (ch) saveS();
+    const out = {};
+    const SHORT = { supreme: "Командор", sobriety: "Кофі", temperance: "Кофі", gambling: "Хіро", nicotine: "Марта", purity: "Марта", dignity: "Вісс", silence: "Вісс", treasury: "Матеус", seneschal: "Матеус", chronicler: "Каллі", narrator: "Оповідач" };
+    Object.entries(S.arch || {}).forEach(([key, e]) => { if (!e.arc || !e.n) return; const id = archWho(e.as || e.who), w = whoOf(e.as || e.who) || {};
+      (out[e.arc] = out[e.arc] || []).push({ key, d: e.d, at: e.at || 0, who: SHORT[id] && !String(e.as || "").startsWith("g:") ? SHORT[id] : w.name || "", art: w.art || "", title: String(e.title || "").replace(/\*/g, ""), rar: e.rar || "common" }); });
+    return Object.entries(out).map(([id, ps]) => ({ id, t: (S.arcT[id] || {}).t || "Історія без назви", done: !!(S.arcT[id] || {}).done, parts: ps.sort((a, b) => a.at - b.at) }))
+      .sort((a, b) => b.parts[b.parts.length - 1].at - a.parts[a.parts.length - 1].at);
   }
   const replayArchive = (key) => { const e = (S.arch || {})[key]; if (!e) return null; return e.n ? playMoment({ id: key, mid: e.mid, who: e.as || e.who, rar: e.rar, n: e.n, art: e.art }, true) : null; };
   /* показане до появи архіву — теж в архів (з поточної видачі писаря) */
@@ -3308,7 +3328,7 @@
   }
   function shown() { settle(); render(); setTimeout(scenes, 700); }
 
-  window.ORDO_DAY = { init, writerState: () => writerState(), trainDays, orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, moveInfo: () => moveIdx(), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, openJournal, periodSteps, periodHands, periodMind, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
+  window.ORDO_DAY = { init, arcs, writerState: () => writerState(), trainDays, orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, moveInfo: () => moveIdx(), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, openJournal, periodSteps, periodHands, periodMind, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
     nextGym: (from) => nextMarked(from, (t) => isGym(t) && !CARDIO_RE.test(t.t || "")), nextCardio: (from) => nextMarked(from, (t) => CARDIO_RE.test(t.t || "")),
     rwAt: () => (X && X.rw && X.rw[RW_DAY]) || 0, rwAt2: () => (X && X.rw && X.rw[RW_DAY + ":2"]) || 0, purge, sleepMin: (k) => { const h = hDay(k) || {}; return h.sleepMin || (S.sleep[k] && S.sleep[k].min) || null; }, ranks: () => RANKS, openChron: (L) => { const c = chapterOf(L) || (D().CHRONICLE || [])[0]; if (c) openSheet("chron", c.n); }, trainDays, gymOpen, sessions, roughNight, nightKind: (k) => (S.night[k] || {}).kind || null, isFullDay: (k) => perfect(k),
     books: () => BK, bookStart: (t, pages, art) => { const nid = "b" + uid(); BK.list[nid] = { id: nid, t, pages: pages || null, from: 0, start: today(), mt: Date.now(), art: art || null }; BK.cur = nid; BK.curAt = Date.now(); saveBK(); render(); return nid; },

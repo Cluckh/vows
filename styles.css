@@ -2416,6 +2416,21 @@ body::after{opacity:.9;background-image:
 .sty-tl li::after{content:"";display:block;clear:both}
 .sty-view{position:fixed;inset:0;z-index:1200;background:rgba(2,4,10,.92);display:flex;align-items:center;justify-content:center;padding:16px;opacity:0;transition:opacity .3s;cursor:zoom-out}
 .sty-view.in{opacity:1}
+/* 4.12.2026: «Історії на борту» — сюжетні арки по частинах */
+.sty-arcs{margin-top:16px;display:flex;flex-direction:column;gap:8px}
+.sty-arcs__h{display:flex;align-items:center;gap:10px}
+.sty-arcs__h b{font-size:16px;color:var(--bone)}
+.sty-arc{border:1px solid rgba(143,208,255,.25);border-radius:14px;background:rgba(3,5,11,.45);padding:0 12px}
+.sty-arc summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:11px 0}
+.sty-arc summary::-webkit-details-marker{display:none}
+.sty-arc summary b{font-size:14.5px;color:var(--bone)}
+.sty-arc summary em{font-style:normal;font-family:var(--f-mono);font-size:10.5px;letter-spacing:.08em;color:var(--gold-2);white-space:nowrap}
+.sty-arc.is-done summary em{color:var(--ash)}
+.sty-arc ol{list-style:none;margin:0;padding:0 0 10px;display:flex;flex-direction:column;gap:6px}
+.sty-arc__p{width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:8px 10px;border-radius:10px;border:1px solid rgba(143,208,255,.15);background:rgba(143,208,255,.05);color:var(--bone);font:inherit;font-size:13.5px;line-height:1.35;cursor:pointer}
+.sty-arc__p img{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none}
+.sty-arc__p span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sty-arc__p i{font-style:normal;font-family:var(--f-mono);font-size:10px;letter-spacing:.08em;color:var(--ash)}
 .sty-view img{max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
 .sty-tl b{display:block;font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;color:var(--gold-2);font-weight:500}
 .sty-tl span{font-size:13px;color:var(--ash);line-height:1.4}
@@ -2504,3 +2519,18 @@ i.act{font-style:italic;color:var(--ash);font-family:var(--f-serif)}
 .hall__acts i.act{color:inherit;opacity:.85}
 /* 3.12.2026: формат «чат екіпажу» — рядки з нового рядка */
 .hall__say{white-space:pre-line}
+/* 4.12.2026: ставлення екіпажу до пілота — значок на портреті й табличці; холодні портрети блякнуть */
+.rel{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;background:#03050b;border:1px solid var(--rl,rgba(196,230,255,.35));font-style:normal;font-size:9px;line-height:1;color:var(--rl,rgba(196,230,255,.6));pointer-events:none}
+.rel::before{content:"•"}
+.rel--close{--rl:#ffcf6b;box-shadow:0 0 8px rgba(255,207,107,.55)}.rel--close::before{content:"♥"}
+.rel--warm{--rl:#f0b88a}.rel--warm::before{content:"♥"}
+.rel--even{--rl:rgba(196,230,255,.35)}
+.rel--cool{--rl:#9fc7e6}.rel--cool::before{content:"❄"}
+.rel--cold{--rl:#cfeaff;box-shadow:0 0 8px rgba(160,210,255,.5)}.rel--cold::before{content:"❄"}
+.oath__kp{position:relative}
+.oath__kp .rel{position:absolute;right:-5px;bottom:calc(50% - 20px);width:15px;height:15px;font-size:9px}
+.md__fig{position:relative}
+.md__fig .rel{position:absolute;right:0;bottom:0;z-index:2}
+.hall__plate b .rel{margin-left:7px;vertical-align:2px}
+.oath__kp.is-cool img,.md__fig.is-cool img{filter:saturate(.6)}
+.oath__kp.is-cold img,.md__fig.is-cold img{filter:saturate(.15) brightness(.85) hue-rotate(10deg)}

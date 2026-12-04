@@ -517,13 +517,15 @@
   let nbTimer = 0;
   async function nightScene() {
     const h = H(), t0 = today(), N = S.night[t0];
-    if (!h || (N && (N.done || Date.now() - (N.ts || 0) < 20 * 60e3))) return;
+    /* 4.12.2026: питання без відповіді (сцену змахнули чи перервав перезапуск) повертається при наступному відкритті; пауза — лише 20 хв посеред розмови або 2 хв після явного закриття */
+    if (!h || (N && (N.done || (N.kind && Date.now() - (N.ts || 0) < 20 * 60e3) || (N.shut && Date.now() - N.shut < 2 * 60e3)))) return;
     const giver = (N && N.keeper) || pick(NIGHT_KEEPERS());
     S.night[t0] = Object.assign(N || { at: hmNow() }, { keeper: giver, ts: Date.now() }); saveS();
     h.stage(giver);
-    if ((await h.say(pick(NL.open))) === "closed") return;
+    const shut = () => { S.night[t0].shut = Date.now(); saveS(); };
+    if ((await h.say(pick(NL.open))) === "closed") return shut();
     const i = await h.choose("Що тебе розбудило?", ["Повітряна тривога", "Тривога на душі", "Щось муляє", "Просто не спиться", "Нічого, засинаю"]);
-    if (i === "closed") return;
+    if (i === "closed") return shut();
     const kind = ["siren", "anx", "bug", "awake", "fine"][i]; S.night[t0].kind = kind; S.night[t0].ts = Date.now(); saveS();
     if (kind === "fine") { S.night[t0].done = 1; S.night[t0].end = hmNow(); saveS(); await h.say(pick(NL.bye)); if (h.isOpen()) h.close(); return; }
     if (kind === "siren") {                 // повітряна тривога: спершу укриття, потім — тіло, а не думки

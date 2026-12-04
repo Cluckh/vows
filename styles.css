@@ -2521,16 +2521,18 @@ i.act{font-style:italic;color:var(--ash);font-family:var(--f-serif)}
 .hall__say{white-space:pre-line}
 /* 4.12.2026: ставлення екіпажу до пілота — значок на портреті й табличці; холодні портрети блякнуть */
 .rel{display:inline-flex;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;background:#03050b;border:1px solid var(--rl,rgba(196,230,255,.35));font-style:normal;font-size:9px;line-height:1;color:var(--rl,rgba(196,230,255,.6));pointer-events:none}
-.rel::before{content:"•"}
-.rel--close{--rl:#ffcf6b;box-shadow:0 0 8px rgba(255,207,107,.55)}.rel--close::before{content:"♥"}
-.rel--warm{--rl:#f0b88a}.rel--warm::before{content:"♥"}
+.rel::before{content:"";display:block;width:62%;height:62%;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='5'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='5'/%3E%3C/svg%3E") center/contain no-repeat}
+.rel--close{--rl:#ffcf6b;box-shadow:0 0 8px rgba(255,207,107,.55)}
+.rel--warm{--rl:#f0b88a}
+.rel--close::before,.rel--warm::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 5.3 3.1 1.7-1.9 3.2-3.1 5.3-3.1 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.6 1.2 5.3 3.1 1.7-1.9 3.2-3.1 5.3-3.1 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z'/%3E%3C/svg%3E")}
 .rel--even{--rl:rgba(196,230,255,.35)}
-.rel--cool{--rl:#9fc7e6}.rel--cool::before{content:"❄"}
-.rel--cold{--rl:#cfeaff;box-shadow:0 0 8px rgba(160,210,255,.5)}.rel--cold::before{content:"❄"}
+.rel--cool{--rl:#9fc7e6}
+.rel--cold{--rl:#cfeaff;box-shadow:0 0 8px rgba(160,210,255,.5)}
+.rel--cool::before,.rel--cold::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5'/%3E%3C/svg%3E")}
 .oath__kp{position:relative}
 .oath__kp .rel{position:absolute;right:-5px;bottom:calc(50% - 20px);width:15px;height:15px;font-size:9px}
 .md__fig{position:relative}
 .md__fig .rel{position:absolute;right:0;bottom:0;z-index:2}
-.hall__plate b .rel{margin-left:7px;vertical-align:2px}
+.hall__plate b .rel{margin-left:7px;vertical-align:middle;position:relative;top:-2px;width:17px;height:17px}
 .oath__kp.is-cool img,.md__fig.is-cool img{filter:saturate(.6)}
 .oath__kp.is-cold img,.md__fig.is-cold img{filter:saturate(.15) brightness(.85) hue-rotate(10deg)}

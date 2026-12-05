@@ -261,7 +261,7 @@
       } else { f.innerHTML = key; void f.offsetWidth; requestAnimationFrame(() => f.classList.add("drawn")); }
     }
     curWho = entry(who.id) ? who.id : "";
-    $("hallPlate").innerHTML = `<b>${esc(who.name || k.name || "")}${relBadge(who.id)}${curWho ? `<i class="hall__info" aria-hidden="true">i</i>` : ""}</b><span>${esc(who.title || k.title || "")}</span>${(who.bio || k.bio) ? `<em>${esc(who.bio || k.bio)}</em>` : ""}`;
+    $("hallPlate").innerHTML = `${who.scene && art && who.id !== "letter" ? `<img class="hall__ava" src="${esc(art)}" alt="">` : ""}<b>${esc(who.name || k.name || "")}${relBadge(who.id)}${curWho ? `<i class="hall__info" aria-hidden="true">i</i>` : ""}</b><span>${esc(who.title || k.title || "")}</span>${(who.bio || k.bio) ? `<em>${esc(who.bio || k.bio)}</em>` : ""}`;
     hall.classList.toggle("hall--supreme", who.id === "supreme");
     let sc = hall.querySelector(".hall__scene");                                 // легендарна чи міфічна сцена — картина на весь фон, діалог поверх
     if (!sc) { sc = document.createElement("div"); sc.className = "hall__scene"; sc.setAttribute("aria-hidden", "true"); hall.insertBefore(sc, hall.querySelector(".hall__rays")); }

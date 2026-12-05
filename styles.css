@@ -2540,3 +2540,5 @@ i.act{font-style:italic;color:var(--ash);font-family:var(--f-serif)}
 .hall__say{overflow-y:auto;max-height:34vh;max-height:34dvh;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .hall--long{--box-res:min(600px,66vh);--box-res:min(600px,66dvh)}
 .hall--long .hall__say{font-size:16px;line-height:1.45;max-height:48vh;max-height:48dvh}
+/* 4.12.2026: сцена з картиною на весь фон — портрет мовця кружечком над іменем (сам портрет у сцені схований) */
+.hall__ava{display:block;width:64px;height:64px;margin:0 auto 6px;border-radius:50%;object-fit:cover;object-position:50% 18%;border:1.5px solid var(--gold-2);box-shadow:0 0 0 3px rgba(3,5,11,.65),0 8px 24px rgba(0,0,0,.6)}

@@ -2012,6 +2012,9 @@
       pages_gt: (v) => pagesOn(t0) > v, perfect_y: (v) => perfect(add(t0, -1)) === !!v,
       flag: (f) => !!(window.ORDO_CREW && window.ORDO_CREW.cond({ flag: f })), noflag: (f) => !!(window.ORDO_CREW && window.ORDO_CREW.cond({ noflag: f })),
       ap_gt: (o) => !!(window.ORDO_CREW && window.ORDO_CREW.cond({ ap_gt: o })), ap_lt: (o) => !!(window.ORDO_CREW && window.ORDO_CREW.cond({ ap_lt: o })),
+      /* 4.12.2026: стрік протоколу зараз — писар пише вночі, а зрив буває вдень: «завтра 10 діб» показуємо, лише якщо протокол досі тримається */
+      streak_gt: (o) => Object.entries(o || {}).every(([id, n]) => { const v = (D().VOWS || []).find((x) => x.id === id), A = API(); return !!(v && A.streak) && A.streak(v) > n; }),
+      streak_lt: (o) => Object.entries(o || {}).every(([id, n]) => { const v = (D().VOWS || []).find((x) => x.id === id), A = API(); return !!(v && A.streak) && A.streak(v) < n; }),
       gate_ok: (id) => { const g = window.ORDO_STORY && window.ORDO_STORY.gate ? window.ORDO_STORY.gate(id) : null; return !!(g && g.passed); },
       gate_no: (id) => { const g = window.ORDO_STORY && window.ORDO_STORY.gate ? window.ORDO_STORY.gate(id) : null; return !!(g && !g.passed); }
     };

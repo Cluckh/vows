@@ -6,7 +6,7 @@
 <title>Стала</title>
 <meta name="theme-color" content="#0a0b11">
 <meta name="robots" content="noindex,nofollow">
-<meta name="ordo-build" content="365" data-at="2026-12-07">
+<meta name="ordo-build" content="366" data-at="2026-12-07">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,8 +18,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/CormorantSC-700-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/EBGaramond-500i-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=145">
-<link rel="stylesheet" href="desk.css?v=11" media="(min-width:1100px)">
+<link rel="stylesheet" href="styles.css?v=146">
+<link rel="stylesheet" href="desk.css?v=12" media="(min-width:1100px)">
 </head>
 <body>
 <div class="scene" aria-hidden="true"><i class="scene__dusk"></i><i class="scene__night"></i></div>
@@ -333,7 +333,22 @@
   <div class="view is-on" id="vBoard" data-view="board">
     <div class="board" id="board">
       <header class="crest">
-        <button class="crest__btn" id="crestBtn" type="button" aria-label="Покликати Командора"><svg class="crest__sigil"><use href="#sigil"/></svg></button>
+        <button class="crest__btn" id="crestBtn" type="button" aria-label="Покликати Командора" title="Командор Сольвейг Ос">
+          <!-- 7.12.2026: Командор — у ядрі атома «Сталої»: орбіти позаду й попереду її портрета, тап — розмова, затиск — Тривожний протокол -->
+          <span class="crest__med">
+            <svg class="crest__orb crest__orb--back" viewBox="0 0 100 100" aria-hidden="true">
+              <defs><path id="cmOrb" d="M4 50 A46 15 0 1 0 96 50 A46 15 0 1 0 4 50"/><clipPath id="cmFront"><rect x="0" y="50" width="100" height="50"/></clipPath></defs>
+              <g class="crest__stars"><circle cx="50" cy="3" r="1"/><circle cx="83" cy="13" r=".8"/><circle cx="96" cy="40" r=".9"/><circle cx="17" cy="13" r=".8"/><circle cx="4" cy="40" r=".9"/><circle cx="90" cy="78" r=".7"/><circle cx="10" cy="78" r=".7"/></g>
+              <g class="crest__orbits"><use href="#cmOrb"/><use href="#cmOrb" transform="rotate(60 50 50)"/><use href="#cmOrb" transform="rotate(-60 50 50)"/></g>
+              <circle class="crest__core" cx="50" cy="50" r="7.5"/><circle class="crest__core2" cx="50" cy="50" r="3.2"/>
+            </svg>
+            <span class="crest__face" id="crestFace"></span>
+            <svg class="crest__orb crest__orb--front" viewBox="0 0 100 100" aria-hidden="true">
+              <g class="crest__orbits"><g clip-path="url(#cmFront)"><use href="#cmOrb"/></g><g transform="rotate(60 50 50)"><g clip-path="url(#cmFront)"><use href="#cmOrb"/></g></g><g transform="rotate(-60 50 50)"><g clip-path="url(#cmFront)"><use href="#cmOrb"/></g></g></g>
+              <g class="crest__el" id="crestEl"></g>
+            </svg>
+          </span>
+        </button>
         <div class="crest__title" id="crestTitle">СТАЛА</div>
         <div class="crest__sub" id="crestSub">експедиція · 2027</div>
         <svg class="crest__rule" viewBox="0 0 220 18" aria-hidden="true">
@@ -483,7 +498,7 @@
 
 <script src="sb.js?v=1"></script>
 <script src="cloud.js?v=10"></script>
-<script src="app.js?v=128"></script>
+<script src="app.js?v=129"></script>
 <script src="hall.js?v=39"></script>
 <script src="day.js?v=175"></script>
 <script src="treasury.js?v=23"></script>

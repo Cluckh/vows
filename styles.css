@@ -2584,3 +2584,39 @@ i.act{font-style:italic;color:var(--ash);font-family:var(--f-serif)}
 @keyframes lpFlash{0%{opacity:0;transform:scale(.15)}35%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.4)}}
 @keyframes lpX{from{opacity:0;transform:translateX(-50%) scale(.3)}to{opacity:1;transform:translateX(-50%) scale(1)}}
 @media (prefers-reduced-motion:reduce){.gd-leap *,.gd-leap img{animation:none!important}.lp-c--a{transform:translateX(-58px)}.lp-c--b{transform:translateX(58px)}.lp-l{opacity:.85}.lp-w line,.lp-f{opacity:0}}
+
+/* ===== 7.12.2026: Командор у ядрі атома — обличчя замість голого символу (тап — розмова, затиск — Тривожний протокол) ===== */
+.crest__btn{width:76px;height:76px;margin:0 auto 2px;background:none;border:0;border-radius:50%;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.crest__med{position:relative;display:block;width:100%;height:100%;transition:transform .25s var(--ease);pointer-events:none}
+.crest__orb{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.crest__orb .crest__orbits{fill:none;stroke:var(--gold);stroke-width:1.5;stroke-linecap:round}
+.crest__orb--back .crest__orbits{opacity:.42}
+.crest__orb--front .crest__orbits{stroke:var(--gold-2);stroke-width:1.25;opacity:.92}
+.crest__orb--back{filter:drop-shadow(0 0 10px rgba(77,163,255,.3));animation:sigilBreath 4.4s ease-in-out infinite}
+.crest__stars{fill:var(--gold-2);opacity:.7}
+.crest__core{fill:rgba(77,163,255,.18);stroke:var(--gold-2);stroke-width:1.6}
+.crest__core2{fill:var(--halo)}
+.crest__e{fill:var(--halo);filter:drop-shadow(0 0 2px #c4e6ff)}
+.crest__face{position:absolute;left:23%;top:23%;width:54%;height:54%;border-radius:50%;overflow:hidden;opacity:0;transform:scale(.7);
+  transition:opacity .6s var(--ease),transform .6s var(--ease),box-shadow .4s;background:#060b16;
+  box-shadow:0 0 0 1.5px color-mix(in srgb,var(--gold-2) 85%,transparent),0 0 14px 2px rgba(77,163,255,.35)}
+.crest__face img{position:absolute;left:-14%;top:-6%;width:128%;height:auto;display:block;-webkit-user-drag:none;user-select:none}
+.crest__med.has-face .crest__face{opacity:1;transform:none}
+.crest__med.has-face .crest__core,.crest__med.has-face .crest__core2{opacity:0}
+/* є що сказати — світиться обідок портрета кольором рідкості, а не вся кнопка */
+.crest__btn.has-news{animation:none;background:none}
+.crest__btn.has-news .crest__face{animation:faceNews 2.2s ease-in-out infinite}
+.crest__btn.has-news .crest__orb--front .crest__orbits{stroke:var(--rc)}
+@keyframes faceNews{0%,100%{box-shadow:0 0 0 1.5px var(--rc),0 0 10px 2px color-mix(in srgb,var(--rc) 60%,transparent)}50%{box-shadow:0 0 0 2px var(--rc),0 0 24px 7px color-mix(in srgb,var(--rc) 80%,transparent)}}
+/* затиск: атом наливається світлом і росте */
+.crest__btn.is-charging .crest__med{transform:scale(calc(1 + var(--p) * .12));filter:drop-shadow(0 0 calc(4px + var(--p) * 22px) rgba(196,230,255,calc(.4 + var(--p) * .6)))}
+.crest__btn.is-charging .crest__orbits{stroke:var(--halo)}
+.crest__btn:active .crest__med{transform:scale(.95)}
+.crest__btn.is-charging:active .crest__med{transform:scale(calc(1 + var(--p) * .12))}
+.crest__btn.is-loh .crest__orb--front .crest__orbits{stroke:var(--halo)}
+.crest__btn.is-loh .crest__face{box-shadow:0 0 0 1.5px var(--halo),0 0 16px 4px rgba(196,230,255,.5)}
+.crest__btn.is-cool .crest__face img{filter:saturate(.6)}
+.crest__btn.is-cold .crest__face img{filter:saturate(.15) brightness(.85) hue-rotate(10deg)}
+.crest__btn .rel{position:absolute;right:16px;bottom:15px;width:13px;height:13px;font-size:8px;z-index:2}
+@media (hover:hover){.crest__btn:hover .crest__face{box-shadow:0 0 0 1.5px var(--halo),0 0 18px 4px rgba(143,208,255,.5)}}
+@media (prefers-reduced-motion:reduce){.crest__orb--back,.crest__btn.has-news .crest__face{animation:none}}

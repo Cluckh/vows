@@ -569,6 +569,21 @@ window.ORDO_START = function () {
   const relB = (id) => (window.ORDO_CREW && window.ORDO_CREW.badge ? window.ORDO_CREW.badge(id) : "");
   const relCls = (id) => { const r = window.ORDO_CREW && window.ORDO_CREW.rel ? window.ORDO_CREW.rel(id) : null; return r && (r.cls === "cold" || r.cls === "cool") ? ` is-${r.cls}` : ""; };
   window.addEventListener("ordo-crew", () => { clearTimeout(window.__crewT); window.__crewT = setTimeout(() => { try { renderBoard(); } catch (e) {} }, 300); });
+  /* 7.12.2026: Командор має обличчя — портрет у ядрі атома (орбіти позаду й попереду), електрони кружляють; ставлення — значок, як в офіцерів.
+     Без арту — давнє ядро-сяйво (портрет просто не вставляється) */
+  function crestFace(cb) {
+    const K = (D.KEEPERS || {}).supreme, f = $("crestFace"), med = cb.querySelector(".crest__med"); if (!f || !med) return;
+    const src = K && K.art; med.classList.toggle("has-face", !!src);
+    if (src && f.dataset.src !== src) { f.dataset.src = src; f.innerHTML = `<img src="${src}" alt="" draggable="false">`; }
+    let rb = cb.querySelector(".rel"); const rh = relB("supreme");
+    if (rb) rb.remove(); if (rh) cb.insertAdjacentHTML("beforeend", rh);
+    if (reduce || cb.dataset.el) return; cb.dataset.el = "1";
+    const back = cb.querySelector(".crest__orb--back"), el = $("crestEl"); if (!back || !el) return;
+    const E = [[0, 7.5, 0], [60, 11, -3.1], [-60, 9.2, -6.4]];             // кут орбіти, оберт (с), зсув фази — три електрони не зустрічаються
+    const dot = ([a, d, o]) => `<circle class="crest__e" r="2.3"><animateMotion dur="${d}s" begin="${o}s" repeatCount="indefinite"><mpath href="#cmOrb"/></animateMotion></circle>`;
+    back.insertAdjacentHTML("beforeend", E.map((e) => `<g transform="rotate(${e[0]} 50 50)">${dot(e)}</g>`).join(""));
+    el.innerHTML = E.map((e) => `<g transform="rotate(${e[0]} 50 50)"><g clip-path="url(#cmFront)">${dot(e)}</g></g>`).join("");
+  }
   function renderBoard() {
     renderPledges();
     const ct = $("crestTitle"); if (ct) ct.textContent = D.APP_CONFIG.title;
@@ -578,7 +593,7 @@ window.ORDO_START = function () {
     ul.innerHTML = "";
     /* «є що сказати»: Командор і офіцери світяться кольором рідкості свого слова; тизер — рідкісна історія чи порада, торкнись */
     const DY = window.ORDO_DAY, nf = (id) => (DY && DY.newsFor ? DY.newsFor(id) : null);
-    const cb = $("crestBtn"); if (cb) { const n = nf("supreme"); cb.className = "crest__btn" + (n ? ` has-news rar-${n.rar}` : "") + (DY && DY.lohOn && DY.lohOn() ? " is-loh" : ""); }
+    const cb = $("crestBtn"); if (cb) { const n = nf("supreme"); cb.className = "crest__btn" + (n ? ` has-news rar-${n.rar}` : "") + (DY && DY.lohOn && DY.lohOn() ? " is-loh" : "") + relCls("supreme"); crestFace(cb); }
     let tz = $("teaser"); if (!tz) { tz = document.createElement("div"); tz.id = "teaser"; ul.parentNode.insertBefore(tz, ul); }
     tz.innerHTML = DY && DY.teaserHTML ? DY.teaserHTML("board") : ""; if (DY && DY.teaserDots) DY.teaserDots();
     D.VOWS.forEach((v) => {

@@ -112,3 +112,6 @@
 .oath:has(.oath__kp){padding-right:12px}
 .oath__kp{width:34px}
 .oath__kp .rel{right:-6px}
+/* 7.12.2026: Командор у ядрі атома — на ПК більший */
+.crest__btn{width:108px;height:108px}
+.crest__btn .rel{right:22px;bottom:19px;width:18px;height:18px}

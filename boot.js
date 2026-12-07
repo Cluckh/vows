@@ -559,7 +559,14 @@
       ${CL && CL.active() ? `<button class="btn btn--ghost" type="button" data-vt="resync">Звірити з базою — якщо числа на пристроях різні</button>` : ""}
       ${CL && CL.active() ? `<div class="vt-push"><span class="vt-st">«Швидкі команди» шлють події в базу: адреса й токен</span>
         <button class="btn btn--line" type="button" data-vt="ingurl">Скопіювати адресу</button><button class="btn btn--line" type="button" data-vt="ingtok">Скопіювати токен</button></div>` : token() ? `<button class="btn btn--ghost" type="button" data-vt="copytok">Токен для «Швидких команд»</button>` : ""}
-      <button class="btn btn--ghost" type="button" data-vt="close">Закрити</button>`;
+      <button class="btn btn--ghost" type="button" data-vt="close">Закрити</button>
+      ${buildHTML()}`;
+  }
+  /* 7.12.2026 (власник: «писати номер версії в замочку»): номер збірки = номер кешу sw.js; tools/dev/bump.sh піднімає обидва й ставить дату */
+  function buildHTML() {
+    const m = document.querySelector('meta[name="ordo-build"]'); if (!m) return "";
+    const n = m.getAttribute("content"), at = /^(\d{4})-(\d\d)-(\d\d)$/.exec(m.dataset.at || "");
+    return `<p class="vt-ver">«${esc(document.title || "Стала")}» · версія ${esc(n)}${at ? ` · ${+at[3]}.${at[2]}.${at[1]}` : ""}</p>`;
   }
   function openVault() {
     const m = $("vaultModal"); if (!m) return;

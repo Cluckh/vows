@@ -432,11 +432,21 @@
     box.appendChild(el); requestAnimationFrame(() => el.classList.add("show"));
     setTimeout(() => { el.classList.remove("show"); setTimeout(() => el.remove(), 600); }, 2600);
   }
-  function crewApply(c) {
+  /* 7.12.2026 (власник: «занадто часто події змінюють відношення, майже в кожному діалозі — має бути не так часто»). У діалогах:
+     1) якщо всі варіанти вузла дають тому самому однакове схвалення — це не вибір, а просто розмова: не рахуємо;
+     2) дрібне «+1» — не частіше ніж раз на AP_QUIET дні на персонажа (якщо за ці дні з ним уже щось зарахувалось — мовчимо).
+     Сильне (±2, ±3), будь-який мінус і виконані місії (day.js, без alts) рахуються завжди. */
+  const AP_QUIET = 3;
+  const dayNum = (s) => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(s || ""); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 864e5 : NaN; };
+  const apRecent = (C, w, d) => Object.values(C.log).some((e) => e && e.who === w && dayNum(d) - dayNum(e.d) < AP_QUIET);
+  function crewApply(c, alts) {
     if (!c || (!c.ap && !c.set && !c.unset)) return;
     const C = crewGet(), d = crewDay(), sign = [];
     if (c.ap) Object.entries(c.ap).forEach(([w, v]) => { v = Math.max(-3, Math.min(3, Math.round(+v || 0))); if (!v || !CREW_N[w]) return;
-      const key = `${d}:${w}:${crewHash(c.t)}`; if (C.log[key]) return; C.log[key] = { d, who: w, v, why: String(c.t || "").slice(0, 80) }; sign.push([w, v]); });
+      const key = `${d}:${w}:${crewHash(c.t)}`; if (C.log[key]) return;
+      if (alts && alts.length > 1 && alts.every((o) => Math.round(+((o.ap || {})[w]) || 0) === v)) return;
+      if (alts && v === 1 && apRecent(C, w, d)) return;
+      C.log[key] = { d, who: w, v, why: String(c.t || "").slice(0, 80) }; sign.push([w, v]); });
     const arr = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
     arr(c.set).forEach((f) => { if (f && !C.flags[f]) C.flags[f] = d; });
     arr(c.unset).forEach((f) => { if (f) C.flags[f] = null; });
@@ -467,7 +477,7 @@
         const i = await ask(node.s, cs.map((c) => c.t)); if (i === "closed") return false;
         const ch = cs[i];
         if (onPick) try { onPick(ch.t); } catch (e) {}
-        crewApply(ch);
+        crewApply(ch, cs);
         if (ch.r) { const r = await say(ch.r); if (r === "closed") return false; }
         if (Array.isArray(ch.n) && ch.n.length && (depth || 0) < 4 && !(await runDialog({ n: ch.n }, onPick, (depth || 0) + 1))) return false;
       } else { const r = await say(node.s); if (r === "closed") return false; }

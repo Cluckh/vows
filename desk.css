@@ -108,3 +108,7 @@
 #goalsBody>.sty-card.is-shut{display:block}
 #goalsBody>.sty-card>.gl-fold-h{grid-row:1}
 #goalsBody>.sty-card .sty-map{grid-row:2}#goalsBody>.sty-card .sty-tl{grid-row:3}#goalsBody>.sty-card .sty-gate{grid-row:2/span 2}
+/* 7.12.2026: значок ставлення (серце / сніжинка) на портреті офіцера вилазив за праву рамку картки й обрізався — даємо картці поле праворуч */
+.oath:has(.oath__kp){padding-right:12px}
+.oath__kp{width:34px}
+.oath__kp .rel{right:-6px}

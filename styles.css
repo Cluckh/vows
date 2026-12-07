@@ -2570,6 +2570,7 @@ i.act{font-style:italic;color:var(--ash);font-family:var(--f-serif)}
 .lp-f{opacity:0;transform-box:fill-box;transform-origin:center;animation:lpFlash .7s ease-out .72s both;pointer-events:none}
 .gd-leap__x{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);font-family:var(--f-display);font-size:30px;letter-spacing:.04em;color:var(--bone);
   text-shadow:0 0 14px var(--gold),0 0 30px color-mix(in srgb,var(--q-myth) 70%,transparent);animation:lpX .55s cubic-bezier(.34,1.6,.5,1) 1.55s both}
+.mx-demo{display:inline;padding:0;margin-left:4px;border:0;background:none;font:inherit;color:var(--gold-2);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 @keyframes lpImg{0%{opacity:0;transform:scale(1.18);filter:blur(4px) brightness(1.6)}55%{opacity:.5;filter:blur(1px) brightness(2)}100%{opacity:.78;transform:scale(1);filter:none}}
 @keyframes lpTw{0%,100%{opacity:.35}50%{opacity:1}}
 @keyframes lpWarp{0%{opacity:0;stroke-dashoffset:22}20%{opacity:1}100%{opacity:0;stroke-dashoffset:-180}}

@@ -650,7 +650,8 @@
         <button type="button" class="btn btn--gold" data-gd="close">${arg.relic ? "Подивитися реліквію" : "Забрати"}</button>`;
         if (arg.relic) reveals.unshift({ id: arg.relic, why: "З недільної контейнери" });
         return; }
-      if (arg.bless) el.innerHTML = `${grip}<div class="gs-kicker">Квантовий стрибок</div>${leapHTML()}<div class="sheet__title dy-sht">Кредити ×2</div><p class="dy-note dy-note--t">«${esc(arg.why)}» — флуктуація на користь корабля, нагорода подвоїлась: <b>+${fmtN(arg.g)}</b> кредитів понад звичне.</p><button type="button" class="btn btn--gold" data-gd="close">Дякую</button>`;
+      if (arg.bless && arg.demo) el.innerHTML = `${grip}<div class="gs-kicker">Квантовий стрибок · показ</div>${leapHTML()}<div class="sheet__title dy-sht">Кредити ×2</div><p class="dy-note dy-note--t">Так виглядатиме квантовий стрибок, коли він випаде (шанс 5 % на місію чи ідеальну добу). Це лише показ — кредити не нараховано.</p><button type="button" class="btn btn--gold" data-gd="close">Ясно</button>`;
+      else if (arg.bless) el.innerHTML = `${grip}<div class="gs-kicker">Квантовий стрибок</div>${leapHTML()}<div class="sheet__title dy-sht">Кредити ×2</div><p class="dy-note dy-note--t">«${esc(arg.why)}» — флуктуація на користь корабля, нагорода подвоїлась: <b>+${fmtN(arg.g)}</b> кредитів понад звичне.</p><button type="button" class="btn btn--gold" data-gd="close">Дякую</button>`;
       else if (arg.dup) el.innerHTML = `${grip}<div class="gs-kicker">Обладнання</div><div class="sheet__title dy-sht">${esc(relic(arg.id).n)} — уже є</div><p class="dy-note dy-note--t">Інтендант переплавив дублікат: <b>+${fmtN(arg.g)}</b> кредитів.</p><button type="button" class="btn btn--gold" data-gd="close">Добре</button>`;
       else { const r = relic(arg.id); el.innerHTML = `${grip}<div class="gs-kicker rl-k--${r.rar}">нове обладнання · ${RN[r.rar]}</div><div class="rl-big rl--${r.rar} is-new">${face(r, "rl-face")}</div>
         <div class="sheet__title dy-sht">${esc(r.n)}</div>${effects(r).map((b) => `<p class="rl-bonus">${esc(bonusText(b))}</p>`).join("")}<p class="dy-note dy-note--t rl-lore">${esc(r.lore)}</p>${arg.why ? `<p class="tr-at">${esc(arg.why)}</p>` : ""}
@@ -841,5 +842,8 @@
   const goldFor = (id) => { const x = ledger().find((y) => y.id === id); return x ? x.g + (G.bon["rb:" + id] || 0) + (G.bon["bl:" + id] || 0) : 0; };
   /* виведення на білу (будь-якого стану, крім скасованих) — щоб сторожа Гідності не питала про власний переказ «на білу картку» */
   const whiteOuts = () => Object.values(G.out).filter((o) => o.kind === "white" && o.st !== "cancel").map((o) => ({ amt: o.amt, at: o.at || 0 }));
+  /* показ сцени квантового стрибка без нарахування (7.12.2026): відкрий застосунок з #leap у кінці адреси */
+  if (location.hash === "#leap") { try { window.history.replaceState(null, "", location.pathname + location.search); } catch (e) {} reveals.unshift({ bless: true, demo: true }); setTimeout(nextReveal, 2500); }
+  document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-leapdemo]")) { e.stopPropagation(); show("reveal", { bless: true, demo: true }); fx("date"); } }, true);   // кнопка «Показати» в довіднику Трюму
   window.ORDO_GOLD = { _hist: history, want, stake, whiteOuts, artRetry, html, chip, tick, gear: (type) => bonusOf(type), elixir: (d) => !!(G.elix && G.elix[d]), balance, earned, reconcile, coin, can, use, tokens, unsealed, setUnsealed, srcLabel, srcShort, artName, artFor, gift, scene, goldFor, freeChest, chestUsed: (key) => !!G.proc["chest:" + key], chestOk, purge, tkIc, achArt, wantAch, whiteDone: () => Object.values(G.out).filter((o) => o.kind === "white" && o.st === "done" && live(o)).length, art: artKey, want };
 })();

@@ -1030,7 +1030,7 @@ window.ORDO_START = function () {
       ["Рідкість", "Звичайна · рідкісна · легендарна · міфічна · сингулярна (до 5 на рік, лише про цілий рік; одна сингулярна ціль року)."],
       ["Сюжетні місії", "Наприкінці кожного етапу — контрольна точка: виконай потрібну кількість (у грудні 3 з 5) — «Стала» летить далі; ні — етап затягується."]
     ];
-    return `<section class="st-sec mx"><div class="st-h">Як усе працює</div><dl class="mx-l">${M.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join("")}</dl></section>`;
+    return `<section class="st-sec mx"><div class="st-h">Як усе працює</div><dl class="mx-l">${M.map(([t, d]) => `<dt>${t}</dt><dd>${d}${t === "Квантовий стрибок" ? ` <button type="button" class="mx-demo" data-leapdemo>Показати ›</button>` : ""}</dd>`).join("")}</dl></section>`;
   }
   function renderStats() {
     const box = $("statsBody"); if (!box) return;

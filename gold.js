@@ -446,7 +446,7 @@
   const wantAch = (ids) => want(ids.map((id) => (pastAch(id) ? "ach0:" : "ach:") + id));
   const artName = (kind0, id) => { const kind = kind0 === "ach0" ? "ach" : S2K.has(kind0) ? "s2" + kind0 : kind0; let h = 2166136261; const av = ((window.ORDO_DATA || {}).ART_V || {})[kind0 + ":" + id], s = kind + ":" + id + (av ? "#" + av : ""); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16).padStart(8, "0"); };
   let artBusy = false;
-  const SCENES = ["chest", "chestc", "shop", "treasury", "levelup", "night", "weekchest", "fp", "fpx"];     // seal / sealx — ціла й розбита пломба присяги (з 24.11)
+  const SCENES = ["chest", "chestc", "shop", "treasury", "levelup", "night", "weekchest", "fp", "fpx", "leap"];     // seal / sealx — ціла й розбита пломба присяги (з 24.11)
   const scene = (n) => ART["scene:" + n] || null;
   /* звідки арти: з бази (Storage, з 20.11.2026); без входу в базу — зашифровані файли приватного сховища на GitHub, як раніше */
   const CLA = () => window.ORDO_CLOUD && window.ORDO_CLOUD.active() && window.ORDO_CLOUD.artBlob ? window.ORDO_CLOUD : null;
@@ -472,6 +472,7 @@
     const notify = () => {
       const A = API(); if (want.some(([k]) => k !== "relic" && k !== "scene") && A.tab && A.tab() === "stats" && A.renderStats) A.renderStats(); try { window.dispatchEvent(new Event("ordo-art")); } catch (e) {}
       if (el && el.classList.contains("open") && mode === "shop") render("shop");
+      { const lp = el && el.classList.contains("open") && el.querySelector(".gd-leap:not(.has-art)"); if (lp && scene("leap")) { lp.classList.add("has-art"); lp.insertAdjacentHTML("afterbegin", `<img src="${scene("leap")}" alt="">`); } }
       swapFaces(); refreshViews(); if (el && el.classList.contains("open") && mode === "relic") { const t = el.querySelector("[data-rleq]"); if (t) render("relic", t.dataset.rleq); }
     };
     try {
@@ -649,12 +650,24 @@
         <button type="button" class="btn btn--gold" data-gd="close">${arg.relic ? "Подивитися реліквію" : "Забрати"}</button>`;
         if (arg.relic) reveals.unshift({ id: arg.relic, why: "З недільної контейнери" });
         return; }
-      if (arg.bless) el.innerHTML = `${grip}<div class="gs-kicker">Квантовий стрибок</div><div class="gd-bless">✦</div><div class="sheet__title dy-sht">Кредити ×2</div><p class="dy-note dy-note--t">«${esc(arg.why)}» — флуктуація на користь корабля, нагорода подвоїлась: <b>+${fmtN(arg.g)}</b> кредитів понад звичне.</p><button type="button" class="btn btn--gold" data-gd="close">Дякую</button>`;
+      if (arg.bless) el.innerHTML = `${grip}<div class="gs-kicker">Квантовий стрибок</div>${leapHTML()}<div class="sheet__title dy-sht">Кредити ×2</div><p class="dy-note dy-note--t">«${esc(arg.why)}» — флуктуація на користь корабля, нагорода подвоїлась: <b>+${fmtN(arg.g)}</b> кредитів понад звичне.</p><button type="button" class="btn btn--gold" data-gd="close">Дякую</button>`;
       else if (arg.dup) el.innerHTML = `${grip}<div class="gs-kicker">Обладнання</div><div class="sheet__title dy-sht">${esc(relic(arg.id).n)} — уже є</div><p class="dy-note dy-note--t">Інтендант переплавив дублікат: <b>+${fmtN(arg.g)}</b> кредитів.</p><button type="button" class="btn btn--gold" data-gd="close">Добре</button>`;
       else { const r = relic(arg.id); el.innerHTML = `${grip}<div class="gs-kicker rl-k--${r.rar}">нове обладнання · ${RN[r.rar]}</div><div class="rl-big rl--${r.rar} is-new">${face(r, "rl-face")}</div>
         <div class="sheet__title dy-sht">${esc(r.n)}</div>${effects(r).map((b) => `<p class="rl-bonus">${esc(bonusText(b))}</p>`).join("")}<p class="dy-note dy-note--t rl-lore">${esc(r.lore)}</p>${arg.why ? `<p class="tr-at">${esc(arg.why)}</p>` : ""}
         <p class="dy-note">${G.eq.includes(r.id) ? "Слот був порожній — уже на тобі." : `Слот «${esc(((SLOTS().find((x) => x.id === slotOf(r)) || {}).n || "").toLowerCase())}» зайнятий — замінити можна у Трюму.`}</p><button type="button" class="btn btn--gold" data-gd="close">Прийняти</button>`; }
     }
+  }
+  /* квантовий стрибок (7.12.2026): замість ромбика — сцена. Корабель «мерехтить» у варп-лініях, спалах — і кредит розщеплюється на два
+     заплутані (гойдаються в протифазі, між ними хвиля). Тло — арт scene:leap (Gemini), без нього — глибокий космос */
+  function leapHTML() {
+    const C = (c) => `<g class="lp-c ${c}"><g class="lp-cb"><circle class="lp-cg" r="34"/><circle r="22"/><circle r="14.3"/><path d="M0-7.7v15.4M-5.5 0h11"/></g></g>`;
+    const W = Array.from({ length: 18 }, (_, i) => { const a = i * 20 + (i % 3) * 7, r = Math.PI / 180, r0 = 26 + (i % 4) * 9, r1 = 150 + (i % 5) * 14;
+      return `<line x1="${(160 + Math.cos(a * r) * r0).toFixed(1)}" y1="${(100 + Math.sin(a * r) * r0).toFixed(1)}" x2="${(160 + Math.cos(a * r) * r1).toFixed(1)}" y2="${(100 + Math.sin(a * r) * r1).toFixed(1)}" style="animation-delay:${(i % 6) * 0.05}s"/>`; }).join("");
+    const S = Array.from({ length: 26 }, (_, i) => `<circle cx="${(i * 97) % 320}" cy="${(i * 61 + 17) % 200}" r="${i % 5 ? 0.7 : 1.2}" style="animation-delay:${(i % 7) * 0.4}s"/>`).join("");
+    return `<div class="gd-leap${scene("leap") ? " has-art" : ""}" aria-hidden="true">${scene("leap") ? `<img src="${scene("leap")}" alt="">` : ""}
+      <svg viewBox="0 0 320 200" preserveAspectRatio="xMidYMid slice"><defs><radialGradient id="lpFl"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#8fd0ff" stop-opacity=".8"/><stop offset="1" stop-color="#4da3ff" stop-opacity="0"/></radialGradient></defs>
+        <g class="lp-st">${S}</g><g class="lp-w">${W}</g><g class="lp-r"><circle cx="160" cy="100" r="30"/><circle cx="160" cy="100" r="30"/><circle cx="160" cy="100" r="30"/></g>
+        <path class="lp-l" d="M127 100c8-10 14-10 22 0s14 10 22 0 14-10 22 0"/><g transform="translate(160 100)">${C("lp-c--b")}${C("lp-c--a")}</g><circle class="lp-f" cx="160" cy="100" r="130" fill="url(#lpFl)"/></svg><b class="gd-leap__x">×2</b></div>`;
   }
   const LR = { common: "звичайна", rare: "рідкісна", legend: "легендарна", myth: "міфічна", sing: "сингулярна" };
   const lootRar = (L) => L.kind === "relic" ? (relic(L.id) || {}).rar || "rare" : L.jack ? "myth" : L.kind === "token" ? "rare" : L.g >= 250 ? "legend" : L.g >= 150 ? "rare" : "common";

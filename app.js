@@ -2466,7 +2466,7 @@ window.ORDO_START = function () {
       { tab: "treasury", box: "#treasuryBody > section", mode: "sec", sub: ":scope > .st-h--sub" },
       { tab: "stats", box: "#statsBody > .dy-glory", mode: "run", head: ":scope > .st-h" },
       { tab: "stats", box: "#statsBody", mode: "run", head: ":scope > .st-h, :scope > .st-month", stop: "section, .md, .lb-open, .st-seg" },
-      { tab: "day", box: "#dayBody section.dy-sec", mode: "sec" }
+      { tab: "day", box: "#dayBody section.dy-sec:not(.dy-qsec)", mode: "sec" }      // квести згортаються своєю кнопкою (ordo.k.qOpen)
     ];
     const ST = () => LS.get("ordo.k.fold", {}) || {};
     const norm = (t) => (t || "").toLowerCase().replace(/[^a-zа-яіїєґ']+/g, " ").trim().split(" ").slice(0, 3).join(" ");
@@ -2476,13 +2476,16 @@ window.ORDO_START = function () {
       const out = []; for (let n = h.nextElementSibling; n; n = n.nextElementSibling) { if ((r.head && n.matches(bare(r.head))) || (r.sub && n.matches(bare(r.sub))) || (r.stop && n.matches(r.stop))) break; out.push(n); }
       return out;
     }
+    /* 7.12.2026: кожен блок — свій ключ. Раніше квести й «Справи дня» мали спільний «day:dy-sec» (перший клас секції),
+       і згортання квестів ховало справи. Тепер загальні класи (st-sec, dy-sec) не беруться, а збіг ключів за один прохід дістає «#2», «#3» */
     function apply() {
-      const S = ST();
+      const S = ST(), used = new Set();
+      const uniq = (id) => { let u = id; for (let i = 2; used.has(u); i++) u = id + "#" + i; used.add(u); return u; };
       RULES.forEach((r) => document.querySelectorAll(r.box).forEach((box) => {
         const heads = [];
-        if (r.mode === "sec") { const h = box.firstElementChild; if (h) heads.push({ h, id: r.tab + ":" + ([...box.classList].find((c) => !/^(st-sec|is-)/.test(c)) || norm(h.textContent)), all: [...box.children].slice(1) });
-          if (r.sub) box.querySelectorAll(r.sub).forEach((h) => { if (h !== box.firstElementChild) heads.push({ h, id: r.tab + ":" + norm(h.textContent), all: runOf(h, r) }); }); }
-        else box.querySelectorAll(r.head).forEach((h) => heads.push({ h, id: r.tab + ":" + (h.classList.contains("st-month") ? "протоколи періоду" : norm(h.textContent)), all: runOf(h, r) }));
+        if (r.mode === "sec") { const h = box.firstElementChild; if (h) heads.push({ h, id: uniq(r.tab + ":" + ([...box.classList].find((c) => !/^(st-sec|dy-sec|is-)/.test(c)) || norm(h.textContent))), all: [...box.children].slice(1) });
+          if (r.sub) box.querySelectorAll(r.sub).forEach((h) => { if (h !== box.firstElementChild) heads.push({ h, id: uniq(r.tab + ":" + norm(h.textContent)), all: runOf(h, r) }); }); }
+        else box.querySelectorAll(r.head).forEach((h) => heads.push({ h, id: uniq(r.tab + ":" + (h.classList.contains("st-month") ? "протоколи періоду" : norm(h.textContent))), all: runOf(h, r) }));
         heads.forEach(({ h, id, all }) => { if (!all.length) return; const sh = id in S ? !!S[id] : id === "treasury:mx"; h.classList.add("fold-h"); h.classList.toggle("is-shut", sh); h.dataset.foldId = id; h._fold = all; });
         /* сховане — об'єднання всіх згорнутих (секція й підвідрізки) */
         const hid = new Set(); heads.forEach(({ h }) => { if (h.classList.contains("is-shut") && h._fold) h._fold.forEach((x) => hid.add(x)); });

@@ -467,14 +467,21 @@
     if (CL) await CL.pushSub(pushDev(), { off: true });
     LS.del("ordo.k.push");
   }
-  /* адреса пушів інколи змінюється — тихо оновлюємо її в сховищі */
-  async function pushRefresh() {
-    if (!pushOn()) return;
-    if (!cloudActive()) return;
+  /* адреса пушів інколи змінюється — тихо оновлюємо її в сховищі.
+     8.12.2026: разом з адресою їде прогноз віх (diag.next), за яким глашатай шле «завтра 10 діб». Раніше оновлення
+     вимагало ordo.k.push у цьому сховищі й бази вже за 4 с (схоже, на телефоні одне з двох не справджувалось) — і прогноз застряг на 30.11 (5–8.12 ішли вісті про віхи протоколів,
+     що давно впали). Тепер: досить дозволу й живої підписки; база не готова — пробуємо ще; і щоразу, як корабель на екрані (≤ раз на 5 хв) */
+  let pushTry = 0;
+  async function pushRefresh(n = 0, quiet = false) {
+    if (!pushCan() || Notification.permission !== "granted") return;
+    if (!cloudActive()) { if (n < 6 && !quiet) setTimeout(() => pushRefresh(n + 1), 10e3); return; }
+    if (quiet && Date.now() - pushTry < 5 * 60e3) return;
+    pushTry = Date.now();
     const cl = "db";
-    try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); const was = LS.get("ordo.k.push", {});
-      /* перший запуск після переїзду на базу — адресу кладемо в базу, навіть якщо вона та сама */
-      if (sub && (sub.endpoint !== was.ep || JSON.stringify(await diag()) !== was.dg || (was.to || "gh") !== cl)) { await pushSave(sub); LS.set("ordo.k.push", Object.assign(LS.get("ordo.k.push", {}), { to: cl })); } } catch (e) {}
+    try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); const was = LS.get("ordo.k.push", null) || {};
+      /* перший запуск після переїзду на базу — адресу кладемо в базу, навіть якщо вона та сама; прогноз старший за 6 год — теж */
+      if (sub && (sub.endpoint !== was.ep || JSON.stringify(await diag()) !== was.dg || (was.to || "gh") !== cl || Date.now() - (was.at || 0) > 6 * 3600e3)) {
+        await pushSave(sub); LS.set("ordo.k.push", Object.assign(LS.get("ordo.k.push", {}), { to: cl })); } } catch (e) { pushTry = 0; }
   }
   /* капсула вістей: глашатай кладе кожну вість у push/inbox.json — корабель сам її забирає при відкритті.
      Не залежить від того, чи iOS передав виклик зі сповіщення */
@@ -666,8 +673,9 @@
     window.ORDO_DATA = data;
     if (typeof window.ORDO_START === "function") window.ORDO_START();
     const vb = $("vaultBtn"); if (vb) vb.addEventListener("click", openVault);
-    wireVault(); status(); setTimeout(pushRefresh, 4000); setTimeout(checkInbox, 1200);
-    setInterval(() => { if (!document.hidden) syncNow("now"); }, 5 * 60e3);           // резервна копія (сама вирішує, чи вже час)
+    wireVault(); status(); setTimeout(() => pushRefresh(), 4000); setTimeout(checkInbox, 1200);
+    setInterval(() => { if (!document.hidden) { syncNow("now"); pushRefresh(0, true); } }, 5 * 60e3);           // резервна копія (сама вирішує, чи вже час) + свіжий прогноз віх
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => pushRefresh(0, true), 3000); });
     /* будь-який запис даних корабля — за ~0,35 с він уже їде в базу, а звідти на інші пристрої */
     const set0 = Storage.prototype.setItem;
     Storage.prototype.setItem = function (k, v) {
@@ -693,7 +701,7 @@
   async function sealObj(obj) { const raw = LS.get(K.content, null); if (!raw) return null; const box = await seal(unb64(raw), JSON.stringify(obj)); return { v: 1, alg: "AES-256-GCM", iv: box.iv, ct: box.ct }; }
   async function unsealObj(box) { const raw = LS.get(K.content, null); if (!raw || !box || !box.ct) return null; return JSON.parse(await open(unb64(raw), box)); }
   /* сцени (події, моменти, квести) чекають, поки синхронізація не скаже, що вже бачено на іншому пристрої */
-  window.ORDO_VAULT = { callKey, callShown, fresh, hold: () => reloadPending, backupNow, syncNow, open: openVault, pushDiag: () => setTimeout(pushRefresh, 1500), readSealed, seal: sealObj, unseal: unsealObj };
+  window.ORDO_VAULT = { callKey, callShown, fresh, hold: () => reloadPending, backupNow, syncNow, open: openVault, pushDiag: () => setTimeout(() => pushRefresh(), 1500), readSealed, seal: sealObj, unseal: unsealObj };
 
   /* пристрій ще жодного разу не входив у базу (новий чи очищений браузер) — не стартуємо порожній корабель (вітальний сценарій «Цілі на рік»
      поверх справжніх даних); спершу вхід у базу, після нього — перезапуск. «Без бази» — лише свідомо, дрібним посиланням */

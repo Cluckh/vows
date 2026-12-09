@@ -608,6 +608,7 @@
     for (;;) {
       const opts = [];
       if (k.proto) opts.push(["proto", MN.proto]);
+      if (vowId === "gambling" && pokerStats()) opts.push(["poker", "Розбери мою гру"]);
       if (lifeNext(k)) opts.push(["life", MN.life]);
       /* 1.12.2026 (власник: «забагато пунктів»): «Поговорімо» — одна кнопка на розмову, історію чи «що дає стрік», по черзі навмання; «Ще слово» — прибрано */
       if ((k.talks && k.talks.length) || (k.tales && k.tales.length) || (k.gains && k.gains.length)) opts.push(["chat", MN.talk]);
@@ -622,6 +623,7 @@
       if (what === "chat") { const pool = [].concat(k.talks && k.talks.length ? ["talk", "talk"] : [], k.tales && k.tales.length ? ["tale", "tale"] : [], k.gains && k.gains.length ? ["gain"] : []); chat = pool[Math.floor(Math.random() * pool.length)] || "talk"; }
       if (chat === "gain") ok = await tellGain(v, k);
       if (what === "proto") ok = await protoTalk(v, k);
+      if (what === "poker") ok = await pokerTalk();
       if (what === "life") { if (!(await coldRefuse(vowId))) { ok = await lifeTalk(k); if (ok) show({ id: vowId, icon: v.icon }); } }
       if (chat === "tale") ok = await runDialog(fresh("tale." + vowId, k.tales, 3).v);
       if (chat === "talk") ok = await runDialog(fresh("talk." + vowId, k.talks, 3).v);
@@ -629,6 +631,43 @@
       if (!ok) return;
       if ((chat === "tale" || chat === "talk") && Math.random() < 0.08) await keeperChest(vowId, k);   // зрідка після історії — контейнер від офіцера (не частіше разу на день)
     }
+  }
+  /* 9.12.2026 (Каллі, ядро; побажання з доповіді 8.12): «Розбери мою гру» — Хіро розбирає сесії HM3 за 30 діб (Зум):
+     час доби, довжина сесії, перша й наступні, сесія після мінуса, стоп-лос, стиль у плюсові й мінусові дні. Лише показ — нічого не пише */
+  function pokerStats() {
+    const DY = window.ORDO_DAY, P = DY && DY.pokerDays ? DY.pokerDays() : {}, A = API(), t0 = A.todayKey ? A.todayKey() : new Date().toISOString().slice(0, 10);
+    const from = new Date(Date.parse(t0 + "T12:00:00Z") - 30 * 864e5).toISOString().slice(0, 10);
+    const days = Object.keys(P).filter((d) => d >= from && P[d] && P[d].hands).sort().map((d) => Object.assign({ d }, P[d])), S = [];
+    days.forEach((x) => (x.sess || []).filter((s) => s && s.h).sort((a, b) => (String(a.s) < String(b.s) ? -1 : 1))
+      .forEach((s, i, L) => S.push({ h: s.h, m: s.m || 0, bb: +s.bb || 0, hr: parseInt(String(s.s || "0"), 10) || 0, i, prev: i ? +L[i - 1].bb || 0 : null })));
+    if (S.length < 3) return null;
+    const g = (L) => { const h = L.reduce((a, s) => a + s.h, 0), bb = L.reduce((a, s) => a + s.bb, 0); return { n: L.length, h, r: h ? (bb / h) * 100 : null }; };
+    const w = (L, f) => { const h = L.reduce((a, x) => a + (x[f] != null ? x.hands : 0), 0); return h ? L.reduce((a, x) => a + (x[f] != null ? x[f] * x.hands : 0), 0) / h : null; };
+    const st = (L) => ({ vpip: w(L, "vpip"), pfr: w(L, "pfr"), wtsd: w(L, "wtsd"), wsd: w(L, "wsd") });
+    const all = g(S), mins = S.reduce((a, s) => a + s.m, 0);
+    return { days: days.length, all, hph: mins ? Math.round((all.h / mins) * 60) : null, ci: all.h ? 196 / Math.sqrt(all.h / 100) : null,
+      tod: [["ранок", g(S.filter((s) => s.hr < 12))], ["день", g(S.filter((s) => s.hr >= 12 && s.hr < 18))], ["вечір", g(S.filter((s) => s.hr >= 18))]],
+      short: g(S.filter((s) => s.m < 20)), long: g(S.filter((s) => s.m >= 20)), first: g(S.filter((s) => !s.i)), later: g(S.filter((s) => s.i)),
+      afterLoss: g(S.filter((s) => s.prev != null && s.prev <= -100)), deep: S.filter((s) => s.bb <= -300).length,
+      up: st(days.filter((x) => (x.bb || 0) >= 0)), down: st(days.filter((x) => (x.bb || 0) < 0)), stat: st(days) };
+  }
+  async function pokerTalk() {
+    const P = pokerStats(); if (!P) return true;
+    const r = (x) => (x == null ? "—" : (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toFixed(1)), n = (x) => Math.round(x).toLocaleString("uk-UA"), b = (G) => (G.h ? `${r(G.r)} (${n(G.h)} р.)` : "—");
+    const p1 = (x) => (x == null ? "—" : x.toFixed(1)), lines = [], pl = (k, a) => { const m = k % 10, h = k % 100; return a[m === 1 && h !== 11 ? 0 : m >= 2 && m <= 4 && (h < 12 || h > 14) ? 1 : 2]; };
+    lines.push(`*Хіро відкриває зошит і поправляє окуляри.* ${P.days} ${API().daysWord ? API().daysWord(P.days) : "днів"} за столом, ${P.all.n} ${pl(P.all.n, ["сесія", "сесії", "сесій"])}, ${n(P.all.h)} ${pl(P.all.h, ["роздача", "роздачі", "роздач"])}: ${r(P.all.r)} bb/100.${P.hph ? ` Темп — ${n(P.hph)} ${pl(P.hph, ["роздача", "роздачі", "роздач"])} на годину, це Зум.` : ""} Похибка на такій вибірці — ±${Math.round(P.ci)} bb/100. Тож усе далі — гіпотези, не вирок.`);
+    lines.push(`Час доби: ${P.tod.map(([t, G]) => `${t} ${b(G)}`).join(" · ")}.`);
+    lines.push(`Сесії до 20 хв — ${b(P.short)}, довші — ${b(P.long)}. Перша сесія дня — ${b(P.first)}, наступні — ${b(P.later)}.`);
+    lines.push(P.afterLoss.n ? `Сесія одразу після мінуса від 100 bb: ${P.afterLoss.n} ${pl(P.afterLoss.n, ["раз", "рази", "разів"])}, ${b(P.afterLoss)}.${P.deep ? ` Глибше −300 bb — ${P.deep} ${pl(P.deep, ["сесія", "сесії", "сесій"])}.` : " Жодна не пішла глибше −300 bb."}`
+      : `Після мінусових сесій ти поки не сідав одразу знову — даних нема, і це добрі новини.${P.deep ? ` Глибше −300 bb — ${P.deep}.` : ""}`);
+    const gap = (S) => (S.vpip != null && S.pfr != null ? S.vpip - S.pfr : null), gu = gap(P.up), gd = gap(P.down);
+    lines.push(`VPIP/PFR — ${p1(P.stat.vpip)}/${p1(P.stat.pfr)}, WTSD ${p1(P.stat.wtsd)} %, W$SD ${p1(P.stat.wsd)} %. У плюсові дні розрив VPIP−PFR ${p1(gu)}, у мінусові — ${p1(gd)}.${gu != null && gd != null && gd - gu >= 2 ? " У мінусові дні ти частіше заходиш колом. Пасивність дорожча за агресію." : ""}`);
+    const B = [["ранок", P.tod[0][1]], ["день", P.tod[1][1]], ["вечір", P.tod[2][1]], ["короткі сесії", P.short], ["довгі сесії", P.long], ["перша сесія дня", P.first], ["наступні сесії", P.later], ["сесія після мінуса", P.afterLoss]]
+      .filter(([, G]) => G.h >= 800).sort((x, y) => x[1].r - y[1].r);
+    if (B.length >= 2) { const lo = B[0], hi = B[B.length - 1], ci = 196 * Math.sqrt(100 / lo[1].h + 100 / hi[1].h), d = hi[1].r - lo[1].r;
+      lines.push(`Найсильніше місце — ${hi[0]} (${r(hi[1].r)}), найслабше — ${lo[0]} (${r(lo[1].r)}). ${d > ci ? "Різниця більша за похибку — це вже схоже на закономірність. Варто перевірити ще тиждень." : "Різниця поки в межах дисперсії. Я записую, але висновків не роблю — і тобі не раджу."}`); }
+    for (const t of lines) if ((await say(t)) === "closed") return false;
+    return true;
   }
   /* 30.11.2026: «мій протокол» — офіцер про свій протокол і живий коментар до прогресу; «розкажи про себе» — розділи життя (відкривають досьє) */
   const fillT = (t, o) => String(t || "").replace(/\{(\w+)\}/g, (_, x) => (o[x] != null ? o[x] : ""));

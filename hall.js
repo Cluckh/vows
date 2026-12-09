@@ -246,8 +246,9 @@
     const k = who.id === "supreme" ? K.supreme : who.id === "seneschal" ? D().SENESCHAL : K[who.id];
     return k ? (full ? k.artFull : k.art) || null : null;
   }
+  let lastWho = null;
   function show(who) {
-    build();
+    build(); lastWho = who;
     const k = (D().KEEPERS || {})[who.id] || {};
     const art = artOf(who, who.kind === "full");
     const f = $("hallFig");
@@ -378,8 +379,51 @@
       typing = () => { clearInterval(t); fin(); typing = null; res(); };
     });
   }
+  /* 9.12.2026 (власник: «коли розмови на кілька осіб — краще показувати портрет і репліку, бо списком як в сценарії не сприймається»).
+     Текст, де кілька рядків «Ім'я: репліка» від двох і більше членів екіпажу (чат «Стала-екіпаж», перепалка), граємо по репліці:
+     портрет і табличка того, хто говорить, торкання — наступний. Рядки підряд від одного — одна репліка; невідоме ім'я (Нуль-Три) —
+     лишається в репліці попереднього; рядки перед першою реплікою (назва чату) — курсивом над нею. Після чату — знову той, хто вів сцену. */
+  function chatWho() {
+    const m = {}; Object.entries(CREW_N).forEach(([w, n]) => { m[n.toLowerCase()] = w; });
+    m["сольвейг"] = "sol"; m["командорка"] = "sol";
+    Object.entries(D().GUESTS || {}).forEach(([id, g]) => { const n = String((g && g.name) || "").trim(); if (n) { m[n.toLowerCase()] = "g:" + id; m[n.split(/\s+/)[0].toLowerCase()] = m[n.split(/\s+/)[0].toLowerCase()] || "g:" + id; } });
+    return m;
+  }
+  function chatBeats(text) {
+    const lines = String(text || "").split("\n"); if (lines.length < 2) return null;
+    const W = chatWho(), out = [], head = [];
+    for (const ln of lines) {
+      const m = /^\s*([\p{Lu}][\p{L}'’\-]*(?: [\p{L}'’\-]+)?)\s*:\s*(.+)$/u.exec(ln), w = m && W[m[1].toLowerCase()];
+      if (w) { const last = out[out.length - 1]; if (last && last.w === w) last.t += "\n" + m[2]; else out.push({ w, t: m[2] }); }
+      else if (out.length) out[out.length - 1].t += "\n" + ln;
+      else if (ln.trim()) head.push(ln.trim());
+    }
+    if (out.length < 2 || new Set(out.map((x) => x.w)).size < 2) return null;
+    if (head.length) out[0].t = head.map((h) => (/\*/.test(h) ? h : `*${h}*`)).join("\n") + "\n" + out[0].t;
+    return out;
+  }
+  async function chatPlay(beats, last) {         // усі репліки, крім останньої; останню віддає назад — її скаже say чи ask
+    const back = lastWho;
+    for (let i = 0; i < beats.length - (last ? 1 : 0); i++) {
+      if (!isOpen()) return { r: "closed", back };
+      show(Object.assign(stageWho(beats[i].w), back && back.scene ? { scene: back.scene } : {}));
+      const r = await say1(beats[i].t); if (r === "closed") return { r, back };
+    }
+    if (last && isOpen()) show(Object.assign(stageWho(beats[beats.length - 1].w), back && back.scene ? { scene: back.scene } : {}));
+    return { r: "next", back };
+  }
+  const restore = (back) => { if (back && isOpen()) { $("hallSay").textContent = ""; show(back); } };   // репліку чату не лишаємо під чужим портретом
+  async function say(text) {
+    const B = chatBeats(text); if (!B) return say1(text);
+    const p = await chatPlay(B, false); if (p.r !== "closed") restore(p.back); return p.r;
+  }
+  async function ask(text, options, cls) {
+    const B = chatBeats(text); if (!B) return ask1(text, options, cls);
+    const p = await chatPlay(B, true); if (p.r === "closed") return "closed";
+    const i = await ask1(B[B.length - 1].t, options, cls); if (i !== "closed") restore(p.back); return i;
+  }
   /* сказати й дочекатися торкання */
-  function say(text) {
+  function say1(text) {
     return new Promise(async (res) => {
       closeResolve = res; $("hallActs").innerHTML = "";
       await type(text);
@@ -389,7 +433,7 @@
     });
   }
   /* запитати з варіантами */
-  function ask(text, options, cls) {
+  function ask1(text, options, cls) {
     return new Promise(async (res) => {
       closeResolve = res; $("hallActs").innerHTML = ""; onTap = null;
       await type(text);
@@ -869,7 +913,8 @@
   /* 3.12.2026: зручні ключі екіпажу для сцен писаря (who: "kofi", "marta"… — те саме, що офіцер протоколу) */
   const CREW_HALL = { sol: "supreme", kofi: "sobriety", hiro: "gambling", marta: "nicotine", viss: "dignity", mateus: "treasury", kalli: "chronicler" };
   const stageOf = (id) => { const v = (D().VOWS || []).find((x) => x.id === id); return id === "supreme" ? SUPREME : id === "chronicler" ? Object.assign({ id: "chronicler", head: "hood" }, D().CHRONICLER || {}) : v ? { id, icon: v.icon } : SUPREME; };
-  function stage(id, extra) {
+  function stage(id, extra) { show(Object.assign({}, stageWho(id), extra || {})); }
+  function stageWho(id) {
     const v = (D().VOWS || []).find((x) => x.id === id);
     const who = id === "seneschal" ? Object.assign({ id: "seneschal", head: "plume" }, D().SENESCHAL || {})
       : id === "chronicler" ? Object.assign({ id: "chronicler", head: "hood" }, D().CHRONICLER || {})
@@ -877,7 +922,7 @@
       : String(id || "").startsWith("g:") && (D().GUESTS || {})[id.slice(2)] ? Object.assign({ id, head: "hood" }, D().GUESTS[id.slice(2)])     // 3.12.2026: гості «Сталої» — власний портрет
       : CREW_HALL[id] ? stageOf(CREW_HALL[id])
       : v ? { id, icon: v.icon } : SUPREME;
-    show(Object.assign({}, who, extra || {}));
+    return Object.assign({}, who);
   }
   const choose = (text, options, cls) => ask(text, options, cls || (options.length > 2 ? "hall__acts--list" : "hall__acts--row"));
 

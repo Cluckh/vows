@@ -151,6 +151,9 @@
     const bL = P(L, "ordo.best", {}), bR = P(R, "ordo.best", {}), be = Object.assign({}, bR, bL);
     Object.keys(bR).forEach((k) => { be[k] = Math.max(bL[k] || 0, bR[k] || 0); });
     out["ordo.best"] = JSON.stringify(be);
+    /* 9.12.2026: стосунки з екіпажем — обʼєднання журналу схвалень і прапорців (раніше перемагав цілий запис одного пристрою) */
+    if (L["ordo.crew"] && R["ordo.crew"]) { const a = P(L, "ordo.crew", {}), b = P(R, "ordo.crew", {});
+      out["ordo.crew"] = JSON.stringify(Object.assign({}, b, a, { log: Object.assign({}, b.log, a.log), flags: Object.assign({}, b.flags, a.flags) })); }
     const gL = P(L, "ordo.goals", { y: {}, m: {} }), gR = P(R, "ordo.goals", { y: {}, m: {} }), g = { y: {}, m: {}, gone: Object.assign({}, gR.gone, gL.gone) };
     ["y", "m"].forEach((kind) => {
       const A = gL[kind] || {}, B = gR[kind] || {};
@@ -459,9 +462,13 @@
     if (perm !== "granted") { alert("Сповіщення не дозволені. Їх можна ввімкнути в Параметрах → Сповіщення → Vows."); return; }
     const reg = await navigator.serviceWorker.ready;
     const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(VAPID) });
-    await pushSave(sub);
+    await pushSave(sub); LS.del("ordo.k.pushNo"); pushDot();
   }
+  /* 9.12.2026: у базі жива адреса вістей лише від телефона, яким користувались до 30.11 (після перевстановлення іконки новий не підписався).
+     Корабель з іконки на головному екрані без увімкнених вістей — крапка на замочку Сховища, доки не ввімкнеш або свідомо не вимкнеш */
+  function pushDot() { const b = $("vaultBtn"); if (!b) return; b.classList.toggle("has-dot", standalone() && pushCan() && !pushOn() && !LS.get("ordo.k.pushNo", 0)); }
   async function pushDisable() {
+    LS.set("ordo.k.pushNo", 1);
     try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) {}
     const CL = window.ORDO_CLOUD && window.ORDO_CLOUD.active() ? window.ORDO_CLOUD : null;
     if (CL) await CL.pushSub(pushDev(), { off: true });
@@ -478,7 +485,9 @@
     if (quiet && Date.now() - pushTry < 5 * 60e3) return;
     pushTry = Date.now();
     const cl = "db";
-    try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); const was = LS.get("ordo.k.push", null) || {};
+    try { const reg = await navigator.serviceWorker.ready, was = LS.get("ordo.k.push", null) || {}; let sub = await reg.pushManager.getSubscription();
+      /* 9.12.2026: підписка злетіла (iOS інколи її скидає), а дозвіл є і вісті тут були ввімкнені — відновлюємо мовчки */
+      if (!sub && was.ep) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(VAPID) });
       /* перший запуск після переїзду на базу — адресу кладемо в базу, навіть якщо вона та сама; прогноз старший за 6 год — теж */
       if (sub && (sub.endpoint !== was.ep || JSON.stringify(await diag()) !== was.dg || (was.to || "gh") !== cl || Date.now() - (was.at || 0) > 6 * 3600e3)) {
         await pushSave(sub); LS.set("ordo.k.push", Object.assign(LS.get("ordo.k.push", {}), { to: cl })); } } catch (e) { pushTry = 0; }
@@ -673,7 +682,7 @@
     window.ORDO_DATA = data;
     if (typeof window.ORDO_START === "function") window.ORDO_START();
     const vb = $("vaultBtn"); if (vb) vb.addEventListener("click", openVault);
-    wireVault(); status(); setTimeout(() => pushRefresh(), 4000); setTimeout(checkInbox, 1200);
+    wireVault(); status(); setTimeout(() => pushRefresh(), 4000); setTimeout(checkInbox, 1200); setTimeout(pushDot, 2500);
     setInterval(() => { if (!document.hidden) { syncNow("now"); pushRefresh(0, true); } }, 5 * 60e3);           // резервна копія (сама вирішує, чи вже час) + свіжий прогноз віх
     document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => pushRefresh(0, true), 3000); });
     /* будь-який запис даних корабля — за ~0,35 с він уже їде в базу, а звідти на інші пристрої */

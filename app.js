@@ -2441,9 +2441,22 @@ window.ORDO_START = function () {
       if (idle && !queueBusy) { const tasks = pendingTasks(); if (tasks.length) setTimeout(() => { if (!queueBusy) runQueue(tasks); }, reduce ? 50 : 1200); }
     }
     shownDay = today;
+    briefHint();
     setTimeout(verToast, reduce ? 50 : 900);
     nightTick();
   }
+
+  /* 9.12.2026 (власник: «таке враження, що сьогодні брифінг не запустився»): він грав о 04:57 — прокинувся, глянув, заснув знову.
+     Якщо ранковий брифінг був до 06:00, а повернувся на корабель через 2+ год — кнопка «брифінг» тихо світиться (підказка: можна переглянути).
+     Час — перше відкриття дня (ordo.day.wake, однаковий на всіх пристроях); переглянув — гасне до завтра */
+  function briefHint() {
+    const b = $("replay"); if (!b) return;
+    const t = todayKey(), w = ((LS.get("ordo.day", {}) || {}).wake || {})[t], nw = new Date(), m = nw.getHours() * 60 + nw.getMinutes();
+    const wm = typeof w === "string" && /^\d\d:\d\d$/.test(w) ? +w.slice(0, 2) * 60 + +w.slice(3) : null;
+    const lit = LS.get("ordo.lastIntro", "") === t && wm != null && wm < 360 && m - wm >= 120 && m < 13 * 60 && LS.get("ordo.k.briefSeen", "") !== t;
+    b.classList.toggle("is-call", lit); b.title = lit ? `Ранковий брифінг був о ${w}. Переглянути?` : "";
+  }
+  on("replay", "click", (e) => { if (!e.isTrusted) return; LS.set("ordo.k.briefSeen", todayKey()); briefHint(); });      // вступ епохи (story.js) клікає сам — не рахується
 
   /* ---- знак оновлення: коротка пломба вгорі, коли приїхала нова версія ---- */
   function verToast() {

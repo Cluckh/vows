@@ -2509,6 +2509,12 @@ body::after{opacity:.9;background-image:
 .hall__ap .is-down{color:#ffab95;border-color:rgba(255,171,149,.55)}
 .kc__rel{margin:6px 0 0;font-size:14px;color:var(--ash)}
 .kc__rel b{font-weight:600}.kc__rel--up b{color:#8fe3b0}.kc__rel--down b{color:#ffab95}.kc__rel--eq b{color:var(--bone)}
+/* 9.12.2026: що вплинуло на ставлення — три останні зміни (розмови, місії, зриви) */
+.kc__relw{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px;font-size:12.5px;color:var(--ash)}
+.kc__relw li{display:flex;align-items:baseline;gap:8px}
+.kc__relw i{font-style:normal;font-variant-numeric:tabular-nums;min-width:22px;font-weight:600}
+.kc__relw .is-up i{color:#8fe3b0}.kc__relw .is-down i{color:#ffab95}
+.kc__relw em{margin-left:auto;font-style:normal;opacity:.6;font-variant-numeric:tabular-nums}
 /* 3.12.2026: бортове оголошення з розмовою */
 .dy-news__reply{position:absolute;right:12px;bottom:10px;z-index:2;font-family:var(--f-display);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;padding:6px 12px;border-radius:999px;border:1px solid var(--gold-2);color:var(--gold-2);background:rgba(6,14,34,.8)}
 .dy-news__reply.is-done{border-color:var(--edge-soft);color:var(--ash)}
@@ -2620,3 +2626,12 @@ i.act{font-style:italic;color:var(--ash);font-family:var(--f-serif)}
 .crest__btn .rel{position:absolute;right:16px;bottom:15px;width:13px;height:13px;font-size:8px;z-index:2}
 @media (hover:hover){.crest__btn:hover .crest__face{box-shadow:0 0 0 1.5px var(--halo),0 0 18px 4px rgba(143,208,255,.5)}}
 @media (prefers-reduced-motion:reduce){.crest__orb--back,.crest__btn.has-news .crest__face{animation:none}}
+
+/* 9.12.2026: брифінг грав на світанку, а ти повернувся пізніше — кнопка тихо кличе переглянути */
+.replay.is-call{color:var(--gold-2);animation:replayCall 2.6s ease-in-out infinite}
+.replay.is-call svg{filter:drop-shadow(0 0 6px currentColor)}
+@keyframes replayCall{0%,100%{opacity:.7;text-shadow:none}50%{opacity:1;text-shadow:0 0 12px var(--gold-2)}}
+@media (prefers-reduced-motion:reduce){.replay.is-call{animation:none}}
+/* 9.12.2026: вісті на цьому пристрої не ввімкнені — крапка на замочку Сховища */
+.icobtn.has-dot{position:relative}
+.icobtn.has-dot::after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--gold-2);box-shadow:0 0 8px var(--gold-2)}

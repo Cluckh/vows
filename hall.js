@@ -283,7 +283,7 @@
     const A = API(), dw = A.daysWord || (() => "днів");
     const v = (D().VOWS || []).find((x) => x.id === id);
     let stat = "";
-    if (v && A.streak) { const n = A.streak(v); stat = `Твій курс під його контролем: <b>${n}</b> ${dw(n)}`; }
+    if (v && A.streak) { const n = A.streak(v); stat = `Твій курс під ${SHE.has(OFF2CREW[id]) ? "її" : "його"} контролем: <b>${n}</b> ${dw(n)}`; }
     else if (id === "supreme") { const K = D().KEEPERS || {}, n = new Set(Object.keys(K).filter((x) => x !== "supreme" && x !== "narrator").map((x) => K[x].name)).size + (D().CHRONICLER ? 1 : 0); if (n > 0) stat = `Під її командою — <b>${n}</b> членів екіпажу`; }
     const views = e.artFull ? `<div class="kc__views" role="tablist"><button type="button" class="on" data-v="${esc(e.art)}">Погруддя</button><button type="button" data-v="${esc(e.artFull)}">На весь зріст</button></div>` : "";
     const el = document.createElement("div"); el.className = "kc"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true");
@@ -291,11 +291,13 @@
         ${e.art ? `<figure class="kc__art"><img src="${esc(e.art)}" alt="${esc(e.name || "")}"></figure>` : ""}${views}
         <h2 class="kc__name">${esc(e.name || "")}</h2><p class="kc__title">${esc(e.title || "")}</p>${e.bio ? `<p class="kc__bio">${esc(e.bio)}</p>` : ""}
         ${e.motto ? `<blockquote class="kc__motto">«${esc(e.motto)}»</blockquote>` : ""}${stat ? `<p class="kc__stat">${stat}</p>` : ""}
-        ${(() => { const w = e.who; if (!w || !CREW_N[w]) return ""; const n = crewAp(w), lv = crewLevel(n); return `<p class="kc__rel kc__rel--${lv === "близький" || lv === "тепло" ? "up" : lv === "рівно" ? "eq" : "down"}">Ставлення до тебе: <b>${lv}</b></p>`; })()}
+        ${(() => { const w = e.who; if (!w || !CREW_N[w]) return ""; const n = crewAp(w), lv = crewLevel(n); const last = crewHist(w).slice(-3).reverse();
+          return `<p class="kc__rel kc__rel--${lv === "близький" || lv === "тепло" ? "up" : lv === "рівно" ? "eq" : "down"}">Ставлення до тебе: <b>${lv}</b></p>` +
+            (last.length ? `<ul class="kc__relw">${last.map((x) => `<li class="${x.v > 0 ? "is-up" : "is-down"}"><i>${x.v > 0 ? "+" : "−"}${Math.abs(x.v)}</i>${esc(String(x.why || "").replace(/^місія: /, "місія «") + (/^місія: /.test(x.why || "") ? "»" : ""))}<em>${x.d.slice(8, 10)}.${x.d.slice(5, 7)}</em></li>`).join("")}</ul>` : ""); })()}
         ${e.sign ? `<h3 class="kc__h">Знак</h3><p class="kc__p">${esc(e.sign)}</p>` : ""}
         ${(() => { const L = lifeOf(e), h = lifeHeard(e), ab = [typeof e.about[0] === "string" ? e.about[0] : (e.about[0] || {}).t].filter(Boolean).concat(L.filter((c, i) => h.includes(i)).map((c) => c.bio)), more = L.length - L.filter((c, i) => h.includes(i)).length;     /* досьє: перший рядок + те, що сам розповів */
           return ab.length ? `<h3 class="kc__h">Досьє</h3>${ab.map((t) => `<p class="kc__p">${esc(t)}</p>`).join("")}${more ? `<p class="kc__p kc__more">ще ${more} ${more === 1 ? "сторінка" : more < 5 ? "сторінки" : "сторінок"} досьє — розпитай сам</p>` : ""}` : ""; })()}
-        ${hasArch(id) ? `<button class="kc__arch btn btn--line" type="button">Його слова тобі · ${window.ORDO_DAY.archiveFor(id).length}</button>` : ""}
+        ${hasArch(id) ? `<button class="kc__arch btn btn--line" type="button">${SHE.has(OFF2CREW[id] || id) ? "Її" : "Його"} слова тобі · ${window.ORDO_DAY.archiveFor(id).length}</button>` : ""}
         <button class="kc__back btn btn--ghost" type="button">Повернутись</button>
       </div><button class="kc__x" type="button" aria-label="Закрити"><svg><use href="#i-x"/></svg></button>`;
     document.body.appendChild(el);
@@ -413,7 +415,43 @@
   const crewSave = (c) => { try { localStorage.setItem(CREW_KEY, JSON.stringify(c)); } catch (e) {} try { window.dispatchEvent(new Event("storage")); window.dispatchEvent(new Event("ordo-crew")); } catch (e) {} };
   const crewDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const crewHash = (t) => { let h = 2166136261; t = String(t || ""); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
-  function crewAp(who) { const L = crewGet().log; let n = 0; Object.values(L).forEach((e) => { if (e && e.who === who) n += +e.v || 0; }); return n; }
+  /* 9.12.2026 (власник: «зриви протоколів мають погіршувати відношення з відповідними персонажами»). Не пишеться окремо — рахується
+     з журналу зривів (ordo.log, k: "breach", без видалених), тож однаково на всіх пристроях, а виправлений чи видалений зрив забирає й штраф.
+     Від початку «Сталої» (1.12.2026):
+     — доба зі зривом протоколу → його офіцеру −1;
+     — −2, якщо в нього вже був зрив за попередні 3 доби (серія) або впали обидва його протоколи того ж дня; більше −2 за добу — ні;
+     — 7 чистих діб поспіль після зриву (усі протоколи офіцера) → +1 на 8-му добу: довіра повертається вчинками, не словами. */
+  const BREACH_FROM = "2026-12-01";
+  const VOW2CREW = { sobriety: "kofi", temperance: "kofi", gambling: "hiro", nicotine: "marta", purity: "marta", dignity: "viss", silence: "viss", treasury: "mateus" };
+  const dayAdd = (s, n) => { const t = new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10) + n)); return t.toISOString().slice(0, 10); };
+  let brMemo = { k: "", v: [] };
+  function breachMarks() {
+    const raw = (localStorage.getItem("ordo.log") || "") + "\u0001" + (localStorage.getItem("ordo.logdel") || "") + "\u0001" + crewDay();
+    if (brMemo.k === raw) return brMemo.v;
+    let L = [], del = []; try { L = JSON.parse(localStorage.getItem("ordo.log") || "[]") || []; del = JSON.parse(localStorage.getItem("ordo.logdel") || "[]") || []; } catch (e) {}
+    const gone = new Set(Array.isArray(del) ? del : []), t0 = crewDay(), by = {};                       // офіцер → доба → { протоколи }
+    (Array.isArray(L) ? L : []).forEach((e) => { const w = e && e.k === "breach" && VOW2CREW[e.v];
+      if (!w || !e.d || e.d < BREACH_FROM || e.d > t0 || gone.has([e.k, e.v, e.d, e.ts, e.gid || ""].join("|"))) return;
+      ((by[w] = by[w] || {})[e.d] = by[w][e.d] || new Set()).add(e.v); });
+    const NAME = {}; ((D().VOWS) || []).forEach((v) => { NAME[v.id] = v.name; });
+    const out = [];
+    Object.entries(by).forEach(([w, days]) => {
+      const ds = Object.keys(days).sort();
+      ds.forEach((d, i) => {
+        const vs = [...days[d]], prev = i > 0 && ds[i - 1] >= dayAdd(d, -3);
+        const v = prev || vs.length > 1 ? -2 : -1;
+        out.push({ d, who: w, v, why: `зрив: ${vs.map((x) => NAME[x] || x).join(", ")}${prev ? " — знову" : ""}`, br: 1 });
+        const next = ds[i + 1], back = dayAdd(d, 8);
+        if ((!next || next >= back) && back <= t0) out.push({ d: back, who: w, v: 1, why: "тиждень чистого курсу після зриву", br: 1 });
+      });
+    });
+    out.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
+    brMemo = { k: raw, v: out }; return out;
+  }
+  function crewAp(who) { const L = crewGet().log; let n = 0; Object.values(L).forEach((e) => { if (e && e.who === who) n += +e.v || 0; });
+    breachMarks().forEach((e) => { if (e.who === who) n += e.v; }); return n; }
+  /* усі зміни ставлення — розмови, місії, зриви — за датою (для картки офіцера й зведення писаря) */
+  const crewHist = (who) => Object.values(crewGet().log).filter((e) => e && (!who || e.who === who)).concat(breachMarks().filter((e) => !who || e.who === who)).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
   const crewLevel = (n) => n >= 6 ? "близький" : n >= 2 ? "тепло" : n <= -6 ? "холодно" : n <= -2 ? "прохолодно" : "рівно";
   function crewCond(o) {
     if (!o) return true; const C = crewGet(), has = (f) => !!C.flags[f];
@@ -454,6 +492,7 @@
   }
   /* 4.12.2026 (власник: «індикатор на кожному персонажі, і щоб реагували згідно цього»): значок ставлення на портретах і табличці; холодні — блякнуть;
      перша репліка залежить від ставлення (MOOD у вмісті: { <ключ>: { close, warm, cool, cold, refuse } }); «холодно» — розділів життя не розповідає */
+  const SHE = new Set(["sol", "marta", "kalli"]);          // 9.12.2026: картка офіцера казала «під його контролем» і Марті, і Командору
   const OFF2CREW = { supreme: "sol", sobriety: "kofi", temperance: "kofi", gambling: "hiro", nicotine: "marta", purity: "marta", dignity: "viss", silence: "viss", treasury: "mateus", seneschal: "mateus", chronicler: "kalli" };
   const REL_CLS = { "близький": "close", "тепло": "warm", "рівно": "even", "прохолодно": "cool", "холодно": "cold" };
   const relOf = (id) => { const w = OFF2CREW[id] || (CREW_N[id] ? id : null); if (!w) return null; const lv = crewLevel(crewAp(w)); return { w, lv, cls: REL_CLS[lv] }; };
@@ -466,7 +505,7 @@
   /* «холодно»: розділ життя не розповідає — одна репліка відмови; true — відмовив */
   async function coldRefuse(id) { const r = relOf(id), M = (D().MOOD || {})[r && r.w]; if (!r || r.cls !== "cold" || !M || !M.refuse || !M.refuse.length) return false;
     await say(fresh("mood.refuse." + r.w, M.refuse, 2).v); return true; }
-  window.ORDO_CREW = { rel: relOf, badge: relBadge, get: crewGet, ap: crewAp, level: (w) => crewLevel(crewAp(w)), cond: crewCond, apply: crewApply, names: CREW_N, flag: (f) => !!crewGet().flags[f] };
+  window.ORDO_CREW = { rel: relOf, badge: relBadge, get: crewGet, ap: crewAp, hist: crewHist, breaches: breachMarks, level: (w) => crewLevel(crewAp(w)), cond: crewCond, apply: crewApply, names: CREW_N, flag: (f) => !!crewGet().flags[f] };
 
   async function runDialog(dlg, onPick, depth) {
     for (const node of dlg.n) {
@@ -729,6 +768,8 @@
   async function fall(vowId) {
     const v = (D().VOWS || []).find((x) => x.id === vowId), k = (D().KEEPERS || {})[vowId]; if (!v || !k || !k.fall) return;
     show({ id: vowId, icon: v.icon });
+    /* 9.12.2026: зрив б'є по стосунках з офіцером — тихий знак, як у розмовах */
+    const bm = breachMarks().find((e) => e.d === crewDay() && e.who === VOW2CREW[vowId] && e.v < 0); if (bm) setTimeout(() => { if (isOpen()) apSign([[bm.who, bm.v]]); }, 900);
     const r = await say(fresh("fall." + vowId, k.fall, 2).v); if (r === "closed") return;
     const i = await ask("І памʼятай: одне падіння — не причина для другого. Решта протоколів стоять.", ["Покликати Командора", "Зрозумів"], "hall__acts--row");
     if (i === 0) { const P = D().PANIC; show(SUPREME); const dlg = fresh("panic.cascade", P.dialogs.filter((d) => d.st === "cascade"), 3);

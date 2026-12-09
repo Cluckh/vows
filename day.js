@@ -3180,7 +3180,7 @@
         gate: g ? { id: g.id, t: g.t, need: g.need, done: g.done, passed: g.passed, from: g.from, to: g.to, left: g.left, items: g.items.map((x) => ({ t: x.t, k: x.k, n: x.n, v: Math.round(x.v || 0), ok: x.ok })) } : null,
         scenesSeen: ((St.scenes || []).filter((m) => S.mom && S.mom[m.id]).map((m) => m.id)) } : null; } catch (e) { return null; } })();
     const crew = (() => { const L = D().LIFE || {}, o = {}, CR = window.ORDO_CREW; Object.keys(L).forEach((w) => { let h = []; try { h = JSON.parse(localStorage.getItem("ordo.hall.life." + w) || "[]") || []; } catch (e) {} o[w] = { heard: h.length, of: L[w].length, bios: h.map((i) => (L[w][i] || {}).bio).filter(Boolean) }; if (CR) { o[w].ap = CR.ap(w); o[w].level = CR.level(w); } });
-      if (CR) { const C = CR.get(); o.flags = Object.fromEntries(Object.entries(C.flags || {}).filter(([, v]) => v)); o.apLog = Object.values(C.log || {}).filter((e) => e && e.d >= add(t0, -21)).sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-30); }
+      if (CR) { const C = CR.get(); o.flags = Object.fromEntries(Object.entries(C.flags || {}).filter(([, v]) => v)); o.apLog = (CR.hist ? CR.hist() : Object.values(C.log || {})).filter((e) => e && e.d >= add(t0, -21)).sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-30); }
       return o; })();
     const T = window.ORDO_TREASURY;
     return {

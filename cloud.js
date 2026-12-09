@@ -37,9 +37,12 @@
     "ordo.gym": { log: 1, w: 1, cd: 1 },
     "ordo.bank": { seen: 1 },
     "ordo.pledge": { list: 1 },
+    "ordo.crew": { log: 1, flags: 1 },
     "ordo.log": "list", "ordo.logdel": "set",
     "ordo.calls": 1, "ordo.starts": 1, "ordo.best": 1, "ordo.ach": 1, "ordo.spent": 1
   };
+  /* 9.12.2026: ключі, що раніше лежали в базі одним записом. ordo.crew (стосунки з екіпажем) — два пристрої затирали один одному схвалення й прапорці */
+  const LEGACY = ["ordo.crew"];
   const enc = (s) => encodeURIComponent(String(s)).replace(/\./g, "%2E");
   const dec = (s) => decodeURIComponent(s);
   const plain = (v) => v && typeof v === "object" && !Array.isArray(v);
@@ -69,8 +72,12 @@
     return out;
   }
   function unflatten(key, map) {
-    if (map.has(key)) { const v = map.get(key); return plain(v) && typeof v.$raw === "string" ? v.$raw : JSON.stringify(v); }
     const sp = SPLIT[key], rows = [...map.entries()].filter(([p]) => p.startsWith(key + "/")).map(([p, v]) => [p.slice(key.length + 1).split("/").map(dec), v]);
+    const whole = () => { const v = map.get(key); return plain(v) && typeof v.$raw === "string" ? v.$raw : JSON.stringify(v); };
+    if (map.has(key) && !rows.length) return whole();
+    /* 9.12.2026: ключ, що перейшов з одного запису на дрібні (LEGACY), може ще мати старий цілий запис поруч (пристрій зі старою версією):
+       обʼєднуємо — з цілого беремо те, чого нема серед дрібних; дрібні сильніші. Інакше цілий просто ігноруємо */
+    if (map.has(key) && LEGACY.includes(key)) { const m2 = new Map(); for (const [p, v] of flatten(key, whole())) if (p !== key) m2.set(p, v); for (const [p, v] of map) if (p !== key) m2.set(p, v); return unflatten(key, m2); }
     if (!rows.length) return null;
     const marker = map.get(key + "/~");
     if (marker === "list") return JSON.stringify(rows.filter(([s]) => s[0] !== "~").map(([, v]) => v).sort((a, b) => (a && a._o) - (b && b._o) || (a.ts || 0) - (b.ts || 0)).map((x) => { if (plain(x)) { const y = Object.assign({}, x); delete y._o; return y; } return x; }));
@@ -232,6 +239,14 @@
     return changed;
   }
 
+  /* перший вхід версії з дрібними записами: відправити ВСЕ своє (upsert лише додає — обʼєднання з іншими пристроями, нічого не губиться)
+     і прибрати старий цілий запис. Позначка — після успішної відправки (не вийшло — спробуємо на наступному запуску) */
+  function migrate() {
+    const todo = LEGACY.filter((k) => !get("ordo.k.cloud.mig." + k, 0) && rawGet.call(localStorage, k) != null);
+    if (!todo.length) return;
+    todo.forEach((k) => { cache[k] = new Map([[k, 1]]); dirty.add(k); });
+    sendDirty().then(() => { if (status === "ok" && ![...pend.keys()].some((p) => todo.includes(keyOf(p)))) todo.forEach((k) => put("ordo.k.cloud.mig." + k, Date.now())); });
+  }
   function subscribe() {
     if (chan) { try { sb.removeChannel(chan); } catch (e) {} chan = null; }
     chan = sb.channel("docs-" + user.id).on("postgres_changes", { event: "*", schema: "public", table: "docs", filter: `user_id=eq.${user.id}` }, (m) => {
@@ -260,6 +275,7 @@
         [...pend.keys()].forEach((p) => dirty.add(keyOf(p))); if (pend.size) sendDirty(); }
       status = "ok";
     } catch (e) { status = "err"; lastErr = (e && e.message) || String(e); }
+    migrate();
     subscribe();
     document.addEventListener("visibilitychange", () => { if (!document.hidden) catchUp(); else sendDirty(); });
     window.addEventListener("online", () => { catchUp(); sendDirty(); });

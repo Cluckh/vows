@@ -278,9 +278,9 @@
     if (!P) { box.innerHTML = `<p class="dy-note">Спортвідсік відчиняється…</p>`; return; }
     const when = P.today ? "сьогодні" : diff(today(), P.k) === 1 ? "завтра" : WDN[wd(P.k)];
     const head = P.warn.length && P.today ? P.warn[0]
-      : `${when.charAt(0).toUpperCase() + when.slice(1)} — плац. День ${P.type}: ${P.label}.${P.ex.some((x) => x.prog === "back") ? ` Повернення до робочих ваг: ${P.ex.filter((x) => x.prog === "back").length} вправ +10 %.` : ""}${P.prog ? ` Одна прогресія: ${P.prog.n.toLowerCase()} — ${P.prog.prog === "w" ? fmtN(P.prog.w) + unit(P.prog.e) : "на повтор більше"}.` : P.rough ? " Без прогресії — тримай закріплене." : ""}`;
+      : `${when.charAt(0).toUpperCase() + when.slice(1)} — зал. День ${P.type}: ${P.label}.${P.ex.some((x) => x.prog === "back") ? ` Повернення до робочих ваг: ${P.ex.filter((x) => x.prog === "back").length} вправ +10 %.` : ""}${P.prog ? ` Одна прогресія: ${P.prog.n.toLowerCase()} — ${P.prog.prog === "w" ? fmtN(P.prog.w) + unit(P.prog.e) : "на повтор більше"}.` : P.rough ? " Без прогресії — тримай закріплене." : ""}`;
     let h = `${exArt() ? `<img class="ar-scene" src="${exArt()}" alt="">` : ""}
-      <div class="md md--voice ar-voice"><div class="md__fig"${K.art ? ` data-card="sobriety"` : ""}>${K.art ? `<img class="md__img" src="${esc(K.art)}" alt="">` : ""}</div><div class="md__txt"><div class="md__who">${esc(K.name || "брат Кофі")} · майстер плацу</div><p class="md__say">${esc(head)}</p></div></div>
+      <div class="md md--voice ar-voice"><div class="md__fig"${K.art ? ` data-card="sobriety"` : ""}>${K.art ? `<img class="md__img" src="${esc(K.art)}" alt="">` : ""}</div><div class="md__txt"><div class="md__who">${esc(K.name || "лікар Кофі Менса")} · спортвідсік</div><p class="md__say">${esc(head)}</p></div></div>
       <section class="ar-next"><div class="ar-next__h"><span class="gs-kicker">Наступний зал</span><b>${esc(when)}${P.today ? "" : `, ${human(P.k)}`}</b>
         <div class="ar-ab" role="group">${days().map((t) => `<button type="button" data-arab="${t}" class="${P.type === t ? "is-on" : ""}">День ${t}</button>`).join("")}</div></div>
         <p class="ar-split">${esc(P.label)}</p>

@@ -3,7 +3,7 @@
    тож нова версія приходить одразу після деплою; кеш — запасний для офлайну.
    Версію бампати при кожній зміні (+1 до номера нижче): так телефон дізнається
    про оновлення й тихо перезавантажить додаток. */
-const CACHE = "ordo-v371";
+const CACHE = "ordo-v372";
 const ASSETS = [
   "./", "./index.html", "./styles.css", "./desk.css", "./app.js", "./hall.js", "./day.js", "./treasury.js", "./gold.js", "./arm.js", "./boot.js", "./story.js", "./sb.js", "./cloud.js", "./vault.json",
   "./manifest.webmanifest", "./art/s/bg-day.webp", "./art/s/bg-night.webp",
@@ -48,7 +48,7 @@ self.addEventListener("fetch", (e) => {
   );
 });
 
-/* вісті від храмовників: показати сповіщення; тап — відкрити Орден на потрібній сцені */
+/* вісті від екіпажу: показати сповіщення; тап — відкрити «Сталу» на потрібній сцені (11.12.2026: іконка — s2-icon, старої icon-192 вже нема) */
 self.addEventListener("push", (e) => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : "" }; }
@@ -56,8 +56,8 @@ self.addEventListener("push", (e) => {
   const keep = d.url && d.url.includes("call=")
     ? caches.open("ordo-call").then((c) => c.put("./__call", new Response(JSON.stringify({ url: new URL(d.url, self.registration.scope).href, at: Date.now(), via: "push" })))).catch(() => {})
     : Promise.resolve();
-  e.waitUntil(keep.then(() => self.registration.showNotification(d.title || "Орден", {
-    body: d.body || "", icon: "./icon-192.png", badge: "./icon-192.png", tag: d.tag || "ordo", data: { url: d.url || "./" }
+  e.waitUntil(keep.then(() => self.registration.showNotification(d.title || "Стала", {
+    body: d.body || "", icon: "./s2-icon-192.png", badge: "./s2-icon-192.png", tag: d.tag || "ordo", data: { url: d.url || "./" }
   })));
 });
 self.addEventListener("notificationclick", (e) => {

@@ -337,7 +337,7 @@ window.ORDO_START = function () {
   /* «ЧОМУ?» (з 23.11.2026, власник: «щоб в історії було видно, чому я відмовився») — перед видаленням чи відмовою (ціль, справа, квест, гра, книжка)
      коротке віконце з коментарем; запис { k: "gone", what, t, why } лягає в журнал (синхронізується) і видно в Журналі → «Записи».
      ORDO_WHY({ what, t, title, ok }) → true (зроблено, записано) | false (скасовано) */
-  const GONE_N = { goal: "Ціль", task: "Справа", quest: "Квест", game: "Гра", book: "Книжка", pledge: "Присяга" };
+  const GONE_N = { goal: "Ціль", task: "Справа", quest: "Місія", game: "Гра", book: "Книжка", pledge: "Присяга" };
   function askWhy(o) {
     return new Promise((res) => {
       let m = document.getElementById("whyModal");

@@ -38,7 +38,7 @@
     "ordo.bank": { seen: 1 },
     "ordo.pledge": { list: 1 },
     "ordo.crew": { log: 1, flags: 1 },
-    "ordo.log": "list", "ordo.logdel": "set",
+    "ordo.log": "list", "ordo.logdel": "set", "ordo.roll": "list",
     "ordo.calls": 1, "ordo.starts": 1, "ordo.best": 1, "ordo.ach": 1, "ordo.spent": 1
   };
   /* 9.12.2026: ключі, що раніше лежали в базі одним записом. ordo.crew (стосунки з екіпажем) — два пристрої затирали один одному схвалення й прапорці */

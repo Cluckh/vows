@@ -80,6 +80,86 @@
       <p class="tr-at">${old ? "⚠ " : ""}оновлено ${new Date(BN.at).toLocaleString("uk-UA", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} · курс ${(+BN.rate || 0).toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ₴/$</p></div>`;
   }
 
+  /* -------------------------------------------------------- покерний банкрол */
+  /* 11.12.2026 (Андрій: «можеш трекати мій банкрол покерний?»): HM3 не знає балансу рахунку — лише роздачі.
+     Тож банкрол = остання звірка (ordo.roll, синхронізується: { k: "anchor", v: центи, ts, d, fix: поправка в центах }) + виграш сесій HM3 після неї.
+     День звірки — лише сесії, що почалися пізніше (s.n — центи, якщо скрипт їх шле; інакше bb × великий блайнд ліміту); наступні дні — точний net дня.
+     Кешбек, депозити, виведення HM3 не бачить — їх ловить наступна звірка (різниця пишеться як fix). Валюта виграшу = валюта рахунку (поки так). */
+  const ROLL_UP = 40, ROLL_DOWN = 15;                         // орієнтир: 40 БІ наступного ліміту — можна пробувати вище; менше 15 БІ свого — подумати про нижчий
+  const LIMITS = [2, 5, 10, 25, 50, 100, 200];
+  const eur = (c, sign) => `${sign && c > 0 ? "+" : c < 0 ? "−" : ""}${(Math.abs(c) / 100).toLocaleString("uk-UA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+  const hm = (ms) => { const d = new Date(ms); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
+  const rollList = () => (LS.get("ordo.roll", []) || []).filter((x) => x && x.k === "anchor" && x.ts).sort((a, b) => a.ts - b.ts);
+  const pkDays = () => (window.ORDO_DAY && window.ORDO_DAY.pokerDays ? window.ORDO_DAY.pokerDays() : {}) || {};
+  const bbOf = (p) => { const m = /(\d+)/.exec((p && p.stakes) || ""); return m ? +m[1] : 0; };   // NL5 → 5 центів великий блайнд
+  const sessC = (s, p) => s.n != null ? +s.n : Math.round((+s.bb || 0) * bbOf(p));
+  /* виграш (центи) від моменту ts до кінця днів; { c, hands, sess } */
+  function wonSince(ts) {
+    const P = pkDays(), d0 = keyOf(new Date(ts)), t0 = hm(ts);
+    let c = 0, hands = 0, sess = 0;
+    Object.keys(P).filter((k) => k >= d0).forEach((k) => {
+      const p = P[k];
+      if (k > d0) { c += +p.net || 0; hands += +p.hands || 0; sess += (p.sess || []).length; return; }
+      (p.sess || []).filter((s) => s.s && s.s >= t0).forEach((s) => { c += sessC(s, p); hands += +s.h || 0; sess++; });
+    });
+    return { c, hands, sess };
+  }
+  /* сесії дня звірки до неї (центи) — щоб відновити криву назад */
+  const before = (ts) => { const P = pkDays(), p = P[keyOf(new Date(ts))], t0 = hm(ts); return p ? (p.sess || []).filter((s) => s.s && s.s < t0).reduce((a, s) => a + sessC(s, p), 0) : 0; };
+  function rollNow() {
+    const L = rollList(), A = L[L.length - 1]; if (!A) return null;
+    const w = wonSince(A.ts);
+    return { A, w, bal: A.v + w.c, L };
+  }
+  /* баланс на кінець кожного з останніх n днів: після звірки — вперед, до неї — назад з HM3 (без депозитів і бонусів, тому пунктиром) */
+  function rollCurve(R, n) {
+    const P = pkDays(), dA = keyOf(new Date(R.A.ts)), out = [];
+    const startA = R.A.v - before(R.A.ts);
+    for (let k = add(today(), -(n - 1)); k <= today(); k = add(k, 1)) {
+      let v;
+      if (k >= dA) v = R.A.v + wonSince(R.A.ts).c - Object.keys(P).filter((x) => x > k).reduce((a, x) => a + (+P[x].net || 0), 0);
+      else v = startA - Object.keys(P).filter((x) => x > k && x < dA).reduce((a, x) => a + (+P[x].net || 0), 0);
+      out.push({ k, v, past: k < dA });
+    }
+    return out;
+  }
+  function sparkSVG(pts) {
+    if (pts.length < 2) return "";
+    const W0 = 300, H0 = 56, vs = pts.map((p) => p.v), lo = Math.min(...vs), hi = Math.max(...vs), sp = Math.max(1, hi - lo);
+    const xy = (p, i) => `${(i * W0 / (pts.length - 1)).toFixed(1)},${(H0 - 4 - (p.v - lo) * (H0 - 8) / sp).toFixed(1)}`;
+    const cut = pts.findIndex((p) => !p.past), past = cut < 0 ? pts : pts.slice(0, cut + 1), live = cut < 0 ? [] : pts.slice(cut);
+    const line = (arr, off, cls) => arr.length > 1 ? `<polyline class="${cls}" points="${arr.map((p, i) => xy(p, i + off)).join(" ")}"/>` : "";
+    return `<svg class="tr-roll__sp" viewBox="0 0 ${W0} ${H0}" preserveAspectRatio="none" aria-hidden="true">${line(past, 0, "is-past")}${line(live, Math.max(0, cut), "is-live")}</svg>`;
+  }
+  function rollHTML() {
+    const R = rollNow();
+    const form = `<form class="tr-roll__fix" data-rollfix><input name="v" inputmode="decimal" autocomplete="off" placeholder="баланс на Старз, €"><button type="submit">звірити</button></form>`;
+    if (!R) return `<div class="tr-jar tr-roll"><div class="tr-jar__h"><span>покер · HM3</span><b>банкрол</b><strong>—</strong></div><p class="tr-at">Впиши баланс рахунку — далі банкрол рахуватиметься з сесій HM3.</p>${form}</div>`;
+    const P = pkDays(), last = Object.keys(P).sort().pop(), bb = bbOf(P[last]) || 5, bi = bb * 100;
+    const i = LIMITS.indexOf(bb), up = LIMITS[i + 1], nBI = R.bal / bi;
+    const upNeed = up ? up * 100 * ROLL_UP - R.bal : 0;
+    const fixes = R.L.filter((x) => x.fix), lastFix = fixes[fixes.length - 1];
+    const curve = rollCurve(R, 14), wk = curve.length > 7 ? R.bal - curve[curve.length - 8].v : null;
+    const tip = nBI < ROLL_DOWN ? `менше ${ROLL_DOWN} БІ — варто подумати про NL${LIMITS[i - 1] || 2}` : up ? `до NL${up} (${ROLL_UP} БІ) — ще ${eur(Math.max(0, upNeed))}` : "";
+    return `<div class="tr-jar tr-roll"><div class="tr-jar__h"><span>покер · HM3 · NL${bb}</span><b>банкрол</b><strong>${eur(R.bal)}</strong></div>
+      <div class="tr-row"><span><b>${nBI.toLocaleString("uk-UA", { maximumFractionDigits: 1 })}</b> БІ</span><span>від звірки <b class="${R.w.c >= 0 ? "pk-up" : "pk-down"}">${eur(R.w.c, 1)}</b>${R.w.hands ? ` · ${R.w.hands.toLocaleString("uk-UA")} роздач` : ""}</span>${wk != null ? `<span>за тиждень <b class="${wk >= 0 ? "pk-up" : "pk-down"}">${eur(wk, 1)}</b></span>` : ""}</div>
+      ${sparkSVG(curve)}
+      ${tip ? `<p class="tr-roll__tip">${tip}</p>` : ""}
+      <p class="tr-at">звірка ${new Date(R.A.ts).toLocaleString("uk-UA", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}: ${eur(R.A.v)}${lastFix ? ` · остання поправка ${eur(lastFix.fix, 1)} (кешбек, депозит чи виведення)` : ""} · пунктир — до звірки, відновлено з HM3</p>
+      ${form}</div>`;
+  }
+  /* звірка: справжній баланс → нова точка відліку; різниця з порахованим — поправка (те, чого HM3 не бачить) */
+  document.addEventListener("submit", (e) => {
+    const f = e.target.closest && e.target.closest("[data-rollfix]"); if (!f) return;
+    e.preventDefault();
+    const v = Math.round(parseFloat(String(f.v.value).replace(/\s/g, "").replace(",", ".")) * 100);
+    if (!isFinite(v) || v < 0) { f.v.value = ""; f.v.placeholder = "число, напр. 108,78"; return; }
+    const R = rollNow(), now = Date.now(), L = LS.get("ordo.roll", []) || [];
+    L.push({ k: "anchor", v, ts: now, d: today(), fix: R ? v - R.bal : 0 });
+    LS.set("ordo.roll", L);
+    const A = API(); if (A.renderTreasury) A.renderTreasury(); if (A.FX) A.FX.buzz("light");
+  });
+
   /* ------------------------------------------------------------ обчислення */
   const EXCL = ["home", "healer", "tithe"];                   // обовʼязкове — не рахуємо в «ощадливість»
   function spentIn(cats, from, to) {
@@ -161,6 +241,7 @@
       });
     }
     h += bnHTML(mk);
+    h += rollHTML();
     if (K) h += `<div class="md md--voice tr-voice"><div class="md__fig"${K.art ? ` data-card="${c.who}"` : ""}>${K.art ? `<img class="md__img" src="${esc(K.art)}" alt="">` : ""}</div><div class="md__txt"><div class="md__who">${esc(K.name)}</div><p class="md__say">${esc(c.text)}</p></div></div>`;
     const risk = BK().risk || [];
     h += `<ul class="tr-cats">${cats.map(([k, v]) => `<li class="tr-c${risk.includes(k) ? " tr-c--risk" : k === BK().warm ? " tr-c--warm" : ""}"><span class="tr-c__n">${esc(B.cats[k] || k)}</span><span class="tr-c__v">${money(v)}</span><i style="width:${Math.max(2, Math.round(100 * v / mx))}%"></i></li>`).join("")}</ul>`;
@@ -294,5 +375,5 @@
     const h = H(); if (h && h.isOpen()) h.close();
   }
 
-  window.ORDO_TREASURY = { refresh, load, statsHTML, scenes, xfer, spentIn, avgWeek, savings, ready: () => !!(B && B.days), at: () => B && B.at ? B.at.slice(0, 10) : "", money, cats: () => (B && B.cats) || {}, accs: () => ((B && B.accs) || []).concat(BN && BN.at ? [{ label: "Binance", kind: "bn", cur: 980, bal: (BN.uah || 0) * 100, goal: null }] : []), bn: () => BN, bnFlows, white: () => (B && B.white) || null };
+  window.ORDO_TREASURY = { refresh, load, statsHTML, scenes, xfer, spentIn, avgWeek, savings, ready: () => !!(B && B.days), at: () => B && B.at ? B.at.slice(0, 10) : "", money, cats: () => (B && B.cats) || {}, accs: () => ((B && B.accs) || []).concat(BN && BN.at ? [{ label: "Binance", kind: "bn", cur: 980, bal: (BN.uah || 0) * 100, goal: null }] : []), bn: () => BN, bnFlows, roll: () => rollNow(), white: () => (B && B.white) || null };
 })();

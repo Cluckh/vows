@@ -395,7 +395,7 @@
   /* ============================================================== ПОКЕР ===== */
   let pAt = 0;
   /* покер: з 20.11.2026 — з бази, наживо (скрипт на компі шле зведення HM3 у функцію бази); без входу в базу — нічого */
-  const takePoker = (p) => { if (p && p.days && p.at !== (PK && PK.at)) { PK = p; LS.set("ordo.k.poker", p); applyPoker(); render(); const A = API(); if (A.goalsSync) A.goalsSync(); } };
+  const takePoker = (p) => { if (p && p.days && p.at !== (PK && PK.at)) { PK = p; LS.set("ordo.k.poker", p); applyPoker(); render(); const A = API(); if (A.goalsSync) A.goalsSync(); if (A.tab && A.tab() === "treasury" && A.renderTreasury) A.renderTreasury(); } };
   let pWatch = false;
   async function loadPoker(force) {
     const C = CLD(); if (!C) return;

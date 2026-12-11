@@ -202,8 +202,8 @@
     const issues = [], days = play.filter((k) => k >= since); let prevL = (play.filter((k) => k < since).map((k) => bbOf(P[k])).pop()) || L, honest = 0;
     days.forEach((k) => {
       const p = P[k], l = bbOf(p) || L, bi = l * 100, start = endOf[add(k, -1)] != null ? endOf[add(k, -1)] : R.bal;
-      if (start < br.down * bi && (LIMITS[LIMITS.indexOf(l) - 1])) issues.push({ d: k, k: "down", L: l, bal: start });
-      if (l > prevL && start < br.up * bi) issues.push({ d: k, k: "early", L: l, bal: start });
+      if (l > prevL) { if (start < br.up * bi) issues.push({ d: k, k: "early", L: l, bal: start }); }        // піднявся без 20 БІ нового ліміту
+      else if (start < br.down * bi && LIMITS[LIMITS.indexOf(l) - 1]) issues.push({ d: k, k: "down", L: l, bal: start });   // лишився, хоча менше 12 БІ
       if (l < prevL) honest++;
       const ss = (p.sess || []).filter((x) => x.s).slice().sort((a, b) => (a.s < b.s ? -1 : 1));
       ss.forEach((x, j) => { const c = sessC(x, p);
@@ -476,6 +476,55 @@
     if (W.seen[t.id]) return;                                                     // 3.12.2026: уже відповів (у застосунку чи з іншого пуша) — мовчки, без зайвої сцени
     if (await watchScene(t)) { const h2 = H(); if (h2 && h2.isOpen()) h2.close(); }
   }
+  /* ---------------------------------------- фінансова свобода: зриви й питання */
+  /* 11.12.2026 (Андрій: «давай питати; і порушення якісь жорсткі фіксувати, саме по покеру»):
+     жорстке (ліміт понад BRM, апгрейд раніше 20 БІ, нова сесія < 60 хв після мінуса 3 БІ) — зрив «Контролю ризику» ставиться сам, Хіро каже чому;
+     решта (сесія −4 БІ і гірше — це може бути кулер; дві покупки BTC за місяць; продаж/виведення BTC; частка BTC понад стелю; місяць облігацій нижче норми) — лише питання, зрив ставить пілот. */
+  const fmtD = (k) => `${+k.slice(8)} ${MG[+k.slice(5, 7) - 1]}`;
+  function frItems() {
+    const F = FR(), X = F && freedom(); if (!X) return { hard: [], ask: [] };
+    const hard = [], ask = [], b = X.poker, d = X.dca, o = X.ovdp, mk = MK(today()), m0 = MK(F.since);
+    if (b) b.issues.forEach((x) => { const id = `fr:${x.k}:${x.d}${x.s ? ":" + x.s : ""}`, bi = x.k === "stop" || x.k === "tilt" ? Math.abs(x.c) / (x.L * 100) : x.bal / (x.L * 100);
+      const o2 = { d: fmtD(x.d), L: x.L, s: x.s || "", bi: bi.toLocaleString("uk-UA", { maximumFractionDigits: 1 }) };
+      (x.k === "stop" ? ask : hard).push({ id, k: x.k, d: x.d, o: o2 }); });
+    if (d) { Object.keys(d.by).filter((m) => m >= m0 && d.by[m].n > 1).forEach((m) => ask.push({ id: `fr:dca2:${m}`, k: "dca2", o: { m: ML[+m.slice(5) - 1], n: d.by[m].n } }));
+      if (d.sold && d.sold >= F.since) ask.push({ id: `fr:sell:${d.sold}`, k: "sell", o: { d: fmtD(d.sold) } }); }
+    if (X.over && X.cap) ask.push({ id: `fr:cap:${mk}`, k: "cap", o: { pct: `${(X.cap.share * 100).toLocaleString("uk-UA", { maximumFractionDigits: 1 })} %` } });
+    if (o) Object.keys(o.months).filter((m) => m >= m0 && m < mk && !o.months[m].ok).forEach((m) => ask.push({ id: `fr:ovdp:${m}`, k: "ovdp", o: { m: ML[+m.slice(5) - 1], sum: `${o.months[m].d < 0 ? "−" : ""}${Math.round(Math.abs(o.months[m].d) / 100).toLocaleString("uk-UA")} €` } }));
+    return { hard: hard.filter((x) => !W.seen[x.id]), ask: ask.filter((x) => !W.seen[x.id] || W.seen[x.id] === "later") };
+  }
+  /* жорсткі — без питання: зрив «Контролю ризику» тим днем (якщо того дня зриву ще нема), Хіро пояснює */
+  async function frHardScene(x) {
+    const h = H(), A = API(), T = ((FR() || {}).hard || {})[x.k]; if (!h) return false;
+    W.seen[x.id] = "auto"; saveW();
+    const done = A.breachAuto ? A.breachAuto("gambling", "brm", x.d) : false;
+    h.stage("gambling");
+    if ((await h.say(fill(T || "Порушення BRM {d}: NL{L}. Записую зрив «Контролю ризику».", x.o))) === "closed") return false;
+    if (done && window.ORDO_HALL && window.ORDO_HALL.fall) { h.close(); setTimeout(() => window.ORDO_HALL.fall("gambling"), 450); return false; }
+    return true;
+  }
+  async function frAskScene(x) {
+    const h = H(), A = API(), L = ((FR() || {}).ask || {})[x.k]; if (!h || !L) return true;
+    h.stage(L.who || "treasury");
+    if ((await h.say(fill(L.say, x.o))) === "closed") return false;
+    const i = await h.choose(fill(L.q, x.o), L.c.map((c) => fill(c.t, x.o)), "hall__acts--list");
+    if (i === "closed") return false;
+    const ch = L.c[i]; W.seen[x.id] = ch.v; saveW();
+    await h.say(fill(ch.r, x.o));
+    if (ch.v === "breach" && A.openVow) { h.close(); setTimeout(() => A.openVow(x.k === "stop" ? "gambling" : "treasury"), 450); return false; }
+    return true;
+  }
+  async function frScenes() {
+    let I; try { I = frItems(); } catch (e) { return true; }
+    for (const x of I.hard.slice(0, 2)) { if (!(await frHardScene(x))) return false; }
+    const later = (x) => W.seen[x.id] === "later" && (W.frLater || {})[x.id] === today();
+    for (const x of I.ask.filter((y) => !later(y)).slice(0, 1)) {
+      if (W.seen[x.id] === "later") { W.frLater = Object.assign({}, W.frLater || {}, { [x.id]: today() }); saveW(); }
+      if (!(await frAskScene(x))) return false;
+    }
+    return true;
+  }
+
   async function scenes() {
     const U = window.ORDO_GOLD && window.ORDO_GOLD.unsealed ? window.ORDO_GOLD.unsealed() : [];
     for (const u of U.slice(0, 2)) { if (!(await vaultScene(u))) return; }
@@ -484,10 +533,11 @@
     const ask = BK().ask || [], named = BK().named || [];
     const todo = B.watch.filter((t) => ask.includes(t.w) && !W.seen[t.id] && t.t >= cutoff && !tooFresh(t) && !(t.w === "dignity" && ownWhite(t)) && !(named.includes(t.w) && W.ok.includes(whoKey(t)))).slice(0, 2);
     for (const t of todo) { if (!(await watchScene(t))) return; }
+    if (!(await frScenes())) return;
     await weekScene();
     if (!(await honestScene())) return;
     const h = H(); if (h && h.isOpen()) h.close();
   }
 
-  window.ORDO_TREASURY = { refresh, load, statsHTML, scenes, xfer, spentIn, avgWeek, savings, ready: () => !!(B && B.days), at: () => B && B.at ? B.at.slice(0, 10) : "", money, cats: () => (B && B.cats) || {}, accs: () => ((B && B.accs) || []).concat(BN && BN.at ? [{ label: "Binance", kind: "bn", cur: 980, bal: (BN.uah || 0) * 100, goal: null }] : []), bn: () => BN, bnFlows, freedom: () => { try { finSnap(); return freedom(); } catch (e) { return null; } }, roll: () => rollNow(), white: () => (B && B.white) || null };
+  window.ORDO_TREASURY = { refresh, load, statsHTML, scenes, xfer, spentIn, avgWeek, savings, ready: () => !!(B && B.days), at: () => B && B.at ? B.at.slice(0, 10) : "", money, cats: () => (B && B.cats) || {}, accs: () => ((B && B.accs) || []).concat(BN && BN.at ? [{ label: "Binance", kind: "bn", cur: 980, bal: (BN.uah || 0) * 100, goal: null }] : []), bn: () => BN, bnFlows, freedom: () => { try { finSnap(); return freedom(); } catch (e) { return null; } }, frItems: () => { try { return frItems(); } catch (e) { return null; } }, roll: () => rollNow(), white: () => (B && B.white) || null };
 })();

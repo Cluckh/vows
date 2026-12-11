@@ -957,7 +957,7 @@ window.ORDO_START = function () {
       else {
         const v = vowById(e.v); nm = v ? v.name : e.v;
         if (e.k === "mark") { what = `вікно ${e.w || ""}${e.n ? ` · ${e.n}` : ""}`; cls = "w"; }
-        else if (e.k === "breach") { what = { manual: "зрив", limit: "зрив: понад ліміт", count: `зрив: ${e.n || ""} за день` }[e.why] + (e.prev ? ` · було ${e.prev}` : ""); cls = "b"; }
+        else if (e.k === "breach") { what = { manual: "зрив", limit: "зрив: понад ліміт", count: `зрив: ${e.n || ""} за день`, brm: "зрив: порушено BRM" }[e.why] + (e.prev ? ` · було ${e.prev}` : ""); cls = "b"; }
         else if (e.k === "edit") { what = `старт → ${fmtKey(e.to)}`; cls = "e"; }
       }
       return `<li class="ev-${cls}"><span class="lg-d">${fmtKey(e.d)}</span><span class="lg-v">${esc(nm)}</span><span class="lg-w">${what}</span></li>`;
@@ -2632,7 +2632,9 @@ window.ORDO_START = function () {
     return { streak: s, best: bestOf(v), next: nm, left: nm ? nm - s : 0, clean30: f.n, all30: f.all, fell30: f.fell, breaks: oversIn(v), win: v.window ? { used: windowsUsed(v), limit: v.window.limit } : null }; };
   window.ORDO_API = { pendingCall, D, FX, streak, nextMilestone, todayKey, daysWord, protoStats, logPush: (e) => { logPush(e); if (TAB === "stats") renderStats(); },
     dayState, tab: () => TAB, renderTreasury, showTab, renderStats, dragDismiss, scrimFollow, queueBusy: () => queueBusy,
-    openVow: (id) => { if (vowById(id)) openSheet(id); }, openMark: (id) => openMark(id), mealVow, mealInfo, renderBoard,
+    openVow: (id) => { if (vowById(id)) openSheet(id); },
+    /* 11.12.2026: жорсткі порушення BRM — зрив без питання (treasury.js frScenes); того дня вже є зрив — нічого не додає */
+    breachAuto: (id, why, d) => { const v = vowById(id); if (!v || LOG.some((e) => e.k === "breach" && e.v === id && e.d === d)) return false; breach(v, why, undefined, d); renderBoard(); return true; }, openMark: (id) => openMark(id), mealVow, mealInfo, renderBoard,
     goalsSync: () => { settleAll(); updateGoalsDot(); if (TAB === "goals") renderGoals(); } };
   if (window.ORDO_TREASURY) { window.ORDO_TREASURY.load(); document.addEventListener("visibilitychange", () => { if (!document.hidden) window.ORDO_TREASURY.load(); }); }
   if (window.ORDO_DAY) window.ORDO_DAY.init();

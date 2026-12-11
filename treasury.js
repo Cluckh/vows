@@ -84,10 +84,10 @@
   /* 11.12.2026 (Андрій: «можеш трекати мій банкрол покерний?»): HM3 не знає балансу рахунку — лише роздачі.
      Тож банкрол = остання звірка (ordo.roll, синхронізується: { k: "anchor", v: центи, ts, d, fix: поправка в центах }) + виграш сесій HM3 після неї.
      День звірки — лише сесії, що почалися пізніше (s.n — центи, якщо скрипт їх шле; інакше bb × великий блайнд ліміту); наступні дні — точний net дня.
-     Кешбек, депозити, виведення HM3 не бачить — їх ловить наступна звірка (різниця пишеться як fix). Валюта виграшу = валюта рахунку (поки так). */
+     Кешбек, депозити, виведення HM3 не бачить — їх ловить наступна звірка (різниця пишеться як fix). Усе в $ (столи в $; перша звірка — € переведено в $ за курсом 11.12). */
   const ROLL_UP = 40, ROLL_DOWN = 15;                         // орієнтир: 40 БІ наступного ліміту — можна пробувати вище; менше 15 БІ свого — подумати про нижчий
   const LIMITS = [2, 5, 10, 25, 50, 100, 200];
-  const eur = (c, sign) => `${sign && c > 0 ? "+" : c < 0 ? "−" : ""}${(Math.abs(c) / 100).toLocaleString("uk-UA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+  const eur = (c, sign) => `${sign && c > 0 ? "+" : c < 0 ? "−" : ""}$${(Math.abs(c) / 100).toLocaleString("uk-UA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;     // банкрол — у $, як столи (Андрій 11.12: «в доларах»)
   const hm = (ms) => { const d = new Date(ms); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
   const rollList = () => (LS.get("ordo.roll", []) || []).filter((x) => x && x.k === "anchor" && x.ts).sort((a, b) => a.ts - b.ts);
   const pkDays = () => (window.ORDO_DAY && window.ORDO_DAY.pokerDays ? window.ORDO_DAY.pokerDays() : {}) || {};
@@ -133,7 +133,7 @@
   }
   function rollHTML() {
     const R = rollNow();
-    const form = `<form class="tr-roll__fix" data-rollfix><input name="v" inputmode="decimal" autocomplete="off" placeholder="баланс на Старз, €"><button type="submit">звірити</button></form>`;
+    const form = `<form class="tr-roll__fix" data-rollfix><input name="v" inputmode="decimal" autocomplete="off" placeholder="баланс на Старз, $"><button type="submit">звірити</button></form>`;
     if (!R) return `<div class="tr-jar tr-roll"><div class="tr-jar__h"><span>покер · HM3</span><b>банкрол</b><strong>—</strong></div><p class="tr-at">Впиши баланс рахунку — далі банкрол рахуватиметься з сесій HM3.</p>${form}</div>`;
     const P = pkDays(), last = Object.keys(P).sort().pop(), bb = bbOf(P[last]) || 5, bi = bb * 100;
     const i = LIMITS.indexOf(bb), up = LIMITS[i + 1], nBI = R.bal / bi;

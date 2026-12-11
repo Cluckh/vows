@@ -39,16 +39,46 @@
   /* з 20.11.2026 виписка — у базі: монобанк сам повідомляє про кожну транзакцію (вебхук), підсумок приходить сюди наживо. Без входу в базу — файл на GitHub */
   const CLB = () => window.ORDO_CLOUD && window.ORDO_CLOUD.active() ? window.ORDO_CLOUD : null;
   const take = (s) => { if (s && s.at && s.at !== (B && B.at)) { B = s; LS.set("ordo.k.bank", s); const A = API(); if (A.tab && A.tab() === "treasury" && A.renderTreasury) A.renderTreasury(); if (window.ORDO_DAY && window.ORDO_DAY.bankSync) window.ORDO_DAY.bankSync(); } };
+  /* Binance (з 11.12.2026): функція бази binance читає гаманці лише на читання раз на 20 хв → srv «binance», сюди — наживо */
+  let BN = LS.get("ordo.k.binance", null);
+  const takeBn = (s) => { if (s && s.at && s.at !== (BN && BN.at)) { BN = s; LS.set("ordo.k.binance", s); const A = API(); if (A.tab && A.tab() === "treasury" && A.renderTreasury) A.renderTreasury(); } };
   let bWatch = false;
   async function load(force) {
     const C = CLB();
-    if (C && !bWatch) { bWatch = true; C.srvOn("bank", take); }
+    if (C && !bWatch) { bWatch = true; C.srvOn("bank", take); C.srvOn("binance", takeBn); }
     if (!force && Date.now() - loadedAt < 10 * 60e3) return;
     loadedAt = Date.now();
-    if (C) take(await C.srvGet("bank"));
+    if (C) { take(await C.srvGet("bank")); takeBn(await C.srvGet("binance")); }
   }
   /* «Оновити» / чекаю поповнення білої: база питає банк сама (крок звірки), відповідь прийде наживо */
-  async function refresh(white) { const C = CLB(); if (!C) return false; await C.call("bank", { sync: true, white: !!white }); await load(true); return true; }
+  async function refresh(white) { const C = CLB(); if (!C) return false; await Promise.all([C.call("bank", { sync: true, white: !!white }), white ? null : C.call("binance", { sync: true }).catch(() => null)]); await load(true); return true; }
+
+  /* ---------------------------------------------------------------- Binance */
+  const usd = (v) => `$${(+v || 0).toLocaleString("uk-UA", { maximumFractionDigits: v >= 100 ? 0 : 2 })}`;
+  const qty = (q) => (+q || 0).toLocaleString("uk-UA", { maximumSignificantDigits: 4 });
+  const FLOW = { p2p: "P2P · купівля", p2psell: "P2P · продаж", dep: "поповнення", wd: "виведення", fiat: "поповнення карткою", fiatout: "виведення на картку", ai: "Auto-Invest" };
+  const CYC = { DAILY: "щодня", WEEKLY: "щотижня", BI_WEEKLY: "раз на 2 тижні", MONTHLY: "щомісяця", H1: "щогодини", H4: "раз на 4 год", H8: "раз на 8 год", H12: "раз на 12 год" };
+  const bnIn = (f) => ["p2p", "fiat", "dep", "ai"].includes(f.k);
+  /* потоки за період (дні Києва від–до) — для місій Матеуса */
+  function bnFlows(from, to) {
+    if (!BN || !BN.flows) return null;
+    const dk = (ms) => keyOf(new Date(ms));
+    return BN.flows.filter((f) => f.st === "COMPLETED" && dk(f.t) >= from && dk(f.t) <= to);
+  }
+  function bnHTML(mk) {
+    if (!BN || !BN.at) return "";
+    const net = (BN.inUah || 0) - (BN.outUah || 0), pnl = net > 0 ? (BN.uah - net) / net : null;
+    const M = B && B.months && B.months[mk], recent = (BN.flows || []).filter((f) => f.st === "COMPLETED").slice(-4).reverse();
+    const plans = (BN.plans || []).filter((p) => /ONGOING|ACTIVE|RUNNING/i.test(p.st || ""));
+    const old = Date.now() - Date.parse(BN.at) > 3 * 3600e3;
+    return `<div class="tr-jar tr-bn"><div class="tr-jar__h"><span>Binance · лише перегляд</span><b>криптотрюм</b><strong>${money(BN.uah * 100)}</strong></div>
+      <div class="tr-row"><span>≈ <b>${usd(BN.usdt)}</b></span>${net > 0 ? `<span>вкладено <b>${money(net * 100)}</b></span><span class="tr-bn__pnl ${pnl >= 0 ? "is-up" : "is-down"}">${pnl >= 0 ? "+" : "−"}${Math.abs(pnl * 100).toLocaleString("uk-UA", { maximumFractionDigits: 1 })} %</span>` : ""}${M && M.inv ? `<span>у ${ML[+mk.slice(5) - 1]} покладено <b>${money(M.inv)}</b></span>` : ""}</div>
+      ${(BN.assets || []).length ? `<ul class="tr-top">${BN.assets.slice(0, 5).map((a) => `<li><span>${esc(a.a)} · ${qty(a.q)}</span><b>${usd(a.usdt)}</b></li>`).join("")}</ul>` : ""}
+      ${plans.length ? `<div class="tr-row tr-bn__ai">${plans.map((p) => `<span>Auto-Invest: <b>${qty(p.amt)} ${esc(p.cur)}</b> ${CYC[p.cycle] || esc(String(p.cycle || "").toLowerCase())}${p.coins && p.coins.length ? " · " + esc(p.coins.join(", ")) : ""}</span>`).join("")}</div>` : ""}
+      ${recent.length ? `<ul class="tr-top tr-bn__fl">${recent.map((f) => { const d = new Date(f.t); return `<li><span>${d.getDate()} ${MG[d.getMonth()]} · ${FLOW[f.k] || f.k} ${esc(f.asset || "")}</span><b>${bnIn(f) ? "+" : "−"}${f.uah != null ? money(f.uah * 100) : usd(f.usdt)}</b></li>`; }).join("")}</ul>` : ""}
+      ${BN.err ? `<p class="tr-at">Binance не відповів: ${esc(BN.err)}</p>` : ""}
+      <p class="tr-at">${old ? "⚠ " : ""}оновлено ${new Date(BN.at).toLocaleString("uk-UA", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })} · курс ${(+BN.rate || 0).toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ₴/$</p></div>`;
+  }
 
   /* ------------------------------------------------------------ обчислення */
   const EXCL = ["home", "healer", "tithe"];                   // обовʼязкове — не рахуємо в «ощадливість»
@@ -130,6 +160,7 @@
           ${J.recent.length ? `<ul class="tr-top">${J.recent.slice(0, 4).map((t) => { const d = new Date(t.t * 1000); return `<li><span>${d.getDate()} ${MG[d.getMonth()]} · ${esc(t.d)}</span><b>${t.a > 0 ? "+" : "−"}${money(t.a, a.cur)}</b></li>`; }).join("")}</ul>` : ""}</div>`;
       });
     }
+    h += bnHTML(mk);
     if (K) h += `<div class="md md--voice tr-voice"><div class="md__fig"${K.art ? ` data-card="${c.who}"` : ""}>${K.art ? `<img class="md__img" src="${esc(K.art)}" alt="">` : ""}</div><div class="md__txt"><div class="md__who">${esc(K.name)}</div><p class="md__say">${esc(c.text)}</p></div></div>`;
     const risk = BK().risk || [];
     h += `<ul class="tr-cats">${cats.map(([k, v]) => `<li class="tr-c${risk.includes(k) ? " tr-c--risk" : k === BK().warm ? " tr-c--warm" : ""}"><span class="tr-c__n">${esc(B.cats[k] || k)}</span><span class="tr-c__v">${money(v)}</span><i style="width:${Math.max(2, Math.round(100 * v / mx))}%"></i></li>`).join("")}</ul>`;
@@ -263,5 +294,5 @@
     const h = H(); if (h && h.isOpen()) h.close();
   }
 
-  window.ORDO_TREASURY = { refresh, load, statsHTML, scenes, xfer, spentIn, avgWeek, savings, ready: () => !!(B && B.days), at: () => B && B.at ? B.at.slice(0, 10) : "", money, cats: () => (B && B.cats) || {}, accs: () => (B && B.accs) || [], white: () => (B && B.white) || null };
+  window.ORDO_TREASURY = { refresh, load, statsHTML, scenes, xfer, spentIn, avgWeek, savings, ready: () => !!(B && B.days), at: () => B && B.at ? B.at.slice(0, 10) : "", money, cats: () => (B && B.cats) || {}, accs: () => ((B && B.accs) || []).concat(BN && BN.at ? [{ label: "Binance", kind: "bn", cur: 980, bal: (BN.uah || 0) * 100, goal: null }] : []), bn: () => BN, bnFlows, white: () => (B && B.white) || null };
 })();

@@ -2635,3 +2635,9 @@ i.act{font-style:italic;color:var(--ash);font-family:var(--f-serif)}
 /* 9.12.2026: вісті на цьому пристрої не ввімкнені — крапка на замочку Сховища */
 .icobtn.has-dot{position:relative}
 .icobtn.has-dot::after{content:"";position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:50%;background:var(--gold-2);box-shadow:0 0 8px var(--gold-2)}
+
+/* Binance у Трюмі (11.12.2026) — жовтуватий відтінок замість блакиті скарбнички */
+.tr-bn{border-color:rgba(240,185,11,.4);background:linear-gradient(135deg,rgba(240,185,11,.09),rgba(0,0,0,.1))}
+.tr-bn .tr-row{margin-bottom:8px}
+.tr-bn__pnl.is-up{color:#7fd8a6}.tr-bn__pnl.is-down{color:#ff9f8a}
+.tr-bn .tr-at{margin:6px 0 0}

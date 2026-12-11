@@ -1382,6 +1382,23 @@
         if (ok) { q.cur = 1; q.at = Date.now(); q.st = "done"; q.end = today(); pendingDone.push(q); }
         return;
       }
+      /* інвест-місії Матеуса (з 11.12.2026), Binance лише на читання: bn "buy" — купівлі й поповнення (P2P, картка, крипта, Auto-Invest), штук;
+         "in" — вкладено гривень за строк; "hold" — днів без продажу й виведення (продав чи вивів у строк — провал) */
+      if (q.st === "active" && q.bn) {
+        const T = window.ORDO_TREASURY, from = q.from || today(), end = q.until && q.until < today() ? q.until : today();
+        const F = T && T.bnFlows ? T.bnFlows(from, end) : null, BN = T && T.bn ? T.bn() : null; if (!F) return;
+        let n = 0;
+        if (q.bn === "hold") {
+          const out = F.find((f) => ["p2psell", "wd", "fiatout"].includes(f.k));
+          if (out) { q.st = "fail"; q.end = keyOf(new Date(out.t)); q.at = Date.now(); return; }
+          n = diff(from, end) + 1;
+        } else {
+          const ins = F.filter((f) => ["p2p", "fiat", "dep", "ai"].includes(f.k));
+          n = q.bn === "in" ? Math.round(ins.reduce((a, f) => a + (f.uah != null ? f.uah : (f.usdt || 0) * (f.rate || (BN && BN.rate) || 0)), 0)) : ins.length;
+        }
+        if (n !== (q.cur || 0)) { q.cur = n; q.at = Date.now(); if (q.target && n >= q.target) { q.st = "done"; q.end = today(); pendingDone.push(q); } }
+        return;
+      }
       if (q.st === "active" && q.type === "count" && q.app) {          // час у програмі: сума хвилин, або (appMax) дні, прожиті в межах ліміту
         if (!appTracked(q.app)) return;
         let n = 0; const end = q.appMax != null ? (q.until < today() ? q.until : add(today(), -1)) : (q.until < today() ? q.until : today());
@@ -1466,7 +1483,7 @@
           const rar = q.rar === "myth" ? "legend" : "rare", tg = Math.ceil(q.target * 0.85);
           Q.list.push({ id: q.id + "r", pid: q.pid + "~2", rar, giver: q.giver, t: `Друга спроба: ${q.t}`, scope: "day", days: 2,
             desc: `Ще два дні — і планка нижча: ${fmtN(tg)} ${q.unit || ""} замість ${fmtN(q.target)}. Зроблене зараховано.`,
-            type: "count", target: tg, unit: q.unit || "", xp: ECON.quest[rar][0], cats: null, limitPct: 0, limit: 0, vow: q.vow || null, app: q.app || null, appMax: q.appMax != null ? q.appMax : null, sessMax: q.sessMax || null, stopBB: q.stopBB || null, weight: null,
+            type: "count", target: tg, unit: q.unit || "", xp: ECON.quest[rar][0], cats: null, limitPct: 0, limit: 0, vow: q.vow || null, app: q.app || null, appMax: q.appMax != null ? q.appMax : null, sessMax: q.sessMax || null, stopBB: q.stopBB || null, bn: q.bn || null, weight: null,
             offer: roll("ro" + q.id) < 0.5 ? "Не встиг — буває навіть із найкращими. Даю ще два дні й трохи нижчу планку. Зроблене не пропало." : "Пілоте, ти пройшов більше половини шляху. Не кидай на узбіччі: два дні — і доведи.",
             accept: "Добре. Цього разу — до кінця.", decline: "Як знаєш. Не кожну битву треба добивати.", done: "Доведено. Друга спроба — теж перемога.",
             st: "offer", offerOn: t0, cur: q.cur || 0, retry: 1, from0: q.from });
@@ -1503,7 +1520,7 @@
     let qid = "q" + hashStr((pid || p.id) + "|" + today()).toString(36); for (let n = 2; Q.list.some((x) => x.id === qid); n++) qid = "q" + hashStr((pid || p.id) + "|" + today()).toString(36) + "-" + n;
     return { id: qid, pid: pid || p.id, rar, giver: p.giver || "supreme", t: p.t, desc: p.desc || "", scope: p.scope || "day", days: p.days || 0,
       type: p.type === "count" || p.type === "budget" ? p.type : "do", target: p.target || null, unit: p.unit || "", xp: ECON.quest[rar] ? ECON.quest[rar][0] : p.xp || 0,
-      lift: p.lift && p.lift.ex ? { ex: p.lift.ex, w: +p.lift.w || 0, r: +p.lift.r || 0 } : null, cats: p.cats || null, limitPct: p.limitPct || 0, limit: p.limit || 0, vow: p.vow || null, app: p.app || null, appMax: p.appMax != null ? p.appMax : null, sessMax: +p.sessMax || null, stopBB: +p.stopBB || null, pledge: p.pledge || null, weight: p.weight || null,
+      lift: p.lift && p.lift.ex ? { ex: p.lift.ex, w: +p.lift.w || 0, r: +p.lift.r || 0 } : null, cats: p.cats || null, limitPct: p.limitPct || 0, limit: p.limit || 0, vow: p.vow || null, app: p.app || null, appMax: p.appMax != null ? p.appMax : null, sessMax: +p.sessMax || null, stopBB: +p.stopBB || null, pledge: p.pledge || null, bn: ["buy", "in", "hold"].includes(p.bn) ? p.bn : null, weight: p.weight || null,
       offer: p.offer || "", accept: p.accept || "", decline: p.decline || "", done: p.done || "",
       ap: p.ap && typeof p.ap === "object" ? p.ap : null, doneN: Array.isArray(p.doneN) ? p.doneN : null, setF: p.set || null,     // 3.12: схвалення й прапорець за виконання, продовження сцени (вибір)
       chest: !!p.chest, hold: !!p.hold, flash: /^\d\d:\d\d$/.test(p.flash || "") ? p.flash : null, next: p.next && p.next.t ? p.next : null, step: p.step || 1,
@@ -1589,7 +1606,7 @@
       const rar = q.rar === "myth" ? "legend" : "rare";
       Q.list.push({ id: q.id + "e", pid: q.pid + "~e", rar, giver: q.giver, t: `Полегшене: ${q.t}`, scope: "day", days: 1,
         desc: `Менша мета: ${fmtN(tg)} ${q.unit || ""} замість ${fmtN(q.target)}. Строк той самий — по ${human(q.until)} включно (${left === 1 ? "лише сьогодні" : `ще ${left} дн. разом із сьогоднішнім`}). Уже є ${fmtN(q.cur || 0)} — вони зараховані. Нагорода скромніша.`,
-        type: "count", target: tg, unit: q.unit || "", xp: ECON.quest[rar][0], cats: null, limitPct: 0, limit: 0, vow: q.vow || null, app: q.app || null, appMax: q.appMax != null ? q.appMax : null, sessMax: q.sessMax || null, stopBB: q.stopBB || null, weight: null,
+        type: "count", target: tg, unit: q.unit || "", xp: ECON.quest[rar][0], cats: null, limitPct: 0, limit: 0, vow: q.vow || null, app: q.app || null, appMax: q.appMax != null ? q.appMax : null, sessMax: q.sessMax || null, stopBB: q.stopBB || null, bn: q.bn || null, weight: null,
         offer: "Бачу, пілоте, цей шлях зараз задовгий. Не кидай — візьми коротший: менша мета, той самий строк. Зроблене не пропаде.",
         accept: "Мудро. Краще дійти до ближчої вершини, ніж зірватися з далекої.", decline: "Добре. Тоді йди до повної мети — я вірю.", done: "Дійшов. Не так далеко, як планував, — але дійшов.",
         st: "offer", offerOn: t0, cur: q.cur || 0, replaces: q.id, from0: q.from, until0: q.until });
@@ -3217,6 +3234,10 @@
       nights: Object.keys(S.night).filter((k) => k >= since(14)).sort().map((k) => { const N = S.night[k]; return { d: k, at: N.at, kind: N.kind || "", topic: N.topic || "", text: (N.text || "").slice(0, 140), dealt: N.dealt || "" }; }),
       poker: { days: days14.map((k) => Object.assign({ d: k }, pDay(k) || {})).filter((x) => x.hands), month: periodHands(t0.slice(0, 7)), year: periodHands(t0.slice(0, 4)) },
       health: days14.map((k) => ({ d: k, steps: (hDay(k) || {}).steps, sleepMin: (hDay(k) || {}).sleepMin, weight: (hDay(k) || {}).weight, up: S.wake[k] || null, feel: (S.sleep[k] || {}).q || null, siren: (S.sleep[k] || {}).siren || null, wakes: (S.sleep[k] || {}).wakes ?? null, bed: (S.sleep[k] || {}).bed || null, wake: (S.sleep[k] || {}).wake || null, awakeMin: (S.sleep[k] || {}).gap || null, napMin: (S.sleep[k] || {}).nap || null, sleepHealth: (hDay(k) || {}).sleepHealth || null, sleepFocus: (focusSleep(k) || {}).txt || null, dream: (S.sleep[k] || {}).dream || null })).filter((x) => x.steps != null || x.sleepMin || x.up || x.siren || x.dream),
+      binance: T && T.bn && T.bn() ? (() => { const BN = T.bn(), F30 = T.bnFlows(since(30), t0) || [];
+        return { uah: BN.uah, usdt: BN.usdt, invested: (BN.inUah || 0) - (BN.outUah || 0), assets: (BN.assets || []).slice(0, 5).map((a) => a.a), plans: (BN.plans || []).length,
+          in30: F30.filter((f) => ["p2p", "fiat", "dep", "ai"].includes(f.k)).length, out30: F30.filter((f) => ["p2psell", "wd", "fiatout"].includes(f.k)).length,
+          last: (BN.flows || []).filter((f) => f.st === "COMPLETED").slice(-1).map((f) => ({ k: f.k, d: keyOf(new Date(f.t)) }))[0] || null, since: keyOf(new Date(BN.first || Date.now())) }; })() : null,
       bank: T && T.ready() ? { week: T.spentIn("*", since(7), t0), prevWeek: T.spentIn("*", since(14), since(8)), courier7: T.spentIn(["courier"], since(7), t0), verdicts: LS.get("ordo.bank", {}).seen || {} } : null,
       books: { now: curBook() ? { t: curBook().t, page: bookPage(curBook().id), pages: curBook().pages } : null, done: Object.values(BK.list).filter((b) => b.end).map((b) => ({ t: b.t, end: b.end })), pages14: days14.map((k) => ({ d: k, p: pagesOn(k) })).filter((x) => x.p) },
       seenEvents: Object.keys(S.ev || {}),

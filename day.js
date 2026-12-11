@@ -1011,6 +1011,18 @@
     const GL = LS.get("ordo.goals", { m: {}, y: {} }); let goalsDone = 0; ["m", "y"].forEach((kd) => Object.values(GL[kd] || {}).forEach((P) => (P.items || []).forEach((i) => { if (i.done) goalsDone++; })));
     const GD = window.ORDO_GOLD, whiteN = GD && GD.whiteDone ? GD.whiteDone() : 0;
     Object.assign(fresh, { pkHands, pkBest, calmBest, calmDays: tracked.filter((k) => feed(k) <= 30).length, duoDays, mindN, weighN: wk.length, wDrop, sleep7, goalsDone, whiteN, prs: R.prs || 0, gmon: R.gmon || 0, gymTotal: R.gymTotal || 0, cardioTotal: R.cardioTotal || 0, games: R.games || 0, booksL: R.books || 0, booksYear: R.booksYear || 0, knight: R.knight || 0 });
+    /* 11.12.2026: нові медалі експедиції (досьє, близькість, квантовий стрибок, вахта світанку, 25 тис. кроків, тиша в ефірі) і фінансова свобода (правила Андрія) */
+    { const CR = window.ORDO_CREW, LF = D().LIFE || {}, heardOf = (w) => { try { return (JSON.parse(localStorage.getItem("ordo.hall.life." + w) || "[]") || []).length; } catch (e) { return 0; } };
+      const lifeW = Object.keys(LF).filter((w) => (LF[w] || []).length), gb = (LS.get("ordo.gold", {}) || {}).bon || {};
+      let dawn = 0; for (let k = "2026-12-01"; k <= today(); k = add(k, 1)) { let n = 0; for (let j = 0; j < 7; j++) { const x = add(k, -j), w = S.wake[x]; if (x >= "2026-12-01" && w && w >= DAWN && w < EARLY) n++; } dawn = Math.max(dawn, n); }
+      let qRun = 0, qBest = 0, qPrev = null; tracked.filter((k) => k >= "2026-12-01").forEach((k) => { const ok = feed(k) <= 15; qRun = ok ? (qPrev && add(qPrev, 1) === k ? qRun + 1 : 1) : 0; qPrev = k; qBest = Math.max(qBest, qRun); });
+      Object.assign(fresh, { s2dos: lifeW.filter((w) => heardOf(w) >= LF[w].length).length, s2dosOf: lifeW.length,
+        s2close: CR && CR.names ? Object.keys(CR.names).filter((w) => { try { return CR.level(w) === "близький"; } catch (e) { return false; } }).length : 0,
+        s2leap: Object.keys(gb).filter((k) => k.startsWith("bl:") && ((X.e[k.slice(3)] || {}).d || "") >= "2026-12-01").length,
+        s2dawn: dawn, s2st25: Object.keys(HD).filter((k) => k >= "2026-12-01" && (HD[k].steps || 0) >= 25000).length, s2quiet: qBest });
+      const T = window.ORDO_TREASURY, FX = T && T.freedom ? T.freedom() : null, o = FX && FX.ovdp, dc = FX && FX.dca, b = FX && FX.poker, up = b ? b.rules.up : 20;
+      Object.assign(fresh, { frGoal: o && o.left <= 0 ? 1 : 0, frOv: o ? o.onPlan : 0, frDca: dc ? dc.months : 0, frRun: dc ? dc.run : 0, frOne: dc ? dc.runOne : 0, frHold: dc && dc.months ? dc.holdDays : 0,
+        frNL10: b && b.peak >= 10 * 100 * up ? 1 : 0, frNL25: b && b.peak >= 25 * 100 * up ? 1 : 0, frClean: b ? b.clean : 0, frDown: b ? b.honest : 0, frTri: FX ? FX.tri || 0 : 0 }); }
     fresh.books = Math.max(fresh.books, R.books || 0);                // дочитані — з полиці й з бібліотеки (прочитане до корабля)
     return Object.assign(fresh, { f, jn: Object.keys(S.journal).filter(jSent).length, gym: sessions().length, done, early, pdBest, pdN: Object.keys(X.e).filter((i) => i.startsWith("pd:")).length, chainBest, qd, lv: levelOf(totalXP()).L });
   }
@@ -1117,7 +1129,7 @@
     { id: "gw10", g: "o", ic: "coin", tier: "silver", n: "Скарбник", h: "10 виведень на білу картку", ok: (c) => c.whiteN >= 10, xp: 150 }
   ];
   /* прогрес до нагороди: [скільки є, скільки треба] — для картки нагороди */
-  const PROG = { first: ["done", 1], t50: ["done", 50], t200: ["done", 200], t500: ["done", 500], pd1: ["pdN", 1], pd7: ["pdBest", 7], pd30: ["pdBest", 30], early: ["early", 1],
+  const PROG = { s2dawn: ["s2dawn", 5], s2quiet: ["s2quiet", 7], fr3: ["frRun", 3], fr6: ["frOne", 6], fr12: ["frRun", 12], frhodl: ["frHold", 180], frov6: ["frOv", 6], brmclean: ["frClean", 20], s2dosall: ["s2dos", 7], first: ["done", 1], t50: ["done", 50], t200: ["done", 200], t500: ["done", 500], pd1: ["pdN", 1], pd7: ["pdBest", 7], pd30: ["pdBest", 30], early: ["early", 1],
     ch14: ["chainBest", 14], ch30: ["chainBest", 30], qr: [(c) => c.qd("rare"), 1], ql: [(c) => c.qd("legend"), 1], qm: [(c) => c.qd("myth"), 1], q10: [(c) => c.qd(), 10],
     f10: [(c) => c.f.total, 10], f50: [(c) => c.f.total, 50], f100: [(c) => c.f.total, 100], f365: [(c) => c.f.total, 365], rise: [(c) => (c.f.rise ? 1 : 0), 1], fmon: [(c) => c.f.months, 1],
     j1: ["jn", 1], j30: ["jn", 30], j100: ["jn", 100], gym10: ["gym", 10], gym50: ["gym", 50], lv10: ["lv", 10], lv16: ["lv", 16],
@@ -1162,9 +1174,31 @@
     { id: "s2crew", g: "x", ic: "eye", tier: "silver", n: "Знайомство з екіпажем", h: "Почути шістьох різних членів екіпажу від 1 грудня", ok: (c) => c.s2crew >= 6, xp: 100 },
     { id: "s2narr", g: "x", ic: "dream", tier: "legend", n: "Голос з темряви", h: "Почути Оповідача", ok: (c) => c.s2narr >= 1, xp: 120, rar: "legend" },
     { id: "s2sing", g: "x", ic: "dream", tier: "sing", n: "Сингулярність", h: "Пройти сингулярну місію чи подію", ok: (c) => c.qd("sing") >= 1 || c.singH >= 1, xp: 1000, rar: "sing" },
-    { id: "s2launch", g: "x", ic: "bolt", tier: "myth", n: "Старт!", h: "Пройти передстартову підготовку й вилетіти з Землі", ok: (c) => c.s2launch >= 1, xp: 800, rar: "myth" }
+    { id: "s2launch", g: "x", ic: "bolt", tier: "myth", n: "Старт!", h: "Пройти передстартову підготовку й вилетіти з Землі", ok: (c) => c.s2launch >= 1, xp: 800, rar: "myth" },
+    /* 11.12.2026 — нові медалі експедиції */
+    { id: "s2dos", g: "x", ic: "eye", tier: "silver", n: "Повне досьє", h: "Почути всі розділи життя одного члена екіпажу", ok: (c) => c.s2dos >= 1, xp: 100 },
+    { id: "s2dosall", g: "x", ic: "eye", tier: "legend", n: "Я знаю цей екіпаж", h: "Почути всі розділи життя всіх членів екіпажу", ok: (c) => c.s2dosOf > 0 && c.s2dos >= c.s2dosOf, xp: 500, rar: "legend" },
+    { id: "s2close", g: "x", ic: "medal", tier: "gold", n: "Свій на борту", h: "Стосунки з кимось з екіпажу — «близький»", ok: (c) => c.s2close >= 1, xp: 200 },
+    { id: "s2leap", g: "x", ic: "bolt", tier: "silver", n: "Квантова заплутаність", h: "Спіймати квантовий стрибок (кредити ×2) від 1 грудня", ok: (c) => c.s2leap >= 1, xp: 80 },
+    { id: "s2dawn", g: "x", ic: "medal", tier: "gold", n: "Вахта світанку", h: "5 підйомів до 08:00 за 7 діб", ok: (c) => c.s2dawn >= 5, xp: 200 },
+    { id: "s2st25", g: "x", ic: "medal", tier: "gold", n: "Марафон Кофі", h: "25 000 кроків за одну добу", ok: (c) => c.s2st25 >= 1, xp: 250 },
+    { id: "s2quiet", g: "x", ic: "eye", tier: "gold", n: "Тиша в ефірі", h: "7 діб поспіль стрічки (YouTube + Reddit) не більше 15 хв", ok: (c) => c.s2quiet >= 7, xp: 250 },
+    /* 11.12.2026 — фінансова свобода (правила Андрія: облігації, DCA у біткоїн, BRM). Числа правил — у зашифрованому вмісті */
+    { id: "fr1", g: "fr", ic: "coin", tier: "bronze", n: "Перша сатоші", h: "Перша DCA-покупка біткоїна", ok: (c) => c.frDca >= 1, xp: 40 },
+    { id: "fr3", g: "fr", ic: "coin", tier: "silver", n: "Три місяці DCA", h: "3 місяці поспіль з покупкою біткоїна", ok: (c) => c.frRun >= 3, xp: 120 },
+    { id: "fr6", g: "fr", ic: "coin", tier: "gold", n: "Не дивлюсь на графік", h: "6 місяців поспіль — рівно одна покупка на місяць", ok: (c) => c.frOne >= 6, xp: 400 },
+    { id: "fr12", g: "fr", ic: "coin", tier: "legend", n: "Рік DCA", h: "12 місяців поспіль з покупкою біткоїна", ok: (c) => c.frRun >= 12, xp: 800, rar: "legend" },
+    { id: "frhodl", g: "fr", ic: "coin", tier: "gold", n: "Холодні руки", h: "180 діб без продажу й виведення біткоїна", ok: (c) => c.frHold >= 180, xp: 300 },
+    { id: "frov1", g: "fr", ic: "medal", tier: "silver", n: "Спершу — собі", h: "Місяць, коли облігації зросли на місячну норму", ok: (c) => c.frOv >= 1, xp: 120 },
+    { id: "frov6", g: "fr", ic: "medal", tier: "gold", n: "Пів року облігацій", h: "6 місяців з місячною нормою облігацій", ok: (c) => c.frOv >= 6, xp: 400 },
+    { id: "frgoal", g: "fr", ic: "medal", tier: "legend", n: "Тверда валюта", h: "Річна ціль облігацій взята", ok: (c) => c.frGoal >= 1, xp: 600, rar: "legend" },
+    { id: "frtri", g: "fr", ic: "bolt", tier: "gold", n: "Три двигуни", h: "Місяць: норма облігацій, одна DCA-покупка і жодного порушення BRM", ok: (c) => c.frTri >= 1, xp: 400 },
+    { id: "brm10", g: "fr", ic: "dice", tier: "gold", n: "NL10 заслужено", h: "Банкрол дорос до 20 бай-інів NL10", ok: (c) => c.frNL10 >= 1, xp: 300 },
+    { id: "brm25", g: "fr", ic: "dice", tier: "legend", n: "NL25 заслужено", h: "Банкрол дорос до 20 бай-інів NL25", ok: (c) => c.frNL25 >= 1, xp: 800, rar: "legend" },
+    { id: "brmclean", g: "fr", ic: "dice", tier: "silver", n: "Стоп — значить стоп", h: "20 ігрових днів поспіль без порушень BRM і стоп-лосу", ok: (c) => c.frClean >= 20, xp: 200 },
+    { id: "brmdown", g: "fr", ic: "dice", tier: "silver", n: "Крок назад — не поразка", h: "Даунгрейд ліміту за правилом", ok: (c) => c.frDown >= 1, xp: 150 }
   );
-  const ACH_G = [["x", "Експедиція «Сталої»"], ["d", "Справи"], ["q", "Місії"], ["v", "Вірність"], ["b", "Доповідь, тіло, звання"], ["w", "Слова офіцерів"], ["m", "Трапеза"], ["s", "Ранки й ночі"], ["r", "Читання"], ["f", "Кроки"], ["a", "Спортвідсік"], ["l", "Бібліотека"], ["p", "Покер"], ["e", "Екран і розум"], ["h", "Тіло й сон"], ["o", "Цілі й трюм"]];
+  const ACH_G = [["x", "Експедиція «Сталої»"], ["d", "Справи"], ["q", "Місії"], ["v", "Вірність"], ["b", "Доповідь, тіло, звання"], ["w", "Слова офіцерів"], ["m", "Трапеза"], ["s", "Ранки й ночі"], ["r", "Читання"], ["f", "Кроки"], ["a", "Спортвідсік"], ["l", "Бібліотека"], ["p", "Покер"], ["e", "Екран і розум"], ["h", "Тіло й сон"], ["o", "Цілі й трюм"], ["fr", "Фінансова свобода"]];
   const achG = (a) => a.g || (/^(first|t\d|pd|early|ch)/.test(a.id) ? "d" : /^q/.test(a.id) ? "q" : /^(f\d|rise|fmon)/.test(a.id) ? "v" : "b");
   /* 26.10 — день тестів: досвід і кредити тестових сцен та медалі «Слів офіцерів», здобуті на них, не рахуються (і при злитті — boot.js) */
   const TEST_DAY = "2026-10-26", isTestMo = (id) => /^(t\d?-|test-)/.test(id || "");
@@ -3238,6 +3272,7 @@
         return { uah: BN.uah, usdt: BN.usdt, invested: (BN.inUah || 0) - (BN.outUah || 0), assets: (BN.assets || []).slice(0, 5).map((a) => a.a), plans: (BN.plans || []).length,
           in30: F30.filter((f) => ["p2p", "fiat", "dep", "ai"].includes(f.k)).length, out30: F30.filter((f) => ["p2psell", "wd", "fiatout"].includes(f.k)).length,
           last: (BN.flows || []).filter((f) => f.st === "COMPLETED").slice(-1).map((f) => ({ k: f.k, d: keyOf(new Date(f.t)) }))[0] || null, since: keyOf(new Date(BN.first || Date.now())) }; })() : null,
+      freedom: T && T.freedom ? T.freedom() : null,                                            // 11.12.2026: фінансова свобода — облігації, DCA, стеля BTC, BRM і порушення (WRITER §13)
       bank: T && T.ready() ? { week: T.spentIn("*", since(7), t0), prevWeek: T.spentIn("*", since(14), since(8)), courier7: T.spentIn(["courier"], since(7), t0), verdicts: LS.get("ordo.bank", {}).seen || {} } : null,
       books: { now: curBook() ? { t: curBook().t, page: bookPage(curBook().id), pages: curBook().pages } : null, done: Object.values(BK.list).filter((b) => b.end).map((b) => ({ t: b.t, end: b.end })), pages14: days14.map((k) => ({ d: k, p: pagesOn(k) })).filter((x) => x.p) },
       seenEvents: Object.keys(S.ev || {}),

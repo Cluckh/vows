@@ -38,7 +38,7 @@
   let loadedAt = 0;
   /* з 20.11.2026 виписка — у базі: монобанк сам повідомляє про кожну транзакцію (вебхук), підсумок приходить сюди наживо. Без входу в базу — файл на GitHub */
   const CLB = () => window.ORDO_CLOUD && window.ORDO_CLOUD.active() ? window.ORDO_CLOUD : null;
-  const take = (s) => { if (s && s.at && s.at !== (B && B.at)) { B = s; LS.set("ordo.k.bank", s); const A = API(); if (A.tab && A.tab() === "treasury" && A.renderTreasury) A.renderTreasury(); if (window.ORDO_DAY && window.ORDO_DAY.bankSync) window.ORDO_DAY.bankSync(); } };
+  const take = (s) => { if (s && s.at && s.at !== (B && B.at)) { B = s; LS.set("ordo.k.bank", s); try { finSnap(); } catch (e) {} const A = API(); if (A.tab && A.tab() === "treasury" && A.renderTreasury) A.renderTreasury(); if (window.ORDO_DAY && window.ORDO_DAY.bankSync) window.ORDO_DAY.bankSync(); } };
   /* Binance (з 11.12.2026): функція бази binance читає гаманці лише на читання раз на 20 хв → srv «binance», сюди — наживо */
   let BN = LS.get("ordo.k.binance", null);
   const takeBn = (s) => { if (s && s.at && s.at !== (BN && BN.at)) { BN = s; LS.set("ordo.k.binance", s); const A = API(); if (A.tab && A.tab() === "treasury" && A.renderTreasury) A.renderTreasury(); } };
@@ -85,7 +85,8 @@
      Тож банкрол = остання звірка (ordo.roll, синхронізується: { k: "anchor", v: центи, ts, d, fix: поправка в центах }) + виграш сесій HM3 після неї.
      День звірки — лише сесії, що почалися пізніше (s.n — центи, якщо скрипт їх шле; інакше bb × великий блайнд ліміту); наступні дні — точний net дня.
      Кешбек, депозити, виведення HM3 не бачить — їх ловить наступна звірка (різниця пишеться як fix). Усе в $ (столи в $; перша звірка — € переведено в $ за курсом 11.12). */
-  const ROLL_UP = 40, ROLL_DOWN = 15;                         // орієнтир: 40 БІ наступного ліміту — можна пробувати вище; менше 15 БІ свого — подумати про нижчий
+  /* BRM (11.12.2026, правила Андрія): апгрейд — коли банкрол ≥ 20 БІ наступного ліміту, даунгрейд — коли менше 12 БІ свого; стоп-лос — 3 БІ за сесію. Числа — у вмісті (DAY.bank.freedom.brm), тут — запасні */
+  const BRM = () => Object.assign({ up: 20, down: 12, stop: 3 }, ((BK().freedom || {}).brm) || {});
   const LIMITS = [2, 5, 10, 25, 50, 100, 200];
   const eur = (c, sign) => `${sign && c > 0 ? "+" : c < 0 ? "−" : ""}$${(Math.abs(c) / 100).toLocaleString("uk-UA", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;     // банкрол — у $, як столи (Андрій 11.12: «в доларах»)
   const hm = (ms) => { const d = new Date(ms); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
@@ -137,10 +138,10 @@
     if (!R) return `<div class="tr-jar tr-roll"><div class="tr-jar__h"><span>покер · HM3</span><b>банкрол</b><strong>—</strong></div><p class="tr-at">Впиши баланс рахунку — далі банкрол рахуватиметься з сесій HM3.</p>${form}</div>`;
     const P = pkDays(), last = Object.keys(P).sort().pop(), bb = bbOf(P[last]) || 5, bi = bb * 100;
     const i = LIMITS.indexOf(bb), up = LIMITS[i + 1], nBI = R.bal / bi;
-    const upNeed = up ? up * 100 * ROLL_UP - R.bal : 0;
+    const { up: ROLL_UP, down: ROLL_DOWN } = BRM(), upNeed = up ? up * 100 * ROLL_UP - R.bal : 0;
     const fixes = R.L.filter((x) => x.fix), lastFix = fixes[fixes.length - 1];
     const curve = rollCurve(R, 14), wk = curve.length > 7 ? R.bal - curve[curve.length - 8].v : null;
-    const tip = nBI < ROLL_DOWN ? `менше ${ROLL_DOWN} БІ — варто подумати про NL${LIMITS[i - 1] || 2}` : up ? `до NL${up} (${ROLL_UP} БІ) — ще ${eur(Math.max(0, upNeed))}` : "";
+    const tip = nBI < ROLL_DOWN ? `менше ${ROLL_DOWN} БІ — за правилом даунгрейд на NL${LIMITS[i - 1] || 2}` : up && upNeed <= 0 ? `≥ ${ROLL_UP} БІ NL${up} — за правилом апгрейд відкрито` : up ? `до NL${up} (${ROLL_UP} БІ) — ще ${eur(Math.max(0, upNeed))} · даунгрейд нижче ${eur(bi * ROLL_DOWN)}` : "";
     return `<div class="tr-jar tr-roll"><div class="tr-jar__h"><span>покер · HM3 · NL${bb}</span><b>банкрол</b><strong>${eur(R.bal)}</strong></div>
       <div class="tr-row"><span><b>${nBI.toLocaleString("uk-UA", { maximumFractionDigits: 1 })}</b> БІ</span><span>від звірки <b class="${R.w.c >= 0 ? "pk-up" : "pk-down"}">${eur(R.w.c, 1)}</b>${R.w.hands ? ` · ${R.w.hands.toLocaleString("uk-UA")} роздач` : ""}</span>${wk != null ? `<span>за тиждень <b class="${wk >= 0 ? "pk-up" : "pk-down"}">${eur(wk, 1)}</b></span>` : ""}</div>
       ${sparkSVG(curve)}
@@ -148,6 +149,118 @@
       <p class="tr-at">звірка ${new Date(R.A.ts).toLocaleString("uk-UA", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}: ${eur(R.A.v)}${lastFix ? ` · остання поправка ${eur(lastFix.fix, 1)} (кешбек, депозит чи виведення)` : ""} · пунктир — до звірки, відновлено з HM3</p>
       ${form}</div>`;
   }
+  /* ------------------------------------------------------ фінансова свобода */
+  /* 11.12.2026 — «ФІНАНСОВА СВОБОДА — правила» Андрія. Самі числа (ціль ОВДП, DCA, стеля BTC, BRM) — у зашифрованому вмісті DAY.bank.freedom.
+     Три двигуни: облігації (банка моно в євро), DCA у біткоїн (Binance, лише перегляд), покерний банкрол (HM3 + звірки). Матеус перевіряє правила, Каллі бачить state.freedom. */
+  const FR = () => BK().freedom || null;
+  const MK = (k) => k.slice(0, 7), prevM = (m) => { const [y, mm] = m.split("-").map(Number), d = new Date(y, mm - 2, 15); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}`; };
+  const jarOf = (F) => ((B && B.accs) || []).find((a) => a.kind === "jar" && a.label === F.ovdp.jar) || null;
+  /* банка ОВДП не має історії балансу в банку — знімок на день (центи валюти банки), синхронізується: ordo.fin.jar[день] */
+  function finSnap() {
+    const F = FR(), a = F && jarOf(F); if (!a || a.bal == null || !B.at) return;
+    const L = LS.get("ordo.fin", {}) || {}, d = keyOf(new Date(B.at)); L.jar = L.jar || {};
+    if (L.jar[d] === a.bal) return;
+    L.jar[d] = a.bal; Object.keys(L.jar).sort().slice(0, -420).forEach((k) => delete L.jar[k]);
+    LS.set("ordo.fin", L);
+  }
+  /* облігації: баланс, ціль року, приріст за місяць (від останнього знімка попереднього місяця; перший місяць — від першого знімка) */
+  function ovdpOf() {
+    const F = FR(), a = F && jarOf(F); if (!a) return null;
+    const J = (LS.get("ordo.fin", {}) || {}).jar || {}, ks = Object.keys(J).sort(), mk = MK(today());
+    const base = (m) => { const pk = ks.filter((k) => k < m + "-01").pop(); if (pk) return { v: J[pk], full: true }; const f = ks.find((k) => MK(k) === m); return f ? { v: J[f], full: false, from: f } : null; };
+    const months = {};
+    [...new Set(ks.map(MK).concat([mk]))].sort().forEach((m) => { const b = base(m); if (!b) return; const lastK = ks.filter((k) => MK(k) === m).pop(); const v = m === mk ? a.bal : J[lastK];
+      months[m] = { d: v - b.v, full: b.full, ok: v - b.v >= 0.9 * F.ovdp.month }; });
+    const M = months[mk] || { d: 0, full: false };
+    return { cur: a.cur, bal: a.bal, goal: F.ovdp.goal, year: F.ovdp.year, left: Math.max(0, F.ovdp.goal - a.bal), pct: F.ovdp.goal ? a.bal / F.ovdp.goal : 0, norm: F.ovdp.month,
+      month: M.d, monthFull: M.full, monthOk: M.d >= 0.9 * F.ovdp.month, since: ks[0] || today(), months, onPlan: Object.values(months).filter((x) => x.ok).length };
+  }
+  /* DCA: покупки монети з правил (P2P, Auto-Invest, поповнення монетою) по місяцях; продажі й виведення — для «не чіпай» */
+  function dcaOf() {
+    const F = FR(); if (!F || !BN || !BN.at) return null;
+    const A = F.dca.asset, ok = (f) => f.st === "COMPLETED" && f.asset === A;
+    const buys = (BN.flows || []).filter((f) => ok(f) && ["p2p", "ai", "dep"].includes(f.k)), sells = (BN.flows || []).filter((f) => ok(f) && ["p2psell", "wd"].includes(f.k));
+    const by = {}; buys.forEach((f) => { const m = MK(keyOf(new Date(f.t))); const o = by[m] = by[m] || { n: 0, uah: 0 }; o.n++; o.uah += f.uah != null ? +f.uah : (+f.usdt || 0) * (+f.rate || +BN.rate || 0); });
+    const mk = MK(today()), firstM = buys.length ? MK(keyOf(new Date(buys[0].t))) : null;
+    const run = (pred) => { let n = 0, m = by[mk] && pred(by[mk]) ? mk : prevM(mk); while (firstM && m >= firstM && by[m] && pred(by[m])) { n++; m = prevM(m); } return n; };
+    const lastSell = sells.length ? sells[sells.length - 1].t : 0, holdFrom = Math.max(buys.length ? buys[0].t : 0, lastSell);
+    const asset = (BN.assets || []).find((x) => x.a === A) || { q: 0, usdt: 0 };
+    const eurR = +BN.eur || 0, cur = by[mk] || { n: 0, uah: 0 };
+    return { asset: A, q: +asset.q || 0, usd: +asset.usdt || 0, month: { n: cur.n, uah: Math.round(cur.uah), eur: eurR ? Math.round(cur.uah / eurR) : null }, target: F.dca.eur,
+      months: Object.keys(by).length, run: run((x) => x.n >= 1), runOne: run((x) => x.n === 1), by,
+      last: buys.length ? keyOf(new Date(buys[buys.length - 1].t)) : null, sold: lastSell ? keyOf(new Date(lastSell)) : null,
+      holdDays: holdFrom ? Math.floor((Date.now() - holdFrom) / 864e5) : 0 };
+  }
+  /* BRM: де банкрол відносно правил + порушення від дати правил (стоп-лос — за сесію HM3; ліміт — за банкролом на початок дня) */
+  function brmOf() {
+    const R = rollNow(); if (!R) return null;
+    const F = FR(), br = BRM(), P = pkDays(), play = Object.keys(P).filter((k) => +P[k].hands > 0).sort();
+    const L = bbOf(P[play[play.length - 1]]) || 5, i = LIMITS.indexOf(L), up = LIMITS[i + 1] || null, dn = LIMITS[i - 1] || null;
+    const upAt = up ? up * 100 * br.up : null, downAt = L * 100 * br.down;
+    const since = (F && F.since) || today(), n = Math.max(2, Math.round((Date.parse(today()) - Date.parse(add(since, -1))) / 864e5) + 1);
+    const curve = rollCurve(R, n), endOf = {}; curve.forEach((x) => { endOf[x.k] = x.v; });
+    const issues = [], days = play.filter((k) => k >= since); let prevL = (play.filter((k) => k < since).map((k) => bbOf(P[k])).pop()) || L, honest = 0;
+    days.forEach((k) => {
+      const p = P[k], l = bbOf(p) || L, bi = l * 100, start = endOf[add(k, -1)] != null ? endOf[add(k, -1)] : R.bal;
+      if (start < br.down * bi && (LIMITS[LIMITS.indexOf(l) - 1])) issues.push({ d: k, k: "down", L: l, bal: start });
+      if (l > prevL && start < br.up * bi) issues.push({ d: k, k: "early", L: l, bal: start });
+      if (l < prevL) honest++;
+      const ss = (p.sess || []).filter((x) => x.s).slice().sort((a, b) => (a.s < b.s ? -1 : 1));
+      ss.forEach((x, j) => { const c = sessC(x, p);
+        if (c <= -(br.stop + 1) * bi) issues.push({ d: k, k: "stop", L: l, s: x.s, c });
+        else if (c <= -br.stop * bi && ss[j + 1]) { const [h1, m1] = x.s.split(":").map(Number), [h2, m2] = ss[j + 1].s.split(":").map(Number); if ((h2 * 60 + m2) - (h1 * 60 + m1 + (+x.m || 0)) < 60) issues.push({ d: k, k: "tilt", L: l, s: ss[j + 1].s, c }); }
+      });
+      prevL = l;
+    });
+    const bad = new Set(issues.map((x) => x.d)); let clean = 0; for (let j = days.length - 1; j >= 0 && !bad.has(days[j]); j--) clean++;
+    return { bal: R.bal, L, bi: R.bal / (L * 100), up, dn, upAt, downAt, toUp: upAt != null ? Math.max(0, upAt - R.bal) : null,
+      st: upAt != null && R.bal >= upAt ? "up" : R.bal < downAt && dn ? "down" : "ok", stopC: L * 100 * br.stop, rules: br,
+      issues, days: days.length, playDays: days, clean, honest, peak: Math.max(R.bal, ...curve.filter((x) => x.k >= since).map((x) => x.v)), fixes: R.L.filter((x) => x.fix && x.d >= since).map((x) => ({ d: x.d, fix: x.fix })) };
+  }
+  /* частка BTC у капіталі (ОВДП + Binance + банкрол; у доларах за курсом монобанку) */
+  function capOf(o, d, b) {
+    if (!BN || !+BN.rate) return null;
+    const eu = +BN.eur ? BN.eur / BN.rate : null, ovUsd = o && eu ? (o.bal / 100) * eu : 0, all = ovUsd + (+BN.usdt || 0) + (b ? b.bal / 100 : 0);
+    return all > 0 ? { usd: Math.round(all), btc: d ? d.usd : 0, share: d ? d.usd / all : 0, max: (FR() || {}).btcMax || 0.1, eurUsd: eu } : null;
+  }
+  function freedom() {
+    const F = FR(); if (!F) return null;
+    const o = ovdpOf(), d = dcaOf(), b = brmOf(), c = capOf(o, d, b);
+    /* «три двигуни»: місяць з нормою облігацій, рівно однією DCA-покупкою, грою й без порушень BRM */
+    const tri = o && d && b ? Object.keys(o.months).filter((m) => m >= MK(F.since) && o.months[m].ok && d.by[m] && d.by[m].n === 1 && b.playDays.some((k) => MK(k) === m) && !b.issues.some((x) => MK(x.d) === m)).length : 0;
+    return { since: F.since, ovdp: o, dca: d, poker: b, cap: c, over: !!(c && c.share > c.max), tri };
+  }
+  /* голос Матеуса під блоком — за найважливішим, що зараз відбувається (один на день, без мерехтіння) */
+  function freeSay(X) {
+    const S = (FR() || {}).say || {}, day = +today().slice(8), b = X.poker, d = X.dca, o = X.ovdp;
+    const key = b && b.st === "down" ? "down" : b && b.issues.some((x) => x.k !== "early" && x.d >= add(today(), -6)) ? "stop" : X.over ? "btc"
+      : d && !d.month.n && day >= 15 ? "dca" : o && !o.monthOk && day >= 20 ? "ovdp" : b && b.st === "up" ? "up" : "good";
+    const L = S[key] || S.good || []; return L.length ? L[(day + key.length) % L.length] : "";
+  }
+  function freeHTML() {
+    const X = freedom(); if (!X || (!X.ovdp && !X.dca && !X.poker)) return "";
+    const o = X.ovdp, d = X.dca, b = X.poker, c = X.cap, mon = ML[new Date().getMonth()], sym = (cur) => CUR[cur] || "";
+    const eu = (v, cur) => `${Math.round(v / 100).toLocaleString("uk-UA")} ${sym(cur || 978)}`;
+    const row = (cls, name, main, sub) => `<li class="fr-r ${cls}"><span class="fr-r__n">${name}</span><b>${main}</b>${sub ? `<em>${sub}</em>` : ""}</li>`;
+    let h = `<div class="tr-jar tr-free"><div class="tr-jar__h"><span>правила з ${new Date(X.since).toLocaleDateString("uk-UA", { day: "numeric", month: "long" })} · веде Матеус</span><b>фінансова свобода</b>${c ? `<strong>${usd(c.usd)}</strong>` : ""}</div><ul class="fr-list">`;
+    if (o) h += row(o.left <= 0 ? "is-ok" : "", "облігації", `${eu(o.bal, o.cur)} з ${eu(o.goal, o.cur)}`,
+      `${o.left > 0 ? `лишилось ${eu(o.left, o.cur)}` : "ціль року взято"} · ${o.monthFull ? `у ${mon}` : `з ${+o.since.slice(8)} ${MG[+o.since.slice(5, 7) - 1]}`} ${o.month >= 0 ? "+" : "−"}${eu(Math.abs(o.month), o.cur)} з ~${eu(o.norm, o.cur)} на місяць`)
+      + `<li class="fr-bar"><div class="gl-bar"><i style="width:${Math.min(100, Math.round(o.pct * 100))}%"></i></div></li>`;
+    if (d) h += row(d.month.n === 1 ? "is-ok" : d.month.n > 1 ? "is-warn" : "", `DCA · ${esc(d.asset)}`,
+      d.month.n ? `у ${mon} — ${d.month.n === 1 ? "одна покупка" : d.month.n + " покупки"} ✓` : `у ${mon} — ще не було`,
+      `${d.month.n ? `${money(d.month.uah * 100)}${d.month.eur ? ` ≈ ${d.month.eur} €` : ""} · ` : ""}${qty(d.q)} ${esc(d.asset)} ≈ ${usd(d.usd)}${d.run > 1 ? ` · ${d.run} міс. поспіль` : ""}${d.month.n > 1 ? " · правило — одна покупка" : ""}`);
+    if (c) h += row(X.over ? "is-bad" : "is-ok", "стеля BTC", `${(c.share * 100).toLocaleString("uk-UA", { maximumFractionDigits: 1 })} % капіталу`, `межа ${Math.round(c.max * 100)} % · капітал = облігації + Binance + банкрол`);
+    if (b) { const last = b.issues[b.issues.length - 1], K = { stop: "стоп-лос пробито", tilt: "нова сесія одразу після стоп-лосу", down: "мав бути даунгрейд", early: "апгрейд раніше 20 БІ" };
+      h += row(b.st === "down" ? "is-bad" : b.st === "up" ? "is-ok" : "", `BRM · NL${b.L}`, `${b.bi.toLocaleString("uk-UA", { maximumFractionDigits: 1 })} БІ`,
+        `${b.st === "up" ? `NL${b.up} відкрито за правилом` : b.up ? `до NL${b.up} ще ${eur(b.toUp)}` : ""}${b.dn ? ` · даунгрейд нижче ${eur(b.downAt)}` : ""} · стоп-лос ${eur(b.stopC)} за сесію`);
+      if (last && last.d >= add(today(), -13)) h += `<li class="fr-r is-bad"><span class="fr-r__n">порушення</span><b>${K[last.k] || last.k}</b><em>${new Date(last.d).toLocaleDateString("uk-UA", { day: "numeric", month: "long" })}${last.s ? `, сесія ${last.s}` : ""}${b.issues.length > 1 ? ` · з початку правил — ${b.issues.length}` : ""}</em></li>`;
+      else if (b.days) h += `<li class="fr-r is-ok"><span class="fr-r__n">дисципліна</span><b>${b.clean} ігр. ${b.clean === 1 ? "день" : b.clean < 5 ? "дні" : "днів"} без порушень</b></li>`; }
+    h += `</ul>`;
+    const K = (D().KEEPERS || {}).treasury, say = freeSay(X);
+    if (say && K) h += `<div class="md md--voice tr-voice fr-voice"><div class="md__fig"${K.art ? ` data-card="treasury"` : ""}>${K.art ? `<img class="md__img" src="${esc(K.art)}" alt="">` : ""}</div><div class="md__txt"><div class="md__who">${esc(K.name)}</div><p class="md__say">${esc(say)}</p></div></div>`;
+    return h + `</div>`;
+  }
+
   /* звірка: справжній баланс → нова точка відліку; різниця з порахованим — поправка (те, чого HM3 не бачить) */
   document.addEventListener("submit", (e) => {
     const f = e.target.closest && e.target.closest("[data-rollfix]"); if (!f) return;
@@ -240,6 +353,7 @@
           ${J.recent.length ? `<ul class="tr-top">${J.recent.slice(0, 4).map((t) => { const d = new Date(t.t * 1000); return `<li><span>${d.getDate()} ${MG[d.getMonth()]} · ${esc(t.d)}</span><b>${t.a > 0 ? "+" : "−"}${money(t.a, a.cur)}</b></li>`; }).join("")}</ul>` : ""}</div>`;
       });
     }
+    if (view === 0) { try { finSnap(); h += freeHTML(); } catch (e) {} }
     h += bnHTML(mk);
     h += rollHTML();
     if (K) h += `<div class="md md--voice tr-voice"><div class="md__fig"${K.art ? ` data-card="${c.who}"` : ""}>${K.art ? `<img class="md__img" src="${esc(K.art)}" alt="">` : ""}</div><div class="md__txt"><div class="md__who">${esc(K.name)}</div><p class="md__say">${esc(c.text)}</p></div></div>`;
@@ -375,5 +489,5 @@
     const h = H(); if (h && h.isOpen()) h.close();
   }
 
-  window.ORDO_TREASURY = { refresh, load, statsHTML, scenes, xfer, spentIn, avgWeek, savings, ready: () => !!(B && B.days), at: () => B && B.at ? B.at.slice(0, 10) : "", money, cats: () => (B && B.cats) || {}, accs: () => ((B && B.accs) || []).concat(BN && BN.at ? [{ label: "Binance", kind: "bn", cur: 980, bal: (BN.uah || 0) * 100, goal: null }] : []), bn: () => BN, bnFlows, roll: () => rollNow(), white: () => (B && B.white) || null };
+  window.ORDO_TREASURY = { refresh, load, statsHTML, scenes, xfer, spentIn, avgWeek, savings, ready: () => !!(B && B.days), at: () => B && B.at ? B.at.slice(0, 10) : "", money, cats: () => (B && B.cats) || {}, accs: () => ((B && B.accs) || []).concat(BN && BN.at ? [{ label: "Binance", kind: "bn", cur: 980, bal: (BN.uah || 0) * 100, goal: null }] : []), bn: () => BN, bnFlows, freedom: () => { try { finSnap(); return freedom(); } catch (e) { return null; } }, roll: () => rollNow(), white: () => (B && B.white) || null };
 })();

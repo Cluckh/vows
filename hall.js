@@ -293,7 +293,7 @@
         <h2 class="kc__name">${esc(e.name || "")}</h2><p class="kc__title">${esc(e.title || "")}</p>${e.bio ? `<p class="kc__bio">${esc(e.bio)}</p>` : ""}
         ${e.motto ? `<blockquote class="kc__motto">«${esc(e.motto)}»</blockquote>` : ""}${stat ? `<p class="kc__stat">${stat}</p>` : ""}
         ${(() => { const w = e.who; if (!w || !CREW_N[w]) return ""; const n = crewAp(w), lv = crewLevel(n); const last = crewHist(w).slice(-3).reverse();
-          return `<p class="kc__rel kc__rel--${lv === "близький" || lv === "тепло" ? "up" : lv === "рівно" ? "eq" : "down"}">Ставлення до тебе: <b>${lv}</b></p>` +
+          return `<p class="kc__rel kc__rel--${lv === "близький" || lv === "тепло" ? "up" : lv === "рівно" ? "eq" : "down"} kc__rel--${REL_CLS[lv]}">Ставлення до тебе: <b>${lv}</b></p>` +
             (last.length ? `<ul class="kc__relw">${last.map((x) => `<li class="${x.v > 0 ? "is-up" : "is-down"}"><i>${x.v > 0 ? "+" : "−"}${Math.abs(x.v)}</i>${esc(String(x.why || "").replace(/^місія: /, "місія «") + (/^місія: /.test(x.why || "") ? "»" : ""))}<em>${x.d.slice(8, 10)}.${x.d.slice(5, 7)}</em></li>`).join("")}</ul>` : ""); })()}
         ${e.sign ? `<h3 class="kc__h">Знак</h3><p class="kc__p">${esc(e.sign)}</p>` : ""}
         ${(() => { const L = lifeOf(e), h = lifeHeard(e), ab = [typeof e.about[0] === "string" ? e.about[0] : (e.about[0] || {}).t].filter(Boolean).concat(L.filter((c, i) => h.includes(i)).map((c) => c.bio)), more = L.length - L.filter((c, i) => h.includes(i)).length;     /* досьє: перший рядок + те, що сам розповів */

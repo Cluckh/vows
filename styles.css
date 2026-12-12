@@ -2668,3 +2668,14 @@ i.act{font-style:italic;color:var(--ash);font-family:var(--f-serif)}
 .fr-bar{list-style:none;margin:-2px 0 4px 12px}
 .fr-bar .gl-bar{margin:0}
 .fr-voice{margin:10px 0 0}
+/* 12.12.2026 (Андрій: «розфарбуй іконки відношення згідно нашої гами — міфік, легенд і т. д. до найнижчої»): значок ставлення — кольори рідкості.
+   близький — міфічний (пульсує), тепло — легендарний, рівно — рідкісний, прохолодно — звичайний, холодно — нижче звичайного (сірий, «вичахлий») */
+.rel--close{--rl:var(--q-myth);border-width:1.5px;box-shadow:0 0 9px color-mix(in srgb,var(--q-myth) 70%,transparent)}
+.rel--warm{--rl:var(--q-legend);box-shadow:0 0 7px color-mix(in srgb,var(--q-legend) 45%,transparent)}
+.rel--even{--rl:var(--q-rare);box-shadow:none}
+.rel--cool{--rl:#f6f5f2;box-shadow:none}
+.rel--cold{--rl:#7a8494;box-shadow:none}
+@media (prefers-reduced-motion:no-preference){.rel--close{animation:relMyth 3.2s ease-in-out infinite}}
+@keyframes relMyth{0%,100%{box-shadow:0 0 5px color-mix(in srgb,var(--q-myth) 50%,transparent)}50%{box-shadow:0 0 13px color-mix(in srgb,var(--q-myth) 95%,transparent)}}
+.kc__rel--close b{color:var(--q-myth);text-shadow:0 0 12px color-mix(in srgb,var(--q-myth) 45%,transparent)}.kc__rel--warm b{color:var(--q-legend)}
+.kc__rel--even b{color:var(--q-rare)}.kc__rel--cool b{color:#f6f5f2}.kc__rel--cold b{color:#7a8494}

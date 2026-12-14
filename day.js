@@ -64,9 +64,10 @@
     X.e = X.e || {};
     ACH = LS.get("ordo.ach", {}) || {};
     GYM = LS.get("ordo.gym", null) || {}; GYM.log = GYM.log || {}; GYM.w = GYM.w || {}; GYM.cd = GYM.cd || {};     // cd — кардіо-сесії { день: { n, iv: [{ m, l }], at } }
+    syncHL();                                                // ручні правки показників доби — поверх журналу здоровʼя
   }
   let PK = LS.get("ordo.k.poker", null);                    // роздачі й сесії з бази HM3 (з компа через приватний репозиторій)
-  let HL = LS.get("ordo.k.health", null);                   // кроки й сон зі «Здоровʼя» (лише на пристрої; джерело — приватний репозиторій)
+  let HL0 = LS.get("ordo.k.health", null), HL = HL0;     // кроки й сон зі «Здоровʼя» (з бази): HL0 — як прийшло, HL — з ручними правками (syncHL)
   let GYM;                                                   // w: записи тренувань «день|ціль» → { text, at, fin }
   loadState();
   const saveG = () => LS.set("ordo.gym", GYM);
@@ -179,8 +180,9 @@
   /* квест рахується сам (без «+»): бюджет, програма, або одиниця з автоматичних джерел */
   const qAuto = (q) => q.type === "budget" || !!q.app || !!q.weight || /^bb$|^плюсових днів$|^днів без довгих сесій$|^днів зі стоп-лосом$|^сесій$|^днів клятви$|^днів присяги$/i.test((q.unit || "").trim()) || /вірн|сповід|доповід|вечор|ранк|тренуван|кардіо|(^|[^а-яіїєґ])зал|крок|^роздач$|по голоду|без перебор|сторін/i.test((q.unit || "").trim());
   const appTracked = (n) => { for (let k = add(today(), -30); k <= today(); k = add(k, 1)) { const h = hDay(k) || {}; if ((h.apps && h.apps[n]) || (n === "duolingo" && h.duo && h.duo.min)) return true; } return false; };
-  /* ручна правка з Екранного часу (S.appFix[день][програма] = хв) — сильніша за підрахунок подій: iOS не каже, коли екран заблоковано */
-  const appFix = (k, n) => { const f = S.appFix && S.appFix[k]; return f && f[n] != null ? f[n] : null; };
+  /* ручна правка з Екранного часу — сильніша за підрахунок подій: iOS не каже, коли екран заблоковано.
+     З 14.12.2026 — S.hFix[день].apps[програма] = хв (див. syncHL); S.appFix (до 14.12, один запис у базі) — читається як було */
+  const appFix = (k, n) => { const f = S.hFix && S.hFix[k] && S.hFix[k].apps; if (f && f[n] != null) return f[n]; const o = S.appFix && S.appFix[k]; return o && o[n] != null ? o[n] : null; };
   const appMin = (k, n) => { const fx = appFix(k, n); if (fx != null) return fx; const h = hDay(k) || {}, a = h.apps && h.apps[n]; return (a && a.min) || (n === "duolingo" && h.duo && h.duo.min) || 0; };
   /* старі цілі Duolingo («Зробити»/«Число» за назвою) — у «час у програмі», 10 хв на день */
   const appMigrate = () => Object.values(S.tasks).forEach((t) => { if (!t.del && !t.app && srcOf(t) === "app" && !(t.type === "count" && /xp/i.test(t.unit || ""))) {
@@ -240,6 +242,43 @@
     return { segs, open, naps, min: mins(segs), gap: Math.round(gap), nap: mins(naps), bed: segs.length ? segs[0][0] : open, wake: !open && segs.length ? segs[segs.length - 1][1] : null,
       txt: segs.map(([o, c]) => `${ck(o)}–${ck(c)}`).concat(open ? [`${ck(open)}–…`] : []).join(" · ") };
   }
+  /* ========================================== РУЧНІ ПРАВКИ ПОКАЗНИКІВ ДОБИ =====
+     14.12.2026, Андрій: «додай можливість правити хвилини додатків та інші параметри… просто тапом на показник; і в усіх місцях трекати зміну».
+     S.hFix[день] = { steps, weight (кг), sleep (хв), up ("гг:хв"), up0 (підйом до правки), apps: { назва: хв } } — сильніші за телефон.
+     syncHL() накладає їх на журнал здоровʼя: HL = HL0 + правки. Тож справи дня, місії, цілі, медалі, досвід і кредити, Імпульс, зведення для Каллі
+     бачать виправлене; HL0 (як прийшло) — лише для діагностики джерел і «телефон показав». Підйом — ще й S.wake (ранні підйоми, вахта світанку).
+     У базі — дрібними записами (SPLIT hFix: 2 у cloud.js): ordo.day/hFix/<день>/<показник> */
+  function syncHL() {
+    const F = S.hFix || {}, A = S.appFix || {}, ks = Object.keys(F).concat(Object.keys(A));
+    if (!ks.length) { HL = HL0; return; }
+    const days = Object.assign({}, (HL0 && HL0.days) || {});
+    ks.forEach((k) => {
+      const f = F[k] || {}, ap = Object.assign({}, A[k] || {}, f.apps || {}), d = Object.assign({}, days[k] || {});
+      if (f.steps != null) d.steps = f.steps;
+      if (f.weight != null) d.weight = f.weight;
+      const an = Object.keys(ap).filter((n) => ap[n] != null);
+      if (an.length) { d.apps = Object.assign({}, d.apps || {}); an.forEach((n) => { d.apps[n] = Object.assign({}, d.apps[n] || {}, { min: ap[n], fix: 1, openAt: null }); }); }
+      days[k] = d;
+    });
+    HL = Object.assign({}, HL0 || {}, { days });
+  }
+  const hFixOf = (k, m) => { const f = S.hFix && S.hFix[k]; return f ? (m ? (m.startsWith("app:") ? appFix(k, m.slice(4)) : f[m] != null ? f[m] : null) : f) : null; };
+  /* записати правку (v === null — повернути автопідрахунок) і перерахувати все, що від неї залежить */
+  function setHFix(k, m, v) {
+    S.hFix = S.hFix || {}; const f = S.hFix[k] = S.hFix[k] || {}, before = totalXP();
+    if (m.startsWith("app:")) {
+      const n = m.slice(4); f.apps = Object.assign({}, f.apps || {});
+      if (v == null) { delete f.apps[n]; if (S.appFix && S.appFix[k] && S.appFix[k][n] != null) { S.appFix[k] = Object.assign({}, S.appFix[k]); delete S.appFix[k][n]; if (!Object.keys(S.appFix[k]).length) delete S.appFix[k]; } }
+      else f.apps[n] = v;
+      if (!Object.keys(f.apps).length) delete f.apps;
+    } else if (m === "up") {
+      if (v == null) { if (f.up0 !== undefined) { if (f.up0) S.wake[k] = f.up0; else delete S.wake[k]; } delete f.up; delete f.up0; }
+      else { if (f.up0 === undefined) f.up0 = S.wake[k] || ""; f.up = v; S.wake[k] = v; }
+    } else if (v == null) delete f[m]; else f[m] = v;
+    if (!Object.keys(f).some((x) => x !== "at")) delete S.hFix[k]; else f.at = Date.now();
+    if (!Object.keys(S.hFix).length) delete S.hFix;
+    saveS(); syncHL(); applyHealth(); after(before);
+  }
   const hDay = (k) => {
     const h = Object.assign({}, (HL && HL.days && HL.days[k]) || {}), sl = S.sleep[k];
     { const F = k >= "2026-11-08" ? focusSleep(k) : null; if (F && F.min && !F.open && !(sl && sl.min && sl.manual)) { if (h.sleepMin) h.sleepHealth = h.sleepMin; h.sleepMin = F.min; h.sleepFocus = F.txt; } }   // відрізки фокуса «Сон» точніші за «Здоровʼя»; ранковий звіт (ручний) — ще точніший
@@ -247,6 +286,7 @@
     else if (h.mindF) h.mind = (h.mind || 0) + h.mindF;        // медитації: «Усвідомлені хвилини» зі «Здоровʼя» + сесії фокуса «Усвідомленість»
     if (sl && sl.min && (sl.manual || sl.segs || !h.sleepMin)) { if (h.sleepMin && (sl.manual || sl.segs)) h.sleepHealth = h.sleepMin; h.sleepMin = sl.min; }     // твої відрізки ночі точніші за «Здоровʼя» (фокус «Сон» вмикається за розкладом)
     if (S.wake[k]) h.up = S.wake[k];
+    { const f = S.hFix && S.hFix[k]; if (f && f.sleep != null) { h.sleepAuto = h.sleepMin || null; h.sleepMin = f.sleep; h.sleepFix = 1; } }   // ручна правка тривалості сну — найсильніша
     return Object.keys(h).length ? h : null;
   };
   /* «↻ оновити з телефона»: відкриває «Швидкі команди» з командою, що запускає всі вивантаження; після повернення — кілька свіжих зчитувань */
@@ -272,7 +312,7 @@
   const early = (k) => !!(S.wake[k] && S.wake[k] >= DAWN && S.wake[k] < EARLY);
   let hAt = 0;
   /* журнал здоровʼя: з 19.11.2026 — у базі (функція ingest розбирає події з iPhone миттєво й шле зміну наживо); без входу в базу — старий файл на GitHub */
-  const takeHealth = (h) => { if (h && h.days && h.at !== (HL && HL.at)) { HL = h; LS.set("ordo.k.health", h); applyHealth(); render(); const A = API(); if (A.goalsSync) A.goalsSync(); } };
+  const takeHealth = (h) => { if (h && h.days && h.at !== (HL0 && HL0.at)) { HL0 = h; LS.set("ordo.k.health", h); syncHL(); applyHealth(); render(); const A = API(); if (A.goalsSync) A.goalsSync(); } };
   let hWatch = false;
   async function loadHealth(force) {
     const C = CLD();
@@ -288,7 +328,8 @@
     let ch = false;
     for (let k = add(today(), -6); k <= today(); k = add(k, 1)) {
       const h = hDay(k); if (!h || h.steps == null) continue;
-      items(k).forEach(({ t, r }) => { if (srcOf(t) === "steps" && (!r || (r.cur || 0) < h.steps) && !(r && (r.st === "moved" || r.st === "cancel"))) { setRec(k, t.id, { cur: h.steps, auto: 1 }); ch = true; } });
+      const sFix = hFixOf(k, "steps") != null;                 // ручна правка кроків може й зменшити (зазвичай — лише вгору)
+      items(k).forEach(({ t, r }) => { if (srcOf(t) === "steps" && (!r || (r.cur || 0) < h.steps || (sFix && r.auto && r.cur !== h.steps)) && !(r && (r.st === "moved" || r.st === "cancel"))) { setRec(k, t.id, { cur: h.steps, auto: 1 }); ch = true; } });
     }
     /* вага: ціль «зважитися» відмічається сама, щойно в «Здоровʼї» є зважування за день */
     for (let k = add(today(), -6); k <= today(); k = add(k, 1)) {
@@ -302,10 +343,12 @@
       items(k).forEach(({ t, r }) => {
         if (srcOf(t) !== "app" || (r && (r.st === "moved" || r.st === "cancel"))) return;
         const a = appOf(t), m = appMin(k, a.n), du = a.n === "duolingo" ? h.duo || {} : {};
-        if (t.type === "count") { const v = /xp/i.test(t.unit || "") ? du.today || 0 : Math.floor(m); if (v > ((r && r.cur) || 0)) { setRec(k, t.id, { cur: v, auto: 1 }); ch = true; } return; }
+        const fx = appFix(k, a.n) != null;                       // ручна правка — рахунок іде за нею в обидва боки
+        if (t.type === "count") { const v = /xp/i.test(t.unit || "") ? du.today || 0 : Math.floor(m); if (v > ((r && r.cur) || 0) || (fx && r && r.auto && !/xp/i.test(t.unit || "") && r.cur !== v)) { setRec(k, t.id, { cur: v, auto: 1 }); ch = true; } return; }
         const ok = a.lim ? k < today() && m <= a.min : m >= a.min || !!du.ext;
         if (ok && (!r || r.st !== "done")) { setRec(k, t.id, { st: "done", auto: 1 }); ch = true; }
         else if (a.lim && m > a.min && r && r.st === "done" && r.auto) { setRec(k, t.id, { st: null, auto: 0 }); ch = true; }   // запізніле «закрив»
+        else if (!a.lim && fx && !ok && r && r.st === "done" && r.auto) { setRec(k, t.id, { st: null, auto: 0 }); ch = true; }   // правка вниз: «щонайменше» вже не набралось
       });
     }
     /* медитації: ціль про медитацію відмічається сама (з 1.11 — лише коли за день набралось 10+ хв; автовідмітку за менше знімаємо) */
@@ -320,7 +363,8 @@
     }
     Q.list.forEach((q) => {
       if (q.st !== "active" || q.type !== "count" || !/крок/i.test(q.unit || "")) return;
-      let sum = 0; for (let k = q.from; k <= (q.until < today() ? q.until : today()); k = add(k, 1)) sum += (hDay(k) || {}).steps || 0;
+      let sum = 0, fx = false; for (let k = q.from; k <= (q.until < today() ? q.until : today()); k = add(k, 1)) { sum += (hDay(k) || {}).steps || 0; if (hFixOf(k, "steps") != null) fx = true; }
+      if (fx && sum < (q.cur || 0)) { q.cur = sum; q.at = Date.now(); ch = true; }      // правка вниз — і місія вниз (виконана лишається виконаною)
       if (sum > (q.cur || 0)) { q.cur = sum; q.at = Date.now(); ch = true; if (q.target && q.cur >= q.target) { q.st = "done"; q.end = today(); pendingDone.push(q); } }
     });
     if (ch) { saveQ(); const before = totalXP(); settle(); if (totalXP() > before) toast(`<b>+${totalXP() - before}</b> досвіду`); }
@@ -352,6 +396,7 @@
     if (u && u.steps >= sum) {                     // з телефона — лише до вчора: сьогоднішні (і пропущені з дня підрахунку) кроки доклеюємо з журналу
       const from = u.at ? keyOf(new Date(u.at)) : "9999", t0 = today(); let extra = 0, extraPast = 0;
       Object.keys(HL.days || {}).forEach((k) => { const v = HL.days[k].steps; if (k.startsWith(key) && k >= from && v != null) { extra += v; if (k < t0) extraPast += v; } });
+      Object.keys(S.hFix || {}).forEach((k) => { const v = hFixOf(k, "steps"); if (v != null && k.startsWith(key) && k < from) extra += v - ((((HL0 && HL0.days) || {})[k] || {}).steps || 0); });     // правка дня, що вже в підсумку телефона
       const nd = u.avg ? Math.round(u.steps / u.avg) : 0;
       return { steps: u.steps + extra, avg: nd && extraPast ? Math.round((u.steps + extraPast) / (nd + Object.keys(HL.days || {}).filter((k) => k.startsWith(key) && k >= from && k < t0 && HL.days[k].steps != null).length)) : u.avg, at: u.at };
     }
@@ -602,11 +647,11 @@
   /* ============================================================ СТОРОЖ ===== */
   /* стежить лише за джерелами, що вже колись працювали: замовкло довше звичайного — кажемо, що саме і як полагодити */
   function watch() {
-    const now = Date.now(), t0 = today(), hr = new Date().getHours(), awake = hr >= 10 && !isNight(), raw = (k) => (HL && HL.days && HL.days[k]) || {};
+    const now = Date.now(), t0 = today(), hr = new Date().getHours(), awake = hr >= 10 && !isNight(), raw = (k) => (HL0 && HL0.days && HL0.days[k]) || {};     // діагностика джерел — як прийшло, без ручних правок
     const ago = (ms) => { const m = Math.max(1, Math.round(ms / 6e4)); return m < 90 ? `${m} хв` : m < 2880 ? `${Math.round(m / 60)} год` : `${Math.round(m / 1440)} дн.`; };
     const back = (n) => { const a = []; for (let i = 0; i < n; i++) a.push(add(t0, -i)); return a; };
     const out = [], put = (id, name, armed, bad, what, fix) => out.push({ id, name, st: !armed ? "off" : bad ? "bad" : "ok", what, fix });
-    const hAt = HL && HL.at ? Date.parse(HL.at) : 0;
+    const hAt = HL0 && HL0.at ? Date.parse(HL0.at) : 0;
     put("health", "Здоровʼя з телефона", !!hAt, awake && now - hAt > 6 * 3600e3, hAt ? `останні дані ${ago(now - hAt)} тому` : "ще не приходило",
       "Перевір, що команда «корабель - Кроки/Медитації» увімкнена й не просить підтвердження. Відкрий «Здоровʼя» — тригер сам відправить кроки.");
     const st0 = raw(t0).steps;
@@ -1436,7 +1481,8 @@
       if (q.st === "active" && q.type === "count" && q.app) {          // час у програмі: сума хвилин, або (appMax) дні, прожиті в межах ліміту
         if (!appTracked(q.app)) return;
         let n = 0; const end = q.appMax != null ? (q.until < today() ? q.until : add(today(), -1)) : (q.until < today() ? q.until : today());
-        for (let k = q.from; k <= end; k = add(k, 1)) n += q.appMax != null ? (appMin(k, q.app) <= q.appMax ? 1 : 0) : Math.floor(appMin(k, q.app));
+        let fx = false; for (let k = q.from; k <= end; k = add(k, 1)) { n += q.appMax != null ? (appMin(k, q.app) <= q.appMax ? 1 : 0) : Math.floor(appMin(k, q.app)); if (appFix(k, q.app) != null) fx = true; }
+        if (fx && n < (q.cur || 0)) { q.cur = n; q.at = Date.now(); }                  // ручна правка вниз — і лічильник місії вниз
         if (n > (q.cur || 0)) { q.cur = n; q.at = Date.now(); if (q.target && n >= q.target) { q.st = "done"; q.end = today(); pendingDone.push(q); } }
         return;
       }
@@ -2263,7 +2309,11 @@
     const apm = Object.entries(hd.apps || {}).filter(([, a]) => a.min >= 1);
     const slk = S.sleep[k] && S.sleep[k].reset ? null : S.sleep[k], slAsk = (!slk || slk.skip) && k === today() && !isNight();
     const slLine = slAsk ? `<span class="dy-sl-ask" data-dsleep="1">ранковий звіт ›</span>` : slk && !slk.skip ? `${slk.siren ? `<span data-dsleep="1"><svg><use href="#i-siren"/></svg>тривога</span>` : ""}${slk.gap ? `<span data-dsleep="1"><svg><use href="#i-eye"/></svg>не спав уночі <b>${slk.gap < 60 ? slk.gap + " хв" : hm(slk.gap).replace(" 00 хв", "")}</b></span>` : slk.wakes ? `<span data-dsleep="1"><svg><use href="#i-eye"/></svg>прокидався <b>${slk.wakes >= 3 ? "3+" : slk.wakes}</b> ${slk.wakes === 1 ? "раз" : "рази"}</span>` : ""}${slk.dream && slk.dream !== "none" ? `<span data-dsleep="1"><svg><use href="#i-dream"/></svg>${{ calm: "сни", vivid: "яскраві сни", bad: "кошмар" }[slk.dream] || ""}</span>` : ""}` : "";
-    if (hd.steps != null || hd.sleepMin || hd.up || hd.mind || hd.duo || apm.length || wl || slLine) h += `<div class="dy-body-line">${hd.up ? `<span><svg><use href="#i-sun"/></svg>підйом <b>${hd.up}</b></span>` : ""}${hd.sleepMin ? `<span${k === today() ? ' data-dsleep="1"' : ""}><svg><use href="#i-moon"/></svg>сон <b>${hm(hd.sleepMin)}</b></span>` : ""}${slLine}${hd.steps != null ? `<span><svg><use href="#i-steps"/></svg><b>${fmtN(hd.steps)}</b> кроків</span>` : ""}${hd.mind ? `<span>медитація${hd.mind > 1 ? ` <b>×${hd.mind}</b>` : ""}</span>` : ""}${hd.duo && (hd.duo.streak || hd.duo.today) && !(hd.apps && hd.apps.duolingo && hd.apps.duolingo.min >= 1) ? `<span>duolingo${hd.duo.streak ? ` <b>${hd.duo.streak}</b>🔥` : ""}${hd.duo.today ? ` · +${hd.duo.today} XP` : ""}</span>` : ""}${apm.map(([n, a]) => `<span>${n === "reading" ? `<svg><use href="#i-book"/></svg>` : ""}${esc(appName(n))} <b>${Math.floor(a.min)}</b> хв${n === "duolingo" && hd.duo && hd.duo.streak ? ` · <b>${hd.duo.streak}</b>🔥` : ""}</span>`).join("")}${wl ? `<span>вага <b>${fmtN(wl)}</b>${wa && wa !== wl ? ` · ~${fmtN(wa)}` : ""}</span>` : ""}</div>`;
+    /* 14.12.2026: кожен показник — тапом правиться (лист «hfix»); ✎ — записано вручну. «✎» у кінці рядка — додати показник, якого телефон не надіслав */
+    const fxm = (m, d) => (hFixOf(d || k, m) != null ? `<i class="dy-fx" title="виправлено вручну">✎</i>` : ""), canFix = k <= today();
+    const hf = (m, d) => (canFix ? ` data-hfix="${esc(m)}"${d && d !== k ? ` data-hk="${d}"` : ""} role="button"` : "");
+    const mindN = Object.keys(hd.apps || {}).find((n) => MEDIT_RE.test(n)) || "meditation", wDay = wl ? Object.keys((HL && HL.days) || {}).filter((d) => d <= k && d > add(k, -14) && HL.days[d].weight).sort().pop() : null;
+    if (hd.steps != null || hd.sleepMin || hd.up || hd.mind || hd.duo || apm.length || wl || slLine || canFix) h += `<div class="dy-body-line dy-body-line--fix">${hd.up ? `<span${hf("up")}><svg><use href="#i-sun"/></svg>підйом <b>${hd.up}</b>${fxm("up")}</span>` : ""}${hd.sleepMin ? `<span${hf("sleep")}><svg><use href="#i-moon"/></svg>сон <b>${hm(hd.sleepMin)}</b>${fxm("sleep")}</span>` : ""}${slLine}${hd.steps != null ? `<span${hf("steps")}><svg><use href="#i-steps"/></svg><b>${fmtN(hd.steps)}</b> кроків${fxm("steps")}</span>` : ""}${hd.mind ? `<span${hf("app:" + mindN)}>медитація${hd.mind > 1 ? ` <b>×${hd.mind}</b>` : ""}</span>` : ""}${hd.duo && (hd.duo.streak || hd.duo.today) && !(hd.apps && hd.apps.duolingo && hd.apps.duolingo.min >= 1) ? `<span${hf("app:duolingo")}>duolingo${hd.duo.streak ? ` <b>${hd.duo.streak}</b>🔥` : ""}${hd.duo.today ? ` · +${hd.duo.today} XP` : ""}</span>` : ""}${apm.map(([n, a]) => `<span${hf("app:" + n)}>${n === "reading" ? `<svg><use href="#i-book"/></svg>` : ""}${esc(appName(n))} <b>${Math.floor(a.min)}</b> хв${fxm("app:" + n)}${n === "duolingo" && hd.duo && hd.duo.streak ? ` · <b>${hd.duo.streak}</b>🔥` : ""}</span>`).join("")}${wl ? `<span${hf("weight", wDay)}>вага <b>${fmtN(wl)}</b>${fxm("weight", wDay)}${wa && wa !== wl ? ` · ~${fmtN(wa)}` : ""}</span>` : ""}${canFix ? `<button type="button" class="dy-fx-add" data-hfix="" aria-label="виправити чи додати показник">✎</button>` : ""}</div>`;
     let more = "";                              // другорядне (кроки за місяць/рік, синхронізація) — під «більше»
     const pk = pDay(k);
     if (pk && pk.hands) h += `<div class="dy-body-line dy-body-line--sub"><span>покер <b>${fmtN(pk.hands)}</b> роздач${pk.sessions ? ` · ${pk.sessions} ${pk.sessions === 1 ? "сесія" : pk.sessions < 5 ? "сесії" : "сесій"}, ${(pk.min || 0) < 60 ? `${pk.min || 0} хв` : hm(pk.min).replace(" 00 хв", "")}` : ""}${pk.bb != null ? ` · <b class="${pk.bb >= 0 ? "pk-up" : "pk-down"}">${pk.bb >= 0 ? "+" : "−"}${fmtN(Math.abs(pk.bb))} bb</b>` : ""}</span></div>`;
@@ -2586,6 +2636,34 @@
       const past = Object.keys(S.journal).filter((d) => d !== sh.k && jSent(d)).sort().reverse().slice(0, 7);
       if (past.length) h += `<div class="gs-h">Попередні доповіді</div><ul class="j-past">${past.map((d) => `<li data-jday="${d}"><b>${human(d)}</b><span>${esc(((S.journal[d].text || "").trim().split("\n")[0] || "").slice(0, 70))}</span></li>`).join("")}</ul>`;
       h += `<button class="btn btn--ghost" type="button" data-ds="close">Закрити</button>`;
+    } else if (sh.mode === "hfix") {                  // 14.12.2026: правка показника доби (sh.id — показник; порожньо — вибрати)
+      const k = sh.k, m = sh.id, raw0 = ((HL0 && HL0.days) || {})[k] || {}, f = (S.hFix || {})[k] || {};
+      h += `<div class="gs-kicker">${rel(k)}, ${human(k)}</div>`;
+      if (!m) {
+        const have = Object.keys(Object.assign({}, raw0.apps || {}, (hDay(k) || {}).apps || {}));
+        const L = [["up", "Підйом"], ["sleep", "Сон"], ["steps", "Кроки"], ["weight", "Вага"]].concat([...new Set(["reddit", "youtube", "duolingo", "meditation", "reading"].concat(have))].map((n) => ["app:" + n, appName(n) === n && MEDIT_RE.test(n) ? "Медитація" : appName(n).replace(/^./, (c) => c.toUpperCase())]));
+        h += `<div class="sheet__title dy-sht">Виправити показник</div><p class="dy-note">Що порахувалось не так? Правка сильніша за телефон.</p>
+          <div class="dy-chips dy-chips--wrap hf-pick">${L.map(([v, n]) => `<button type="button" data-ds="hfpick" data-m="${esc(v)}"${hFixOf(k, v) != null ? ' class="is-on"' : ""}>${esc(n)}${hFixOf(k, v) != null ? " ✎" : ""}</button>`).join("")}</div>
+          <button class="btn btn--ghost" type="button" data-ds="close">Закрити</button>`;
+      } else {
+        const app = m.startsWith("app:") ? m.slice(4) : null, cur = hFixOf(k, m), fixed = cur != null;
+        const autoV = app ? (((raw0.apps || {})[app] || {}).min || (app === "duolingo" && raw0.duo && raw0.duo.min) || 0)
+          : m === "steps" ? raw0.steps : m === "weight" ? raw0.weight : m === "up" ? (fixed ? f.up0 : S.wake[k]) || null
+          : (() => { const x = hDay(k) || {}; return x.sleepFix ? x.sleepAuto : x.sleepMin || null; })();
+        const show = (v) => (v == null || v === "" ? "нічого" : app ? `${Math.floor(v)} хв` : m === "steps" ? `${fmtN(v)} кроків` : m === "weight" ? `${fmtN(v)} кг` : m === "sleep" ? hm(Math.round(v)).replace(" 00 хв", "") : v);
+        const now = fixed ? cur : autoV, title = app ? (MEDIT_RE.test(app) ? "Медитація" : appName(app).replace(/^./, (c) => c.toUpperCase())) : { up: "Підйом", sleep: "Сон", steps: "Кроки", weight: "Вага" }[m];
+        const inp = m === "up" ? `<input class="dy-in hf-in" id="hfV" type="time" value="${esc(now || "")}">`
+          : m === "sleep" ? `<div class="hf-row"><input class="dy-in dy-in--n hf-in" id="hfH" inputmode="numeric" value="${now ? Math.floor(now / 60) : ""}" placeholder="7"><span>год</span><input class="dy-in dy-in--n hf-in" id="hfM" inputmode="numeric" value="${now ? Math.round(now % 60) : ""}" placeholder="30"><span>хв</span></div>`
+          : `<div class="hf-row"><input class="dy-in dy-in--n hf-in" id="hfV" inputmode="${m === "weight" ? "decimal" : "numeric"}" value="${now != null ? (app ? Math.floor(now) : String(now).replace(".", ",")) : ""}" placeholder="${app ? "20" : m === "weight" ? "90,5" : "8 000"}"><span>${app ? "хв" : m === "weight" ? "кг" : "кроків"}</span></div>`;
+        h += `<div class="sheet__title dy-sht">${esc(title)}</div>
+          <p class="hf-was">${m === "up" ? "Перше відкриття корабля" : "Телефон порахував"}: <b>${esc(show(autoV))}</b>${fixed ? `<br>Зараз — твоя правка: <b>${esc(show(cur))}</b>` : ""}</p>
+          ${inp}
+          <p class="dy-note hf-note">${app ? "Звір з Екранним часом (Параметри → Екранний час → Уся активність): iOS не каже, коли екран заблоковано, тож програма, лишена відкритою, тікає хвилинами." : m === "sleep" ? "Тривалість ночі — сильніша за фокус «Сон», «Здоровʼя» й ранковий звіт." : m === "up" ? "Час, коли насправді встав: від нього ранні підйоми й вахта світанку." : "Сильніше за «Здоровʼя»."} Справи дня, місії, цілі, медалі, досвід і кредити перерахуються.</p>
+          <button class="btn btn--gold" type="button" data-ds="hfsave">Записати</button>
+          ${fixed ? `<button class="btn btn--ghost" type="button" data-ds="hfauto">Повернути як рахує телефон</button>` : ""}
+          ${m === "sleep" && k === today() ? `<button class="btn btn--ghost" type="button" data-ds="hfsleep">Ранковий звіт ›</button>` : ""}
+          <button class="btn btn--ghost" type="button" data-ds="close">Закрити</button>`;
+      }
     } else if (sh.mode === "xp") {                    // розшифровка: за що нараховано досвід (і кредити) того дня
       const k = sh.k, GD = window.ORDO_GOLD, coin = GD ? GD.coin() : "";
       const CAT = [["t", "Справи дня"], ["q", "Місії"], ["g", "Цілі"], ["gm", "Цілі"], ["v", "Протоколи"], ["vm", "Віхи протоколів"], ["rt", "Шлях повернення"], ["pd", "Ідеальний день"], ["gy", "Тіло й дух"], ["st", "Тіло й дух"], ["sl", "Тіло й дух"], ["er", "Тіло й дух"], ["nw", "Тіло й дух"], ["jr", "Тіло й дух"], ["a", "Нагороди"], ["mo", "Слова офіцерів"]];
@@ -2826,6 +2904,18 @@
       fx("yes"); buzz("medium"); renderSheet(); after(before); const A = API(); if (A.goalsSync) A.goalsSync(); return;
     }
     if (a === "close") { closeSheet(); return; }
+    if (a === "hfpick") { sh.id = b.dataset.m; buzz("light"); renderSheet(); const i = $("hfV") || $("hfH"); if (i && i.type !== "time") i.focus(); return; }
+    if (a === "hfsleep") { closeSheet(); openSheet("sleep", null, today()); return; }
+    if (a === "hfauto") { const m = id; closeSheet(); setHFix(k, m, null); toast("знову як рахує телефон"); return; }
+    if (a === "hfsave") {
+      const m = id, app = m.startsWith("app:"), num = (x) => { const v = numIn(x); return v != null && isFinite(v) ? v : NaN; };
+      let v;
+      if (m === "up") { v = (($("hfV") || {}).value || "").trim(); if (!/^\d{2}:\d{2}$/.test(v)) { const i = $("hfV"); if (i) i.focus(); return; } }
+      else if (m === "sleep") { const hh = num(($("hfH") || {}).value || "0"), mm = num(($("hfM") || {}).value || "0"); v = Math.round((hh || 0) * 60 + (mm || 0)); if (!(v >= 0 && v <= 24 * 60) || (isNaN(hh) && isNaN(mm))) { const i = $("hfH"); if (i) i.focus(); return; } }
+      else { v = num(($("hfV") || {}).value); if (!(v >= 0) || (m === "weight" && !(v >= 20 && v <= 400))) { const i = $("hfV"); if (i) i.focus(); return; } v = m === "weight" ? Math.round(v * 10) / 10 : Math.round(v); }
+      closeSheet(); setHFix(k, m, v); fx("yes"); buzz("medium");
+      toast(`${app ? esc(appName(m.slice(4))) : { up: "підйом", sleep: "сон", steps: "кроки", weight: "вага" }[m]}: записано ${m === "sleep" ? hm(v).replace(" 00 хв", "") : app ? v + " хв" : m === "up" ? v : fmtN(v)}`); return;
+    }
     if (a === "wclear") { LS.set("ordo.k.errs", []); renderSheet(); render(); return; }
     if (a === "back") { sh.mode = "item"; renderSheet(); return; }
     if (a === "save") {
@@ -2994,11 +3084,9 @@
     const mk = e.target.closest("[data-dmark]"); if (mk) { mark(mk.dataset.dmark, view); return; }
     const pl = e.target.closest("[data-dplus]"); if (pl) { plus(pl.dataset.dplus, view); return; }
     const af = e.target.closest("[data-appfix]");
-    if (af) { e.stopPropagation(); const [k, n] = af.dataset.appfix.split("|"), cur = Math.floor(appMin(k, n));
-      const v = prompt(`Скільки хвилин «${appName(n)}» ${k === today() ? "сьогодні" : human(k)} показує Екранний час?\n(порожньо — повернути автопідрахунок)`, appFix(k, n) != null ? String(appFix(k, n)) : "");
-      if (v === null) return; S.appFix = S.appFix || {}; S.appFix[k] = S.appFix[k] || {};
-      if (v.trim() === "") delete S.appFix[k][n]; else { const x = Math.max(0, Math.round(+v.replace(",", ".") || 0)); S.appFix[k][n] = x; }
-      saveS(); settle(); render(); toast(v.trim() === "" ? `«${esc(appName(n))}» — знову автопідрахунок (${cur} хв)` : `«${esc(appName(n))}»: записано ${S.appFix[k][n]} хв`); return; }
+    if (af) { e.stopPropagation(); const [k, n] = af.dataset.appfix.split("|"); openSheet("hfix", "app:" + n, k); return; }     // 14.12.2026: лист замість prompt
+    const hfx = e.target.closest("[data-hfix]");
+    if (hfx) { e.stopPropagation(); openSheet("hfix", hfx.dataset.hfix || null, hfx.dataset.hk || view || today()); return; }
     const qd = e.target.closest("[data-dqdone]"); if (qd) { qDone(qd.dataset.dqdone); return; }
     const qp = e.target.closest("[data-dqplus]"); if (qp) { qPlus(qp.dataset.dqplus); return; }
     const nw = e.target.closest("[data-dnew]"); if (nw) { openSheet("edit", null, view); return; }
@@ -3252,6 +3340,9 @@
       tasks: Object.values(S.tasks).filter((t) => !t.del && (!t.end || t.end >= t0)).map((t) => ({ t: t.t, type: t.type, target: t.target, unit: t.unit, rep: repText(t) || "раз", time: t.time || "", gym: isGym(t), rate14: rate(t),
         auto: srcOf(t) ? SRC[srcOf(t)] + (srcOf(t) === "app" ? ` ${appOf(t).n} ${appOf(t).lim ? "≤" : "≥"} ${appOf(t).min} хв` : "") : null })),
       apps: days14.map((k) => { const h = hDay(k) || {}, o = {}; Object.keys(Object.assign({}, h.apps || {}, (S.appFix || {})[k] || {})).map((n) => [n, { min: appMin(k, n) }]).forEach(([n, a]) => { if (a.min >= 1) o[n] = Math.floor(a.min); }); return Object.keys(o).length ? Object.assign({ d: k }, o) : null; }).filter(Boolean),
+      /* 14.12.2026: ручні правки показників (тап на Добі) — tools/writer.mjs freshen не затирає їх сирими даними бази */
+      hfix: days14.reduce((o, k) => { const f = (S.hFix || {})[k] || {}, ap = Object.assign({}, (S.appFix || {})[k] || {}, f.apps || {}), x = {};
+        ["steps", "weight", "sleep", "up"].forEach((m) => { if (f[m] != null) x[m] = f[m]; }); if (Object.keys(ap).length) x.apps = ap; if (Object.keys(x).length) o[k] = x; return o; }, {}),
       perfectDays14: days14.filter((k) => perfect(k)).length,
       quests: Q.list.slice(-25).map((q) => ({ pid: q.pid, rar: q.rar, giver: q.giver, t: q.t, st: q.st, from: q.from || q.offerOn, until: q.until, cur: q.cur, target: q.target })),
       pledges: Object.values((LS.get("ordo.pledge", null) || {}).list || {}).filter((x) => x && x.t).map((x) => ({ id: x.id, t: x.t, tab: x.tab, d: x.d, from: x.from || x.d, vow: x.vow || null, broken: x.broken || null, hidden: !!x.hide,
@@ -3392,7 +3483,7 @@
   }
   function shown() { settle(); render(); setTimeout(scenes, 700); }
 
-  window.ORDO_DAY = { init, arcs, cond: (c) => momentIf(c), writerState: () => writerState(), trainDays, orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, moveInfo: () => moveIdx(), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, openJournal, periodSteps, periodHands, periodMind, pokerDays: () => (PK && PK.days) || {}, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
+  window.ORDO_DAY = { init, health: () => HL, hFix: (k, m) => hFixOf(k, m), arcs, cond: (c) => momentIf(c), writerState: () => writerState(), trainDays, orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, moveInfo: () => moveIdx(), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, openJournal, periodSteps, periodHands, periodMind, pokerDays: () => (PK && PK.days) || {}, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
     nextGym: (from) => nextMarked(from, (t) => isGym(t) && !CARDIO_RE.test(t.t || "")), nextCardio: (from) => nextMarked(from, (t) => CARDIO_RE.test(t.t || "")),
     rwAt: () => (X && X.rw && X.rw[RW_DAY]) || 0, rwAt2: () => (X && X.rw && X.rw[RW_DAY + ":2"]) || 0, purge, sleepMin: (k) => { const h = hDay(k) || {}; return h.sleepMin || (S.sleep[k] && S.sleep[k].min) || null; }, ranks: () => RANKS, openChron: (L) => { const c = chapterOf(L) || (D().CHRONICLE || [])[0]; if (c) openSheet("chron", c.n); }, trainDays, gymOpen, sessions, roughNight, nightKind: (k) => (S.night[k] || {}).kind || null, isFullDay: (k) => perfect(k),
     books: () => BK, bookStart: (t, pages, art) => { const nid = "b" + uid(); BK.list[nid] = { id: nid, t, pages: pages || null, from: 0, start: today(), mt: Date.now(), art: art || null }; BK.cur = nid; BK.curAt = Date.now(); saveBK(); render(); return nid; },

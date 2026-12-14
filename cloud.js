@@ -25,7 +25,7 @@
      число — скільки рівнів словника розкладати в окремі записи; "id" — масив обʼєктів за полем id (порядок у _o);
      "period" — цілі: період → метадані + кожна ціль окремо. Усе, чого нема в схемі, — один запис на поле */
   const SPLIT = {
-    "ordo.day": { tasks: 1, log: 2, wake: 1, sleep: 1, night: 1, journal: 1, ev: 1, mom: 1, lt: 1, heard: 1, arch: 1, pick: 1, loh: 1, ban: 1 },
+    "ordo.day": { tasks: 1, log: 2, wake: 1, sleep: 1, night: 1, journal: 1, ev: 1, mom: 1, lt: 1, heard: 1, arch: 1, pick: 1, loh: 1, ban: 1, hFix: 2 },     // hFix (14.12.2026) — ручні правки показників доби: день → показник
     "ordo.quests": { list: "id", clock: 1, tdone: 1 },
     "ordo.xp": { e: 1 },
     "ordo.gold": { out: 1, inc: 1, bon: 1, proc: 1, tk: 1, use: 1, wk: 1, uns: 1, own: 1, elix: 1 },

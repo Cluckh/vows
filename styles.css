@@ -2679,3 +2679,16 @@ i.act{font-style:italic;color:var(--ash);font-family:var(--f-serif)}
 @keyframes relMyth{0%,100%{box-shadow:0 0 5px color-mix(in srgb,var(--q-myth) 50%,transparent)}50%{box-shadow:0 0 13px color-mix(in srgb,var(--q-myth) 95%,transparent)}}
 .kc__rel--close b{color:var(--q-myth);text-shadow:0 0 12px color-mix(in srgb,var(--q-myth) 45%,transparent)}.kc__rel--warm b{color:var(--q-legend)}
 .kc__rel--even b{color:var(--q-rare)}.kc__rel--cool b{color:#f6f5f2}.kc__rel--cold b{color:#7a8494}
+
+/* ===== ручні правки показників доби (14.12.2026): тап на показник — лист «hfix»; ✎ — виправлено вручну ===== */
+.dy-body-line [data-hfix]{cursor:pointer;border-radius:8px;padding:1px 4px;margin:-1px -4px;transition:background .15s}
+.dy-body-line [data-hfix]:active{background:rgba(120,170,255,.14)}
+@media (hover:hover){.dy-body-line span[data-hfix]:hover{background:rgba(120,170,255,.1)}}
+.dy-fx{font-style:normal;font-size:11px;color:var(--gold);opacity:.85;margin-left:-2px}
+.dy-fx-add{appearance:none;border:1px solid rgba(140,170,220,.22);background:transparent;color:var(--ash);border-radius:999px;font-size:12px;line-height:1;padding:4px 8px;cursor:pointer;opacity:.7}
+.dy-fx-add:active{opacity:1;background:rgba(120,170,255,.14)}
+.hf-was{font-family:var(--f-serif);color:var(--ash);margin:2px 0 12px;line-height:1.5}.hf-was b{color:var(--bone);font-weight:500}
+.hf-row{display:flex;align-items:center;gap:10px;margin:0 0 10px}.hf-row span{color:var(--ash);font-family:var(--f-serif)}
+.hf-in{font-size:20px}input.hf-in[type=time]{width:140px;margin:0 0 10px}
+.hf-pick{margin:6px 0 14px}
+.hf-note{margin-bottom:16px!important}

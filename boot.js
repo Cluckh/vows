@@ -182,7 +182,7 @@
       const pick = Object.assign({}, b.pick, a.pick), pw = (p) => (p && p.end ? 100 : 0) + ((p && p.c) || []).length;      // вибори в діалогах: повніший запис сильніший
       Object.keys(b.pick || {}).forEach((k) => { if (a.pick && a.pick[k] && pw(b.pick[k]) > pw(a.pick[k])) pick[k] = b.pick[k]; });
       const later = (x, y) => (String(x || "") > String(y || "") ? x : y) || undefined;        // позначки «сьогодні вже показано» — пізніша дата
-      out["ordo.day"] = JSON.stringify(Object.assign({}, b, a, { tasks, log, wake, night, journal, sleep, pick, ban: Object.assign({}, b.ban, a.ban), ltOff: later(a.ltOff, b.ltOff), slAsk: later(a.slAsk, b.slAsk), ev: Object.assign({}, b.ev, a.ev), loh: Object.assign({}, b.loh, a.loh), lt: Object.assign({}, b.lt, a.lt), mom: Object.assign({}, b.mom, a.mom), heard: Object.assign({}, b.heard, a.heard), arch: Object.assign({}, b.arch, a.arch) }));
+      out["ordo.day"] = JSON.stringify(Object.assign({}, b, a, { tasks, log, wake, night, journal, sleep, pick, ban: Object.assign({}, b.ban, a.ban), ltOff: later(a.ltOff, b.ltOff), slAsk: later(a.slAsk, b.slAsk), ev: Object.assign({}, b.ev, a.ev), loh: Object.assign({}, b.loh, a.loh), lt: Object.assign({}, b.lt, a.lt), mom: Object.assign({}, b.mom, a.mom), heard: Object.assign({}, b.heard, a.heard), arch: Object.assign({}, b.arch, a.arch), hFix: Object.assign({}, b.hFix, a.hFix) }));
     }
     if (L["ordo.exiles"] || R["ordo.exiles"]) {        // Заглушені: та сама людина — новіша правка (mt)
       const a = P(L, "ordo.exiles", {}), b = P(R, "ordo.exiles", {}), list = Object.assign({}, b.list, a.list);

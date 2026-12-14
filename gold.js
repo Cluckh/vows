@@ -204,7 +204,7 @@
     const Dy = DAY(); if (!Dy || !Dy._state) return [];
     const E = Object.entries(Dy._state().X.e || {}).filter(([, e]) => e.d >= START), ids = E.map(([id]) => id);
     const n = (p) => ids.filter((i) => i.startsWith(p + ":")).length;
-    const HL = LS.get("ordo.k.health", {}) || {}, PK = LS.get("ordo.k.poker", {}) || {};
+    const HL = (window.ORDO_DAY && window.ORDO_DAY.health && window.ORDO_DAY.health()) || LS.get("ordo.k.health", {}) || {}, PK = LS.get("ordo.k.poker", {}) || {};
     const byMonth = {}; ids.filter((i) => i.startsWith("gy:")).forEach((i) => { const m = i.slice(3, 10); byMonth[m] = (byMonth[m] || 0) + 1; });
     const er = ids.filter((i) => i.startsWith("er:")).map((i) => i.slice(3)).sort();
     const early5 = er.some((k, i) => i >= 4 && (Date.parse(k) - Date.parse(er[i - 4])) / 864e5 <= 6);

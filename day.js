@@ -3363,6 +3363,7 @@
         return { uah: BN.uah, usdt: BN.usdt, invested: (BN.inUah || 0) - (BN.outUah || 0), assets: (BN.assets || []).slice(0, 5).map((a) => a.a), plans: (BN.plans || []).length,
           in30: F30.filter((f) => ["p2p", "fiat", "dep", "ai"].includes(f.k)).length, out30: F30.filter((f) => ["p2psell", "wd", "fiatout"].includes(f.k)).length,
           last: (BN.flows || []).filter((f) => f.st === "COMPLETED").slice(-1).map((f) => ({ k: f.k, d: keyOf(new Date(f.t)) }))[0] || null, since: keyOf(new Date(BN.first || Date.now())) }; })() : null,
+      worth: (() => { const X = T && T.worth ? T.worth() : null; return X ? { eur: Math.round(X.total / 100), by: X.rows.map((r) => ({ n: r.id ? `${r.n} (${r.id})` : r.n, eur: Math.round(r.e / 100) })) } : null; })(),   // 15.12.2026: чистий капітал у € (усі рахунки + готівка), WRITER §13
       freedom: T && T.freedom ? T.freedom() : null,                                            // 11.12.2026: фінансова свобода — облігації, DCA, стеля BTC, BRM і порушення (WRITER §13)
       bank: T && T.ready() ? { week: T.spentIn("*", since(7), t0), prevWeek: T.spentIn("*", since(14), since(8)), courier7: T.spentIn(["courier"], since(7), t0), verdicts: LS.get("ordo.bank", {}).seen || {} } : null,
       books: { now: curBook() ? { t: curBook().t, page: bookPage(curBook().id), pages: curBook().pages } : null, done: Object.values(BK.list).filter((b) => b.end).map((b) => ({ t: b.t, end: b.end })), pages14: days14.map((k) => ({ d: k, p: pagesOn(k) })).filter((x) => x.p) },

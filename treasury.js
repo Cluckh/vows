@@ -261,6 +261,74 @@
     return h + `</div>`;
   }
 
+  /* ------------------------------------------------------------ net worth */
+  /* 15.12.2026, Андрій: «загальний net worth у євро — сума всіх рахунків разом». Автоматично: монобанк (усі картки й банки — власні кошти, функція bank шле B.worth),
+     Binance, покерний банкрол; вручну: готівка €, готівка ₴, ПриватБанк — ordo.fin.cash (синхронізується; оновлює Андрій у Трюмі або Claude записом у базу).
+     Гривні й долари → євро курсом монобанку з srv binance (BN.eur / BN.rate — ₴ за €/$, оновлюється раз на 3 год). Знімок на день — ordo.fin.nw[день], центи €. */
+  const CASH = [{ id: "eur", n: "готівка", cur: 978 }, { id: "uah", n: "готівка", cur: 980 }, { id: "privat", n: "ПриватБанк", cur: 980 }];
+  const cashOf = () => ((LS.get("ordo.fin", {}) || {}).cash) || {};
+  function worth() {
+    if (!BN || !+BN.rate || !+BN.eur) return null;
+    const per = { 980: 1, 978: +BN.eur, 840: +BN.rate }, toE = (c, cur) => per[cur] ? Math.round(c * per[cur] / per[978]) : 0;
+    const rows = [], mono = (B && (B.worth || B.accs)) || [];
+    const cards = mono.filter((a) => a.kind === "card" && a.bal), cardCur = [...new Set(cards.map((a) => a.cur))];
+    if (cards.length) rows.push({ g: "mono", n: "монобанк · картки", c: cardCur.length === 1 ? cards.reduce((x, a) => x + a.bal, 0) : null, cur: cardCur.length === 1 ? cardCur[0] : 978, e: cards.reduce((x, a) => x + toE(a.bal, a.cur), 0) });
+    mono.filter((a) => a.kind === "jar" && a.bal).forEach((a) => { const F = FR(); const ov = F && F.ovdp && a.label === F.ovdp.jar; rows.push({ g: ov ? "ovdp" : "mono", n: `${ov ? "облігації" : "банка"} ${a.label}`, c: a.bal, cur: a.cur, e: toE(a.bal, a.cur) }); });
+    if (BN.at && +BN.usdt) rows.push({ g: "bn", n: "Binance", c: Math.round(BN.usdt * 100), cur: 840, e: toE(Math.round(BN.usdt * 100), 840) });
+    const R = rollNow(); if (R && R.bal) rows.push({ g: "poker", n: "покер · банкрол", c: R.bal, cur: 840, e: toE(R.bal, 840), approx: true });
+    const C = cashOf(); CASH.forEach((x) => { const v = C[x.id]; if (v && +v.v) rows.push({ g: "cash", n: x.n, id: x.id, c: +v.v, cur: x.cur, e: toE(+v.v, x.cur), at: v.at }); });
+    const total = rows.reduce((a, r) => a + r.e, 0);
+    return { total, rows, eur: +BN.eur, usd: +BN.rate, at: B && B.at, rateAt: BN.rateAt || BN.at, cash: C };
+  }
+  function nwSnap(W0) {
+    if (!W0 || !B || !B.at) return;
+    const L = LS.get("ordo.fin", {}) || {}, d = today(); L.nw = L.nw || {};
+    if (L.nw[d] === W0.total) return;
+    L.nw[d] = W0.total; Object.keys(L.nw).sort().slice(0, -800).forEach((k) => delete L.nw[k]);
+    LS.set("ordo.fin", L);
+  }
+  const GN = { ovdp: "облігації", mono: "монобанк", bn: "Binance", poker: "покер", cash: "готівка й Приват" };
+  function nwHTML() {
+    const X = worth(); if (!X) return "";
+    try { nwSnap(X); } catch (e) {}
+    const eu = (c) => `${Math.round(c / 100).toLocaleString("uk-UA")} €`, nat = (r) => r.c == null ? "" : r.cur === 840 ? usd(r.c / 100) : money(r.c, r.cur);
+    /* склад: смужка за групами — видно, на чому стоїть корабель */
+    const grp = {}; X.rows.forEach((r) => { grp[r.g] = (grp[r.g] || 0) + r.e; });
+    const parts = Object.entries(grp).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    const bar = X.total > 0 ? `<div class="nw-bar">${parts.map(([g, v]) => `<i class="nw-g--${g}" style="width:${(100 * v / X.total).toFixed(2)}%"></i>`).join("")}</div>
+      <ul class="nw-leg">${parts.map(([g, v]) => `<li><i class="nw-g--${g}"></i>${GN[g] || g} <b>${(100 * v / X.total).toLocaleString("uk-UA", { maximumFractionDigits: v / X.total < 0.01 ? 1 : 0 })} %</b></li>`).join("")}</ul>` : "";
+    /* динаміка зі знімків: за 7 діб і від першого */
+    const N = (LS.get("ordo.fin", {}) || {}).nw || {}, ks = Object.keys(N).sort(), wkK = ks.filter((k) => k <= add(today(), -7)).pop();
+    const dl = (v) => `<b class="${v >= 0 ? "pk-up" : "pk-down"}">${v >= 0 ? "+" : "−"}${eu(Math.abs(v))}</b>`;
+    const dyn = wkK ? `<span>за тиждень ${dl(X.total - N[wkK])}</span>` : ks.length > 1 && ks[0] < today() ? `<span>з ${+ks[0].slice(8)} ${MG[+ks[0].slice(5, 7) - 1]} ${dl(X.total - N[ks[0]])}</span>` : "";
+    const pts = ks.slice(-30).map((k) => ({ k, v: N[k], past: false }));
+    const row = (r) => `<li class="nw-r${r.g === "cash" ? " nw-r--cash" : ""}"${r.id ? ` data-cash="${r.id}"` : ""}><span>${esc(r.n)}${r.c != null ? ` <em>${r.approx ? "≈ " : ""}${nat(r)}</em>` : ""}</span><b>${eu(r.e)}</b></li>`;
+    const C = X.cash, val = (id) => C[id] && C[id].v != null ? String(C[id].v / 100).replace(".", ",") : "";
+    const lastCash = Math.max(0, ...CASH.map((x) => (C[x.id] && C[x.id].at) || 0));
+    const form = `<details class="nw-edit"><summary>оновити готівку й Приват</summary><form data-cashfix>${CASH.map((x) => `<label><span>${x.n}, ${CUR[x.cur]}</span><input name="${x.id}" inputmode="decimal" autocomplete="off" value="${val(x.id)}" placeholder="0"></label>`).join("")}<button type="submit">зберегти</button></form></details>`;
+    return `<div class="tr-jar tr-nw"><div class="tr-jar__h"><span>усі рахунки разом · у євро</span><b>чистий капітал</b><strong>${eu(X.total)}</strong></div>
+      ${bar}${dyn ? `<div class="tr-row">${dyn}</div>` : ""}${pts.length > 2 ? sparkSVG(pts).replace("tr-roll__sp", "tr-roll__sp nw-sp") : ""}
+      <ul class="nw-list">${X.rows.slice().sort((a, b) => b.e - a.e).map(row).join("")}</ul>
+      ${form}
+      <p class="tr-at">курс монобанку: ${X.eur.toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ₴/€ · ${X.usd.toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ₴/$${lastCash ? ` · готівку оновлено ${new Date(lastCash).toLocaleDateString("uk-UA", { day: "numeric", month: "long" })}` : ""} · кредити Ордену не рахуються, доки не виведені</p></div>`;
+  }
+  /* тап по рядку готівки — одразу до поля */
+  document.addEventListener("click", (e) => {
+    const r = e.target.closest && e.target.closest("[data-cash]"); if (!r) return;
+    const box = r.closest(".tr-nw"), d = box && box.querySelector(".nw-edit"); if (!d) return;
+    d.open = true; const i = d.querySelector(`input[name="${r.dataset.cash}"]`); if (i) { i.focus(); i.select(); }
+  });
+  document.addEventListener("submit", (e) => {
+    const f = e.target.closest && e.target.closest("[data-cashfix]"); if (!f) return;
+    e.preventDefault();
+    const L = LS.get("ordo.fin", {}) || {}, C = L.cash = L.cash || {}, now = Date.now(); let n = 0;
+    CASH.forEach((x) => { const raw = String(f[x.id].value || "").replace(/\s/g, "").replace(",", "."); if (raw === "") return;
+      const v = Math.round(parseFloat(raw) * 100); if (!isFinite(v) || v < 0) return;
+      if (!C[x.id] || C[x.id].v !== v) { C[x.id] = { v, at: now }; n++; } });
+    if (n) LS.set("ordo.fin", L);
+    const A = API(); if (A.renderTreasury) A.renderTreasury(); if (A.FX) A.FX.buzz("light");
+  });
+
   /* звірка: справжній баланс → нова точка відліку; різниця з порахованим — поправка (те, чого HM3 не бачить) */
   document.addEventListener("submit", (e) => {
     const f = e.target.closest && e.target.closest("[data-rollfix]"); if (!f) return;
@@ -336,7 +404,7 @@
     const mx = cats.length ? cats[0][1] : 1;
     const c = comment(M, P, mk);
     const K = c.who === "supreme" ? (D().KEEPERS || {}).supreme : (D().KEEPERS || {})[c.who];
-    let h = `<section class="st-sec tr"><div class="st-h">Трюм</div>
+    let h = `<section class="st-sec tr"><div class="st-h">Трюм</div>${(() => { try { return nwHTML(); } catch (e) { return ""; } })()}
       <div class="tr-nav"><button type="button" data-tr="-1" ${idx <= 0 ? "disabled" : ""} aria-label="Попередній місяць">‹</button>
         <b>${MN[+mk.slice(5) - 1]} ${mk.slice(0, 4)}</b><button type="button" data-tr="1" ${idx >= ms.length - 1 ? "disabled" : ""} aria-label="Наступний місяць">›</button></div>
       <div class="tr-big"><span>витрачено</span><b>${money(M.spent)}</b>${P && P.spent ? `<em>у ${ML[+ms[idx - 1].slice(5) - 1]} — ${money(P.spent)}</em>` : ""}</div>
@@ -539,5 +607,5 @@
     const h = H(); if (h && h.isOpen()) h.close();
   }
 
-  window.ORDO_TREASURY = { refresh, load, statsHTML, scenes, xfer, spentIn, avgWeek, savings, ready: () => !!(B && B.days), at: () => B && B.at ? B.at.slice(0, 10) : "", money, cats: () => (B && B.cats) || {}, accs: () => ((B && B.accs) || []).concat(BN && BN.at ? [{ label: "Binance", kind: "bn", cur: 980, bal: (BN.uah || 0) * 100, goal: null }] : []), bn: () => BN, bnFlows, freedom: () => { try { finSnap(); return freedom(); } catch (e) { return null; } }, frItems: () => { try { return frItems(); } catch (e) { return null; } }, roll: () => rollNow(), white: () => (B && B.white) || null };
+  window.ORDO_TREASURY = { refresh, load, statsHTML, scenes, xfer, spentIn, avgWeek, savings, ready: () => !!(B && B.days), at: () => B && B.at ? B.at.slice(0, 10) : "", money, cats: () => (B && B.cats) || {}, accs: () => ((B && B.accs) || []).concat(BN && BN.at ? [{ label: "Binance", kind: "bn", cur: 980, bal: (BN.uah || 0) * 100, goal: null }] : []), bn: () => BN, bnFlows, freedom: () => { try { finSnap(); return freedom(); } catch (e) { return null; } }, frItems: () => { try { return frItems(); } catch (e) { return null; } }, roll: () => rollNow(), worth: () => { try { return worth(); } catch (e) { return null; } }, white: () => (B && B.white) || null };
 })();

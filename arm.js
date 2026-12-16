@@ -56,6 +56,11 @@
     return (AR().ex || []).concat(customEx()).map((e) => { const o = ARM.ex[e.id] || {}; return Object.assign({}, e, o.day != null ? { day: o.day } : {}, { manual: o.last || null, hide: !!o.hide }); }).filter((e) => !e.hide);
   }
   const findEx = (name) => catalog().find((e) => same(e.n, name)) || null;
+  /* 16.12.2026 (Каллі, ядро; побажання з доповіді 15.12: «дисків по 2,5 у залі мало — простіше кратні 5»): у вправах з дисками
+     (кг на сторону, крок 2,5) від 20 кг на сторону план ставить ваги, кратні 5; легші — як раніше, кроком 2,5 (там +5 — завеликий стрибок) */
+  const stepAt = (e, w) => (e.per && (e.step || 2.5) === 2.5 && w >= 20 ? 5 : e.step || 2.5);
+  const snapW = (e, w) => { const st = stepAt(e, w); return Math.round(w / st) * st; };
+  const upW = (e, w) => { const st = stepAt(e, w); return Math.floor(w / st + 1e-9) * st + st; };
   /* спліт: дні (A, B, C…) і назви — стартові з логу, далі — твої (ordo.arm.split) */
   const days = () => (ARM.split && ARM.split.order && ARM.split.order.length ? ARM.split.order : Object.keys(AR().split || { A: "", B: "" }));
   const dayLabel = (d) => { const L = (ARM.split && ARM.split.labels) || {}; return L[d] != null ? L[d] : (AR().split || {})[d] || ""; };
@@ -150,8 +155,8 @@
     const ex = pick.map(({ e, s }) => {
       const L = s.last || { w: 0, reps: [10, 10, 10] }, n = loh ? 2 : Math.max(3, L.reps.length);
       let w = L.w, reps = Array.from({ length: n }, (_, i) => L.reps[i] || L.reps[L.reps.length - 1] || 10);
-      if (deload && !e.body) { w = Math.max(0, Math.round((e.inv ? w * 1.25 : w * 0.75) / (e.step || 2.5)) * (e.step || 2.5)); reps = reps.map(() => 10); }
-      else if (light && !e.body) w = Math.max(0, Math.round((e.inv ? w * (1 + lightPct) : w * (1 - lightPct)) / (e.step || 2.5)) * (e.step || 2.5));
+      if (deload && !e.body) { w = Math.max(0, snapW(e, e.inv ? w * 1.25 : w * 0.75)); reps = reps.map(() => 10); }
+      else if (light && !e.body) w = Math.max(0, snapW(e, e.inv ? w * (1 + lightPct) : w * (1 - lightPct)));
       return { id: e.id, n: e.n, e, last: s.last, best: s.best, w, reps, prog: null };
     });
     /* 22.11: повернення до робочих ваг — після паузи ваги впали на чверть, а одна прогресія на тренування вела б назад місяцями.
@@ -161,14 +166,14 @@
       if (x.e.body || !x.best || !x.best.w || !x.last || !(x.reps || []).length || x.reps.some((r) => r < 10)) return;
       const st = x.e.step || 2.5, inv = !!x.e.inv;
       if (inv ? x.w > x.best.w * 1.1 : x.w < x.best.w * 0.9) {
-        const to = inv ? Math.max(x.best.w, Math.min(x.w - st, Math.round(x.w * 0.9 / st) * st)) : Math.min(x.best.w, Math.max(x.w + st, Math.round(x.w * 1.1 / st) * st));
+        const to = inv ? Math.max(x.best.w, Math.min(x.w - st, Math.round(x.w * 0.9 / st) * st)) : Math.min(x.best.w, Math.max(upW(x.e, x.w), snapW(x.e, x.w * 1.1)));
         if (to !== x.w) { x.w = to; x.reps = x.reps.map(() => 10); x.prog = "back"; ramp.push(x); }
       }
     });
     if (ramp.length) reasons.push(`повертаємось до робочих ваг: ${ramp.map((x) => x.n.toLowerCase()).join(", ")} — +10 % за тренування, до твого найкращого`);
     if (!deload && !rough && !light) {
       const wcand = ex.find((x) => !x.e.body && !x.prog && x.reps.length >= 3 && x.reps.every((r) => r >= 12));
-      if (wcand) { wcand.w = Math.max(0, wcand.w + (wcand.e.inv ? -1 : 1) * (wcand.e.step || 2.5)); wcand.reps = wcand.reps.map(() => 10); wcand.prog = "w"; prog = wcand; }
+      if (wcand) { wcand.w = Math.max(0, wcand.e.inv ? wcand.w - (wcand.e.step || 2.5) : upW(wcand.e, wcand.w)); wcand.reps = wcand.reps.map(() => 10); wcand.prog = "w"; prog = wcand; }
       else { const rc = ex.find((x) => !x.e.body && !x.prog && x.reps.some((r) => r < 12)); if (rc) { rc.reps = rc.reps.map((r) => Math.min(12, r + 1)); rc.prog = "r"; prog = rc; } }
     }
     const nc = Y.nextCardio ? Y.nextCardio(t0) : null;

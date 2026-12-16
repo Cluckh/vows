@@ -2183,6 +2183,17 @@ window.ORDO_START = function () {
     for (const q of pool) { x -= q.w; if (x <= 0) return { mode: "keeper", v: q.v }; }
     return { mode: "candle" };
   }
+  /* 16.12.2026 (Каллі, ядро; побажання з доповіді 15.12): зранку офіцер не просто «каже фразу», а дає пораду чи коментар —
+     пул K.brief із вмісту (рядок — порада; { t, if } — коментар до стану: сон, тривожна ніч, учорашній раціон, недавній збій; умова як у моментів).
+     Збіглий коментар — частіше за загальну пораду. Пулу нема — давні репліки K.lines */
+  function briefLine(id, K) {
+    const H = window.ORDO_HALL, DY = window.ORDO_DAY, B = (K.brief || []).filter(Boolean);
+    if (!B.length) return H.fresh("keeper." + id, K.lines, 6).v;
+    const ok = (x) => { try { return !!(DY && DY.cond && DY.cond(x.if)); } catch (e) { return false; } };
+    const hit = B.filter((x) => typeof x === "object" && x.if && ok(x)).map((x) => x.t), gen = B.filter((x) => typeof x === "string");
+    const L = hit.length && (Math.random() < 0.65 || !gen.length) ? hit : gen.length ? gen : K.lines;
+    return H.fresh("keeper." + id, L, 4).v;
+  }
   function playMain(t0, skipYear) {
     const intro = $("intro"); if (!intro) return;
     const d = new Date();
@@ -2210,7 +2221,7 @@ window.ORDO_START = function () {
       const kt = $("kpTitle"); if (kt) kt.textContent = K.title;
       /* інколи замість репліки — що саме дає стрік на цьому дні */
       const gn = K.gains && Math.random() < 0.35 ? window.ORDO_HALL.gainAt(K, streak(voice.v)).now : null;
-      const kl = $("kpLine"); if (kl) kl.textContent = gn ? `День ${streak(voice.v)}. ${gn.t}` : window.ORDO_HALL.fresh("keeper." + voice.v.id, K.lines, 6).v;
+      const kl = $("kpLine"); if (kl) kl.textContent = gn ? `День ${streak(voice.v)}. ${gn.t}` : briefLine(voice.v.id, K);
     }
     const first = voice.mode === "keeper" ? "stKeeper" : voice.mode === "candle" ? "stQuote" : null;
 

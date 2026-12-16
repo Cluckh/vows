@@ -363,11 +363,25 @@
     }
     Q.list.forEach((q) => {
       if (q.st !== "active" || q.type !== "count" || !/крок/i.test(q.unit || "")) return;
+      const fresh = q.skip == null; if (fresh) q.skip = chainSkip(q);
       let sum = 0, fx = false; for (let k = q.from; k <= (q.until < today() ? q.until : today()); k = add(k, 1)) { sum += (hDay(k) || {}).steps || 0; if (hFixOf(k, "steps") != null) fx = true; }
+      sum = Math.max(0, sum - q.skip);
+      if (fresh && q.skip) { ch = true; if (sum < (q.cur || 0)) { q.cur = sum; q.at = Date.now(); } }      // 16.12: перший перерахунок ланки — знімаємо кроки, які вже забрала попередня
       if (fx && sum < (q.cur || 0)) { q.cur = sum; q.at = Date.now(); ch = true; }      // правка вниз — і місія вниз (виконана лишається виконаною)
-      if (sum > (q.cur || 0)) { q.cur = sum; q.at = Date.now(); ch = true; if (q.target && q.cur >= q.target) { q.st = "done"; q.end = today(); pendingDone.push(q); } }
+      if (sum > (q.cur || 0)) { q.cur = sum; q.at = Date.now(); ch = true; if (q.target && q.cur >= q.target) { q.st = "done"; q.end = today(); q.endSteps = (hDay(today()) || {}).steps || 0; pendingDone.push(q); } }
     });
     if (ch) { saveQ(); const before = totalXP(); settle(); if (totalXP() > before) toast(`<b>+${totalXP() - before}</b> досвіду`); }
+  }
+  /* ланцюжок на кроки (16.12.2026): наступна ланка стартує в день, коли закрилась попередня, — кроки того дня до її закриття
+     вже зараховані попередній. Попередня після «done» більше не рахується, тож її cur — рівно спожите; спожите в день закриття =
+     cur мінус її повні дні до того. Без цього той самий день ішов у дві ланки («Сигнал з Місяця»: 15-те в I і II, 16-те в II і III). */
+  function chainSkip(q) {
+    const pid = String(q.pid || ""); if (!/>\d+$/.test(pid) || !q.from) return 0;
+    const pp = pid.replace(/>\d+$/, ""), prev = Q.list.filter((x) => x.pid === pp && x.st === "done" && x.end === q.from && /крок/i.test(x.unit || "")).pop();
+    if (!prev || !prev.from) return 0;
+    if (prev.endSteps != null) return prev.endSteps;                                       // кроки дня на мить закриття (з 16.12)
+    let before = 0; for (let k = prev.from; k < prev.end; k = add(k, 1)) before += (hDay(k) || {}).steps || 0;
+    return Math.max(0, (prev.cur || 0) - before);
   }
   const hm = (min) => `${Math.floor(min / 60)} год ${p2(min % 60)} хв`;
   /* медитації за місяць ("2026-10") чи рік ("2026"). До листопада — сесії: з «Швидких команд», а якщо їх немає — сума записаних днів і місяців;

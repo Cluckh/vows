@@ -2241,9 +2241,12 @@
   /* тизер: «легендарна історія від брата Кофі» — торкнись, і почнеться. Місця: board (Протоколи), day, goals, treasury, chronicle (Журнал).
      Інтендант і Каллі не мають кнопки виклику — їхнє «є що сказати» теж приходить тизером у їхніх вкладках */
   const PLACE_NEWS = { goals: ["seneschal"], treasury: ["seneschal"], chronicle: ["chronicler"] };
+  /* 17.12.2026 (власник: «світиться діалог, але не видно з ким»): на Протоколах вість Командора чи офіцера — теж тизер з портретом та ім'ям,
+     тож крапка на вкладці горить лише разом із розмовою, яку видно й можна почати */
+  const boardNewsIds = () => ["supreme"].concat((D().VOWS || []).map((v) => v.id).filter((id) => (D().KEEPERS || {})[id]));
   function teaserItem(place) {
     const m = momentsAt(place)[0];
-    const nw = (PLACE_NEWS[place] || []).map((id) => [id, newsFor(id)]).filter(([, n]) => n)[0];
+    const nw = (place === "board" ? boardNewsIds() : PLACE_NEWS[place] || []).map((id) => [id, newsFor(id)]).filter(([, n]) => n).sort((a, b) => RANK[b[1].rar] - RANK[a[1].rar])[0];
     if (nw && (!m || RANK[nw[1].rar] >= RANK[rarOk(m.rar)])) return { kind: "news", id: nw[0], who: nw[0], rar: nw[1].rar, title: nw[1].rar === "common" ? "Є слово для тебе" : `${cap1(RARW[nw[1].rar])} слово для тебе` };
     return m ? { kind: "moment", id: m.id, who: m.who || "supreme", rar: rarOk(m.rar), title: m.title || "Офіцер хоче щось сказати" } : null;
   }
@@ -2256,11 +2259,16 @@
   /* крапки на вкладках: де чекає вість — колір найрідкіснішої */
   /* «Слово дня» вже бачив — у спільних даних (S.heard зливається між пристроями), щоб крапка на «Дні» не світилась на компі після телефона */
   const wordSeen = () => { const d = dropDay() || ""; return !!((S.heard && S.heard["word:" + d]) || (d && LS.get("ordo.k.newsSeen", "").startsWith(d))); };
+  /* підпис стану Протоколів: хто світиться і який тизер. Вість із часом (from/to) відкривається, поки екран уже намальований:
+     до 17.12 крапка на вкладці загорялась при поверненні в застосунок, а портрет і тизер — ні, доки щось не перемалює Протоколи */
+  const boardSig = () => boardNewsIds().map((id) => { const n = newsFor(id); return n ? `${id}:${n.rar}` : ""; }).join(",") + "|" + ((x) => (x ? `${x.kind}:${x.id}` : ""))(teaserItem("board"));
   function teaserDots() {
+    const ul = $("oaths"), A = API();
+    if (ul && A.renderBoard && ul.dataset.news != null && ul.dataset.news !== boardSig()) { A.renderBoard(); return; }       // renderBoard сам знову покличе teaserDots
     const map = { board: "board", day: "day", stats: "chronicle", goals: "goals", treasury: "treasury" };
     Object.entries(map).forEach(([tab, place]) => {
       const b = document.querySelector(`.tab[data-tab="${tab}"]`); if (!b) return;
-      let x = teaserItem(place); if (!x && tab === "board") { const ids = ["supreme"].concat((D().VOWS || []).map((v) => v.id)); const n = ids.map(newsFor).filter(Boolean).sort((a, c) => RANK[c.rar] - RANK[a.rar])[0]; if (n) x = { rar: n.rar }; }
+      let x = teaserItem(place);
       if (!x && tab === "day") { const L = newsLines(); if (L.length && !wordSeen()) x = { rar: L[0].rar }; }
       let d = b.querySelector(".tab__news"); if (!x) { if (d) d.remove(); return; }
       if (!d) { d = document.createElement("i"); b.appendChild(d); } d.className = `tab__news rar-${x.rar}`;
@@ -3476,6 +3484,7 @@
     setInterval(() => {
       if (today() !== day) { if (view === day) view = today(); day = today(); carryOver(); applyHealth(); settle(); render(); return; }
       /* сесія стає «завершеною» через 20 хв після кінця — без нових даних з HM3; не чекаємо перевідкриття */
+      if (!document.hidden) teaserDots();                              // вість чи сцена з часом (from/to) — крапка й портрет загоряються без перезапуску
       if (!document.hidden && Q.list.some((q) => isSessQ(q) && (() => { const t = sessTally(q); return t.bust || t.n !== (q.cur || 0); })())) { settle(); render(); }
     }, 60000);
     setInterval(() => { if (!document.hidden) loadHealth(); }, 90e3);                 // поки корабель відкритий — кроки й хвилини з телефона підтягуються самі
@@ -3498,7 +3507,7 @@
   }
   function shown() { settle(); render(); setTimeout(scenes, 700); }
 
-  window.ORDO_DAY = { init, health: () => HL, hFix: (k, m) => hFixOf(k, m), arcs, cond: (c) => momentIf(c), writerState: () => writerState(), trainDays, orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, moveInfo: () => moveIdx(), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, openJournal, periodSteps, periodHands, periodMind, pokerDays: () => (PK && PK.days) || {}, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
+  window.ORDO_DAY = { init, health: () => HL, hFix: (k, m) => hFixOf(k, m), arcs, cond: (c) => momentIf(c), writerState: () => writerState(), trainDays, orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, moveInfo: () => moveIdx(), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, openJournal, periodSteps, periodHands, periodMind, pokerDays: () => (PK && PK.days) || {}, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, boardSig, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
     nextGym: (from) => nextMarked(from, (t) => isGym(t) && !CARDIO_RE.test(t.t || "")), nextCardio: (from) => nextMarked(from, (t) => CARDIO_RE.test(t.t || "")),
     rwAt: () => (X && X.rw && X.rw[RW_DAY]) || 0, rwAt2: () => (X && X.rw && X.rw[RW_DAY + ":2"]) || 0, purge, sleepMin: (k) => { const h = hDay(k) || {}; return h.sleepMin || (S.sleep[k] && S.sleep[k].min) || null; }, ranks: () => RANKS, openChron: (L) => { const c = chapterOf(L) || (D().CHRONICLE || [])[0]; if (c) openSheet("chron", c.n); }, trainDays, gymOpen, sessions, roughNight, nightKind: (k) => (S.night[k] || {}).kind || null, isFullDay: (k) => perfect(k),
     books: () => BK, bookStart: (t, pages, art) => { const nid = "b" + uid(); BK.list[nid] = { id: nid, t, pages: pages || null, from: 0, start: today(), mt: Date.now(), art: art || null }; BK.cur = nid; BK.curAt = Date.now(); saveBK(); render(); return nid; },

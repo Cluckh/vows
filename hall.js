@@ -441,6 +441,7 @@
       const box = $("hallActs");
       box.className = "hall__acts" + (cls ? " " + cls : "") + (options.length >= 5 && !/--arch/.test(cls || "") ? " hall__acts--many" : "");
       box.innerHTML = options.map((o, i) => `<button type="button" data-i="${i}" style="--d:${i * 70}ms">${mark(esc(o))}</button>`).join("");
+      const sy = $("hallSay"); if (sy.scrollHeight > sy.clientHeight + 1) sy.scrollTop = sy.scrollHeight;   // 17.12: варіанти забрали місце в тексту — кінець питання лишаємо на виду
       const t0 = performance.now();                 // захист від випадкового «подвійного» тапу
       box.onclick = (e) => { const b = e.target.closest("button[data-i]"); if (!b || performance.now() - t0 < 450) return; box.onclick = null; closeResolve = null;
         const A = API(); if (A.FX) A.FX.buzz("light"); box.innerHTML = ""; res(+b.dataset.i); };

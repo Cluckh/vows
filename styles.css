@@ -2546,6 +2546,12 @@ i.act{font-style:italic;color:var(--ash);font-family:var(--f-serif)}
 .hall__say{overflow-y:auto;max-height:34vh;max-height:34dvh;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .hall--long{--box-res:min(600px,66vh);--box-res:min(600px,66dvh)}
 .hall--long .hall__say{font-size:16px;line-height:1.45;max-height:48vh;max-height:48dvh}
+/* 17.12.2026 (власник: «не влазять варіанти відповіді і прокрутити не можна»): варіанти не стискаються й не ховаються за рамкою —
+   місце віддає спершу портрет (стискається до 96px), далі текст (він прокручується); довгий список (архів) гортається сам, у межах 46% екрана */
+.hall__fig{flex:0 50 auto;min-height:96px}
+.hall__say{flex:0 1 auto;min-height:2.9em}
+.hall__acts{flex:0 0 auto;max-height:46vh;max-height:46dvh;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.hall__acts--arch{flex-shrink:1;min-height:120px}
 /* 4.12.2026: сцена з картиною на весь фон — портрет мовця кружечком над іменем (сам портрет у сцені схований) */
 .hall__ava{display:block;width:64px;height:64px;margin:0 auto 6px;border-radius:50%;object-fit:cover;object-position:50% 18%;border:1.5px solid var(--gold-2);box-shadow:0 0 0 3px rgba(3,5,11,.65),0 8px 24px rgba(0,0,0,.6)}
 /* 7.12.2026: версія збірки внизу Сховища (замочок) */

@@ -269,7 +269,9 @@ window.ORDO_START = function () {
        вібрація лишається на нерухомих кнопках: вкладки, кнопки під табло, вікна
        підтвердження, ревю «Виконав / Не виконав». */
     const SCROLLS = "#oaths, #goalsBody, #statsBody, #dayBody, .sheet, #riteEntry, .kc, .hall__acts--list";     // 1.12: список варіантів у діалозі — прокручується (накладки не перехоплюють дотик)
-    const skip = (el) => /^(INPUT|TEXTAREA|SELECT|LABEL)$/.test(el.tagName) || el.classList.contains("hx-ovl") || !!el.closest(SCROLLS);
+    /* 17.12.2026: кнопка форми (submit) — без накладки: клік по перемикачу перемикає перемикач, а форму не відправляє
+       (на iPhone «звірити» банкрол і «зберегти» готівку в Трюмі просто не реагували) */
+    const skip = (el) => /^(INPUT|TEXTAREA|SELECT|LABEL)$/.test(el.tagName) || el.classList.contains("hx-ovl") || !!el.closest(SCROLLS) || (el.tagName === "BUTTON" && el.form && el.type === "submit");
     function dress(el) {
       if (skip(el) || el.querySelector(":scope > .hx-ovl")) return;
       if (getComputedStyle(el).position === "static") el.style.position = "relative";
@@ -1023,8 +1025,16 @@ window.ORDO_START = function () {
   const libLink = () => { const R = window.ORDO_ARM; if (!R || !R.counts) return ""; const c = R.counts();
     return `<button type="button" class="lb-open" data-lib><svg><use href="#i-books"/></svg><span><b>Бібліотека</b><em>книжок прочитано ${c.books} · ігор пройдено ${c.games}</em></span><i>›</i></button>`; };
   const tzHTML = (place) => (window.ORDO_DAY && window.ORDO_DAY.teaserHTML ? window.ORDO_DAY.teaserHTML(place) : "");
+  /* 17.12.2026: Трюм перемальовується від банку, Binance, кроків, синку — під пальцями це ховало поле разом із клавіатурою й набраним числом.
+     Поки в Трюмі фокус у полі вводу — перемальовування чекає, доки поле не відпустять */
+  let trWait = false;
   function renderTreasury() {
     const box = $("treasuryBody"); if (!box) return;
+    const fa = document.activeElement;
+    if (fa && fa !== box && box.contains(fa) && /^(INPUT|TEXTAREA|SELECT)$/.test(fa.tagName) && !/^(radio|checkbox)$/.test(fa.type)) {
+      if (!trWait) { trWait = true; fa.addEventListener("blur", () => setTimeout(() => { trWait = false; renderTreasury(); }, 250), { once: true }); }
+      return;
+    }
     box.innerHTML = tzHTML("treasury") + (window.ORDO_GOLD ? window.ORDO_GOLD.html() : "") + (window.ORDO_TREASURY ? window.ORDO_TREASURY.statsHTML() : "") + mechHTML();
   }
   /* 3.12.2026: довідник механік корабля — внизу Трюму, згорнутий (тап по заголовку) */

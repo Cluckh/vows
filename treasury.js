@@ -303,30 +303,98 @@
     const dyn = wkK ? `<span>за тиждень ${dl(X.total - N[wkK])}</span>` : ks.length > 1 && ks[0] < today() ? `<span>з ${+ks[0].slice(8)} ${MG[+ks[0].slice(5, 7) - 1]} ${dl(X.total - N[ks[0]])}</span>` : "";
     const pts = ks.slice(-30).map((k) => ({ k, v: N[k], past: false }));
     const row = (r) => `<li class="nw-r${r.g === "cash" ? " nw-r--cash" : ""}"${r.id ? ` data-cash="${r.id}"` : ""}><span>${esc(r.n)}${r.c != null ? ` <em>${r.approx ? "≈ " : ""}${nat(r)}</em>` : ""}</span><b>${eu(r.e)}</b></li>`;
-    const C = X.cash, val = (id) => C[id] && C[id].v != null ? String(C[id].v / 100).replace(".", ",") : "";
+    const C = X.cash;
     const lastCash = Math.max(0, ...CASH.map((x) => (C[x.id] && C[x.id].at) || 0));
-    const form = `<details class="nw-edit"><summary>оновити готівку й Приват</summary><form data-cashfix>${CASH.map((x) => `<label><span>${x.n}, ${CUR[x.cur]}</span><input name="${x.id}" inputmode="decimal" autocomplete="off" value="${val(x.id)}" placeholder="0"></label>`).join("")}<button type="submit">зберегти</button></form></details>`;
+    const form = opFormHTML(C);
     return `<div class="tr-jar tr-nw"><div class="tr-jar__h"><span>усі рахунки разом · у євро</span><b>чистий капітал</b><strong>${eu(X.total)}</strong></div>
       ${bar}${dyn ? `<div class="tr-row">${dyn}</div>` : ""}${pts.length > 2 ? sparkSVG(pts).replace("tr-roll__sp", "tr-roll__sp nw-sp") : ""}
       <ul class="nw-list">${X.rows.slice().sort((a, b) => b.e - a.e).map(row).join("")}</ul>
       ${form}
       <p class="tr-at">курс монобанку: ${X.eur.toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ₴/€ · ${X.usd.toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ₴/$${lastCash ? ` · готівку оновлено ${new Date(lastCash).toLocaleDateString("uk-UA", { day: "numeric", month: "long" })}` : ""} · кредити Ордену не рахуються, доки не виведені</p></div>`;
   }
-  /* тап по рядку готівки — одразу до поля */
-  document.addEventListener("click", (e) => {
-    const r = e.target.closest && e.target.closest("[data-cash]"); if (!r) return;
-    const box = r.closest(".tr-nw"), d = box && box.querySelector(".nw-edit"); if (!d) return;
-    d.open = true; const i = d.querySelector(`input[name="${r.dataset.cash}"]`); if (i) { i.focus(); i.select(); }
-  });
-  document.addEventListener("submit", (e) => {
-    const f = e.target.closest && e.target.closest("[data-cashfix]"); if (!f) return;
-    e.preventDefault();
-    const L = LS.get("ordo.fin", {}) || {}, C = L.cash = L.cash || {}, now = Date.now(); let n = 0;
-    CASH.forEach((x) => { const raw = String(f[x.id].value || "").replace(/\s/g, "").replace(",", "."); if (raw === "") return;
-      const v = Math.round(parseFloat(raw) * 100); if (!isFinite(v) || v < 0) return;
-      if (!C[x.id] || C[x.id].v !== v) { C[x.id] = { v, at: now }; n++; } });
-    if (n) LS.set("ordo.fin", L);
+  /* ------------------------------------------------------------ ручні операції (17.12.2026, Андрій: «ручне внесення не працює на айфоні:
+     поля криво, кнопки не реагують — щоб нормально вносити і з компа, і з телефона»). Було: три поля балансу в рядок (на телефоні вилазили
+     за картку) і кнопка, яку на iPhone перекривав перемикач вібрації (app.js hapticOverlays — тепер кнопки форм без накладки).
+     Тепер операція: надійшло / витратив / новий залишок → рахунок → сума (+ за що). Баланс — як і раніше ordo.fin.cash[рахунок] = { v, at };
+     кожна операція — ordo.fin.ops[id] = { acc, k: in|out|set, v: зміна (копійки/центи, ±), prev, bal, n, day, at, by } (by: app | claude),
+     скасована — x: мітка часу (баланс повертається на −v). Той самий запис робить конектор Claude (tools/life-ops.mjs treasuryOp). */
+  const OPK = { in: "+ надійшло", out: "− витратив", set: "= залишок" };
+  const UI = { open: false, k: "in", acc: "privat", armX: "" };                 // переживає перемальовування Трюму
+  const numIn = (raw) => {
+    let t = String(raw || "").replace(/[\s\u00a0\u202f']/g, "").replace(/^[+−-]/, "");
+    if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");            // 9.000 — тисячі
+    t = t.replace(",", "."); if (!/^\d*\.?\d+$/.test(t)) return NaN;
+    return Math.round(parseFloat(t) * 100);
+  };
+  const cMoney = (c, cur, sign) => `${sign ? (c > 0 ? "+" : c < 0 ? "−" : "") : c < 0 ? "−" : ""}${(Math.abs(c) / 100).toLocaleString("uk-UA", { maximumFractionDigits: Math.abs(c) % 100 ? 2 : 0, minimumFractionDigits: Math.abs(c) % 100 ? 2 : 0 })} ${CUR[cur]}`;
+  const accOf = (id) => CASH.find((x) => x.id === id) || CASH[2];
+  const opsOf = () => Object.entries(((LS.get("ordo.fin", {}) || {}).ops) || {}).filter(([k, o]) => k !== "~" && o && o.acc).map(([id, o]) => Object.assign({ id }, o)).sort((a, b) => b.at - a.at);
+  function opFormHTML(C) {
+    const bal = (id) => (C[id] && +C[id].v) || 0, a = accOf(UI.acc);
+    const ops = opsOf().filter((o) => !o.x).slice(0, 5), dd = (o) => `${+o.day.slice(8)} ${MG[+o.day.slice(5, 7) - 1].slice(0, 4)}.`;
+    const list = ops.length ? `<ul class="nw-ops">${ops.map((o) => { const x = accOf(o.acc);
+      return `<li><span class="nw-ops__d">${dd(o)}</span><span class="nw-ops__t">${esc(x.n)}${x.id !== "privat" ? ` ${CUR[x.cur]}` : ""}${o.n ? ` <em>${esc(o.n)}</em>` : ""}${o.by === "claude" ? ` <i title="вніс Claude">◆</i>` : ""}</span><b class="${o.v >= 0 ? "pk-up" : "pk-down"}">${o.k === "set" ? "= " + cMoney(o.bal, x.cur) : cMoney(o.v, x.cur, true)}</b><button type="button" class="nw-ops__x${UI.armX === o.id ? " is-arm" : ""}" data-cashx="${esc(o.id)}" aria-label="скасувати">${UI.armX === o.id ? "скасувати?" : "✕"}</button></li>`; }).join("")}</ul>` : "";
+    return `<details class="nw-edit"${UI.open ? " open" : ""}><summary>внести операцію — готівка й Приват</summary>
+      <form class="nw-op" data-cashop novalidate autocomplete="off">
+        <div class="nw-seg nw-seg--k">${Object.entries(OPK).map(([k, t]) => `<label><input type="radio" name="k" value="${k}"${UI.k === k ? " checked" : ""}><span>${t}</span></label>`).join("")}</div>
+        <div class="nw-seg nw-seg--acc">${CASH.map((x) => `<label><input type="radio" name="acc" value="${x.id}"${a.id === x.id ? " checked" : ""}><span>${esc(x.n)} ${CUR[x.cur]}<em>${cMoney(bal(x.id), x.cur)}</em></span></label>`).join("")}</div>
+        <div class="nw-op__row"><input name="v" type="text" inputmode="decimal" enterkeyhint="done" placeholder="сума, ${CUR[a.cur]}" aria-label="сума"><button type="submit">внести</button></div>
+        <input name="n" type="text" enterkeyhint="done" maxlength="80" placeholder="за що / звідки — необовʼязково" aria-label="опис">
+        <p class="nw-op__pv" data-cashpv></p>
+      </form>${list}</details>`;
+  }
+  /* підказка під формою: що станеться з рахунком — без перемальовування (поле не втрачає фокус) */
+  function opPreview(f) {
+    const pv = f.querySelector("[data-cashpv]"), a = accOf(f.acc.value), C = cashOf(), was = (C[a.id] && +C[a.id].v) || 0, v = numIn(f.v.value), k = f.k.value;
+    f.v.placeholder = `${k === "set" ? "залишок" : "сума"}, ${CUR[a.cur]}`;
+    if (!pv) return;
+    if (!isFinite(v)) { pv.textContent = f.v.value.trim() ? "сума — числом, напр. 9000 або 120,50" : ""; pv.classList.toggle("is-err", !!f.v.value.trim()); return; }
+    const now = k === "set" ? v : k === "in" ? was + v : was - v;
+    pv.classList.remove("is-err"); pv.textContent = `${a.n}${a.id !== "privat" ? " " + CUR[a.cur] : ""}: ${cMoney(was, a.cur)} → ${cMoney(now, a.cur)}`;
+  }
+  function opSave(f) {
+    const a = accOf(f.acc.value), k = OPK[f.k.value] ? f.k.value : "in", v = numIn(f.v.value);
+    if (!isFinite(v) || (v === 0 && k !== "set")) { const pv = f.querySelector("[data-cashpv]"); if (pv) { pv.textContent = "сума — числом, напр. 9000 або 120,50"; pv.classList.add("is-err"); } f.v.focus(); return; }
+    const L = LS.get("ordo.fin", {}) || {}, C = L.cash = L.cash || {}, O = L.ops = L.ops || {}, now = Date.now();
+    const prev = (C[a.id] && +C[a.id].v) || 0, bal = k === "set" ? v : k === "in" ? prev + v : prev - v;
+    C[a.id] = { v: bal, at: now };
+    O[now.toString(36) + Math.random().toString(36).slice(2, 5)] = { acc: a.id, k, v: bal - prev, prev, bal, n: String(f.n.value || "").trim().slice(0, 80) || undefined, day: today(), at: now, by: "app" };
+    LS.set("ordo.fin", L);
+    Object.assign(UI, { open: true, k, acc: a.id, armX: "" });
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     const A = API(); if (A.renderTreasury) A.renderTreasury(); if (A.FX) A.FX.buzz("light");
+  }
+  function opCancel(id) {
+    const L = LS.get("ordo.fin", {}) || {}, O = L.ops || {}, o = O[id]; if (!o || o.x) return;
+    const C = L.cash = L.cash || {}, cur = (C[o.acc] && +C[o.acc].v) || 0;
+    C[o.acc] = { v: cur - (+o.v || 0), at: Date.now() }; o.x = Date.now();
+    LS.set("ordo.fin", L);
+  }
+  document.addEventListener("submit", (e) => {
+    const f = e.target.closest && e.target.closest("[data-cashop]"); if (!f) return;
+    e.preventDefault(); opSave(f);
+  });
+  document.addEventListener("input", (e) => { const f = e.target.closest && e.target.closest("[data-cashop]"); if (f) opPreview(f); });
+  document.addEventListener("change", (e) => {
+    const f = e.target.closest && e.target.closest("[data-cashop]"); if (!f) return;
+    if (e.target.name === "k") UI.k = e.target.value;
+    if (e.target.name === "acc") UI.acc = e.target.value;
+    opPreview(f);
+  });
+  document.addEventListener("toggle", (e) => { if (e.target.classList && e.target.classList.contains("nw-edit")) UI.open = e.target.open; }, true);
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest && e.target.closest("[data-cashx], [data-cash]"); if (!t) return;
+    const A = API();
+    if (t.dataset.cashx) {                                                  // ✕ → «скасувати?» → скасовано (баланс назад)
+      e.preventDefault();
+      if (UI.armX !== t.dataset.cashx) { UI.armX = t.dataset.cashx; t.classList.add("is-arm"); t.textContent = "скасувати?"; return; }
+      opCancel(t.dataset.cashx); UI.armX = ""; if (A.renderTreasury) A.renderTreasury(); if (A.FX) A.FX.buzz("light"); return;
+    }
+    /* тап по рядку готівки / Привату — форма вже з цим рахунком, курсор у сумі */
+    const box = t.closest(".tr-nw"), d = box && box.querySelector(".nw-edit"); if (!d) return;
+    d.open = true; UI.open = true; UI.acc = t.dataset.cash;
+    const f = d.querySelector("[data-cashop]"), r = f && f.querySelector(`input[name="acc"][value="${t.dataset.cash}"]`); if (r) r.checked = true;
+    if (f) { opPreview(f); f.v.focus(); }
   });
 
   /* звірка: справжній баланс → нова точка відліку; різниця з порахованим — поправка (те, чого HM3 не бачить) */

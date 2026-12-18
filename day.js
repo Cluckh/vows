@@ -77,7 +77,7 @@
   /* rep: { f: none|day|wd|we|week|month|year, n: кожні n, days: [1..7] } */
   /* версії справи: зміна числа, розкладу, типу чи складності діє з дня зміни — минулі дні оцінюються за тим, що діяло тоді.
      t.vers = [{ until: "РРРР-ММ-ДД", snap: { … } }] за зростанням until: snap — налаштування, що діяли по until включно */
-  const VKEYS = ["type", "target", "unit", "step", "rep", "diff", "src", "app", "bank", "gym"];
+  const VKEYS = ["type", "target", "unit", "step", "rep", "diff", "src", "app", "bank", "gym", "rarAt", "rarPrev"];     // 18.12: rarAt/rarPrev — у зліпку, щоб друга зміна рідкості не переоцінювала минулі дні
   function ver(t, k) { const V = t && t.vers; let o = t; if (V && V.length && k) { const v = V.find((x) => k <= x.until); if (v) o = Object.assign({}, t, v.snap); } return lohCut(o, k); }
   /* Тривожний протокол (S.loh[день]): число справи — половина (крок 500 / 5 / 1), час у програмі — половина хвилин; рахується лише повне нове число.
      Протоколів не торкається. lohFrom — що було, для позначки ✋ */
@@ -178,7 +178,7 @@
   const APPN = { reading: "читання", youtube: "YouTube", reddit: "Reddit", duolingo: "Duolingo" }, appName = (n) => APPN[n] || n;
   const appOf = (t) => t.app || { n: "duolingo", min: DUO_MIN, lim: false };
   /* квест рахується сам (без «+»): бюджет, програма, або одиниця з автоматичних джерел */
-  const qAuto = (q) => q.type === "budget" || !!q.app || !!q.weight || /^bb$|^плюсових днів$|^днів без довгих сесій$|^днів зі стоп-лосом$|^сесій$|^днів клятви$|^днів присяги$/i.test((q.unit || "").trim()) || /вірн|сповід|доповід|вечор|ранк|тренуван|кардіо|(^|[^а-яіїєґ])зал|крок|^роздач$|по голоду|без перебор|сторін/i.test((q.unit || "").trim());
+  const qAuto = (q) => q.type === "budget" || !!q.app || !!q.weight || !!q.bn || !!(q.lift && q.lift.ex) || /^bb$|^плюсових днів$|^днів без довгих сесій$|^днів зі стоп-лосом$|^сесій$|^днів клятви$|^днів присяги$/i.test((q.unit || "").trim()) || /вірн|сповід|доповід|вечор|ранк|тренуван|кардіо|(^|[^а-яіїєґ])зал|крок|^роздач$|по голоду|без перебор|сторін/i.test((q.unit || "").trim());
   const appTracked = (n) => { for (let k = add(today(), -30); k <= today(); k = add(k, 1)) { const h = hDay(k) || {}; if ((h.apps && h.apps[n]) || (n === "duolingo" && h.duo && h.duo.min)) return true; } return false; };
   /* ручна правка з Екранного часу — сильніша за підрахунок подій: iOS не каже, коли екран заблоковано.
      З 14.12.2026 — S.hFix[день].apps[програма] = хв (див. syncHL); S.appFix (до 14.12, один запис у базі) — читається як було */
@@ -368,7 +368,7 @@
       sum = Math.max(0, sum - q.skip);
       if (fresh && q.skip) { ch = true; if (sum < (q.cur || 0)) { q.cur = sum; q.at = Date.now(); } }      // 16.12: перший перерахунок ланки — знімаємо кроки, які вже забрала попередня
       if (fx && sum < (q.cur || 0)) { q.cur = sum; q.at = Date.now(); ch = true; }      // правка вниз — і місія вниз (виконана лишається виконаною)
-      if (sum > (q.cur || 0)) { q.cur = sum; q.at = Date.now(); ch = true; if (q.target && q.cur >= q.target) { q.st = "done"; q.end = today(); q.endSteps = (hDay(today()) || {}).steps || 0; pendingDone.push(q); } }
+      if (sum > (q.cur || 0)) { q.cur = sum; q.at = Date.now(); ch = true; if (q.target && q.cur >= q.target) { q.st = "done"; q.end = today(); q.endSteps = q.until && q.until < today() ? 0 : (hDay(today()) || {}).steps || 0; pendingDone.push(q); } }
     });
     if (ch) { saveQ(); const before = totalXP(); settle(); if (totalXP() > before) toast(`<b>+${totalXP() - before}</b> досвіду`); }
   }
@@ -379,6 +379,7 @@
     const pid = String(q.pid || ""); if (!/>\d+$/.test(pid) || !q.from) return 0;
     const pp = pid.replace(/>\d+$/, ""), prev = Q.list.filter((x) => x.pid === pp && x.st === "done" && x.end === q.from && /крок/i.test(x.unit || "")).pop();
     if (!prev || !prev.from) return 0;
+    if (prev.until && prev.end > prev.until) return 0;                                      // 18.12: закрилась уже після строку (дані доїхали вранці) — день старту вона не рахувала
     if (prev.endSteps != null) return prev.endSteps;                                       // кроки дня на мить закриття (з 16.12)
     let before = 0; for (let k = prev.from; k < prev.end; k = add(k, 1)) before += (hDay(k) || {}).steps || 0;
     return Math.max(0, (prev.cur || 0) - before);
@@ -942,8 +943,12 @@
     });
     if (A.streak) vows.forEach((v) => {
       const st = starts[v.id] || v.start, n = A.streak(v);
+      /* 18.12.2026: у протоколах з вікнами віха настає пізніше на кількість заморожених днів — раніше запис датувався add(start, m)
+         (на кілька днів раніше, іноді в уже закритий місяць), і місія за віху в день досягнення не спрацьовувала. Віхи до 18.12 — як були */
+      const reach = (m) => { const d0 = add(st, m); if (!v.window) return d0; const L = LS.get("ordo.log", []).filter((e) => e.k === "mark" && e.v === v.id && e.d >= st).map((e) => e.d);
+        let d = d0; for (let i = 0; i < 400; i++) { const fr = new Set(L.filter((x) => x < d)).size; if (diff(st, d) - fr >= m) break; d = add(d, 1); } return d0 < "2026-12-18" ? d0 : d; };
       (D().MILESTONES || Object.keys(MS_XP).map(Number)).forEach((m) => {
-        const when = add(st, m);
+        const when = n >= m ? reach(m) : add(st, m);
         if (n >= m && when >= XP_START_DAY) X.e[`vm:${v.id}:${m}:${st}`] = { d: when, xp: MS_XP[m] || Math.round(m * 2.5), src: "vow", why: `${v.name}: ${m} днів` };
       });
     });
@@ -1429,8 +1434,26 @@
     }
     return { n, bust, wait };
   }
-  function autoCount() {
-    Q.list.forEach((q) => {
+  /* 18.12.2026: ланка ланцюжка, прийнята в день закриття попередньої з тією ж одиницею (роздачі, хвилини, сторінки, зали, доповіді…),
+     не рахує вдруге зроблене до прийняття: q.skip0 — її власний підрахунок за сьогодні на мить прийняття (кроки — окремо, chainSkip) */
+  const SKIP_NO = /крок|присяг|клятв/i;
+  function chainBase(q) {
+    const pid = String(q.pid || ""); if (!/>\d+$/.test(pid) || q.type !== "count" || !q.unit || SKIP_NO.test(q.unit) || q.bn || q.lift || q.weight || q.from !== today()) return 0;
+    const pp = pid.replace(/>\d+$/, ""), u = q.unit.trim().toLowerCase();
+    const prev = Q.list.filter((x) => x.pid === pp && x.st === "done" && x.end === q.from && !(x.until && x.end > x.until) && String(x.unit || "").trim().toLowerCase() === u).pop();
+    if (!prev) return 0;
+    const c = Object.assign({}, q, { st: "active", cur: 0, target: Infinity, skip0: 0, until: today() }); autoCount([c]);
+    return c.cur || 0;
+  }
+  function autoCount(list) {
+    (list || Q.list).forEach((q) => {
+      if (q.st === "active" && q.skip0 > 0) {                    // ланка з базою: рахуємо копію й віднімаємо зроблене до прийняття
+        const c = Object.assign({}, q, { cur: 0, target: Infinity, skip0: 0 }); autoCount([c]);
+        if (c.st === "fail") { q.st = "fail"; q.end = c.end || today(); q.at = Date.now(); return; }
+        const n = Math.max(0, (c.cur || 0) - q.skip0);
+        if (n > (q.cur || 0)) { q.cur = n; q.at = Date.now(); if (q.target && n >= q.target) { q.st = "done"; q.end = today(); pendingDone.push(q); } }
+        return;
+      }
       /* Спортвідсік: «рекорд» — підхід із вагою не менше w і повторами не менше r у вправі ex (компенсація — вага не більше); кардіо — дні кардіо */
       if (q.st === "active" && q.lift && q.lift.ex) {
         const ARM = window.ORDO_ARM, hit = ARM && ARM.liftHit ? ARM.liftHit(q.lift, q.from, q.until < today() ? q.until : today()) : null;
@@ -1676,16 +1699,16 @@
        20.11: і тоді, коли видача прийшла вже після першого відкриття за день (писар пише о ~01:30, корабель відкрили о 00:30 — квест на сьогодні губився) */
     const dueOf = () => ((DROP && DROP.quests) || []).find((p) => p.offerOn && p.offerOn <= t0 && (!p.offerUntil || p.offerUntil >= t0) && !(p.flash && hmNow2() >= p.flash) && !Q.list.some((q) => q.pid === p.id && q.st !== "void"));
     if (again && trigReady() < 0) {
-      const late = !Q.list.some((q) => q.st === "offer") && dueOf();
+      const late = dueOf();                                     // 18.12: датована місія писаря — навіть коли вже висить інша пропозиція («Друга спроба» тощо)
       if (!late) return;
       const q = draw(late.rar, null, late.id); if (q) { Q.list.push(q); Q.clock[q.rar] = t0; saveQ(); }
       return;
     }
     Q.clock.roll = t0;
-    if (Q.list.some((q) => q.st === "offer")) { saveQ(); return; }
-    const since = (r) => Q.clock[r] ? diff(Q.clock[r], t0) : 99;
     const due = dueOf();
     if (due) { const q = draw(due.rar, null, due.id); if (q) { Q.list.push(q); Q.clock[q.rar] = t0; saveQ(); return; } }
+    if (Q.list.some((q) => q.st === "offer")) { saveQ(); return; }
+    const since = (r) => Q.clock[r] ? diff(Q.clock[r], t0) : 99;
 
     /* видно, що не встигаєш: минуло 60%+ строку, а зроблено менше ніж 60% від потрібного темпу — офіцер (через раз) пропонує
        полегшене доручення замість цього: мета 70%, той самий строк, зроблене зараховано, нагорода на рідкість нижча. Один раз на квест */
@@ -1810,6 +1833,7 @@
     if (i === 0) {
       const nxt = ((pool().find((p) => p.id === q.pid) || {}).tags || []).includes("return");          // «з наступних днів»: день зриву не рахується
       q.st = "active"; q.from = nxt ? add(today(), 1) : today(); q.until = q.flash ? q.from : untilFor(q.scope, q.from, q.days); q.at = Date.now();
+      if (!q.retry && !q.replaces) { const b = chainBase(q); if (b > 0) q.skip0 = b; }
       if (q.retry) { q.from = q.from0 || q.from; q.until = add(today(), 1); }          // друга спроба: зроблене рахується з початку, ще 2 дні
       if (q.replaces) {                                                               // полегшене: замінює важчий квест, той самий строк
         const o = Q.list.find((x) => x.id === q.replaces); if (o && o.st === "active") { o.st = "eased"; o.end = today(); o.at = Date.now(); }
@@ -1826,8 +1850,13 @@
     render();
     return h.isOpen();
   }
+  /* 18.12.2026: сцена виконаної місії не губиться — раніше пропозиція, показана перед нею, лишала залу відкритою, і doneScene мовчки
+     виходив (ланцюжок next не створювався, ap/прапорці не ставились); черга жила лише в памʼяті сесії (перезапуск, ніч, інший пристрій).
+     Тепер позначка q.dShown + «один показ» між пристроями, а невиказані виконані місії (з моменту цієї правки) повертаються в чергу. */
   async function doneScene(q) {
-    const h = H(); if (!h || h.isOpen()) return;
+    const h = H(); if (!h || q.dShown) return;
+    if (!(await claimOk("qdone:" + q.id))) { q.dShown = 1; saveQ(); return; }
+    q.dShown = 1; saveQ();
     const L = (D().DAY || {}).quest || {};
     h.stage(q.giver, { glow: glowOf(q.rar) });
     await h.say(q.done || pick(L.done && L.done[q.rar]) || "Місію виконано. Корабель це пам'ятає.");
@@ -1904,6 +1933,7 @@
       dailyRoll();
       /* пропозицію, яку просто зараз показує інший пристрій (shDev, останні 10 хв), тут не відкриваємо — відповідь прийде звідти */
       for (const q of Q.list.filter((x) => x.st === "offer" && !(x.shDev && x.shDev !== MY_DEV && Date.now() - (x.shAt || 0) < 10 * 60e3))) { if (held()) return later(); if (!(await offerScene(q))) break; }
+      Q.list.forEach((q) => { if (q.st === "done" && !q.dShown && (q.at || 0) >= DS_FROM && !pendingDone.includes(q)) pendingDone.push(q); });
       while (pendingDone.length) { const q = pendingDone.shift(); await doneScene(q); }
       if (held()) return later();
       if (!(await eventScene())) return;
@@ -1919,6 +1949,7 @@
   }
   let pendingUp = null;
   const pendingDone = [], pendingBroke = [];
+  const DS_FROM = Date.parse("2026-12-18T03:30:00+02:00");          // виконані раніше вже мали свій шанс на сцену — не повторюємо
 
   /* ============================================================ ВІДГУК ====== */
   function toast(html, cls) {
@@ -2142,7 +2173,7 @@
     const t0 = today(), hm2 = hmNow2();
     return allMoments().filter((m) => m && m.id && Array.isArray(m.n) && m.n.length && (m.at || "open") === at && !(S.mom && S.mom[m.id])
       && (!m.on || m.on <= t0) && t0 <= (m.until || m.on || add(dropDay() || t0, 2))
-      && (!m.from || hm2 >= m.from) && (!m.to || hm2 <= m.to) && momentIf(m.if))
+      && (!m.from || (m.fromFirst && m.on && t0 > m.on) || hm2 >= m.from) && (!m.to || hm2 <= m.to) && momentIf(m.if))      // fromFirst (18.12): час «з» — лише в перший день, далі — з ранку
       .sort((a, b) => RANK[rarOk(b.rar)] - RANK[rarOk(a.rar)]);
   }
   /* усе, що офіцер сказав, лишається в його архіві — «Що ти мені казав» (у меню виклику, у Командора — серед інструментів, у картці персонажа) */
@@ -2400,7 +2431,8 @@
   function earlyDone(id, k) {
     const t = S.tasks[id], t0 = today(), r = rec(k, id), before = totalXP(); if (!t || k <= t0) return;
     if (r && (r.st === "done" || (r.st === "moved" && r.early))) {                    // скасувати «наперед»
-      if (r.st === "moved") { setRec(t0, id, { from: null, st: null }); }
+      if (r.st === "moved") { if (r.to && r.to !== t0) return;      // 18.12: зроблено наперед іншого дня — той день уже закрито, не скасовуємо (інакше подвійний залік)
+        setRec(t0, id, { from: null, st: null }); }
       setRec(k, id, { st: null, to: null, early: null }); buzz("light"); after(before); return;
     }
     if (items(t0).some((x) => x.t.id === id)) setRec(k, id, { st: "done", early: t0 });
@@ -2524,8 +2556,8 @@
         else h += st === "done" || st === "fix" ? `<button type="button" class="btn btn--line" data-ds="undo">Зняти відмітку</button>` : `<button type="button" class="btn btn--gold" data-ds="done">Виконано</button>`;
         h += `<button type="button" class="btn btn--line" data-ds="fixq">З поправкою</button></div>`;
       } else {
-        const early = r && (r.early || (r.st === "moved" && r.early));
-        h += `<div class="dy-acts"><button type="button" class="btn ${early ? "btn--line" : "btn--gold"}" data-ds="early">${early ? "Скасувати «наперед»" : "Зробити наперед"}</button></div>
+        const early = r && (r.early || (r.st === "moved" && r.early)), locked = early && r.st === "moved" && r.to && r.to !== today();
+        h += locked ? `<p class="dy-note">Зроблено наперед ${human(r.to)} — той день уже зараховано.</p>` : `<div class="dy-acts"><button type="button" class="btn ${early ? "btn--line" : "btn--gold"}" data-ds="early">${early ? "Скасувати «наперед»" : "Зробити наперед"}</button></div>
           ${early ? "" : `<p class="dy-note">${items(today()).some((x) => x.t.id === t.id) ? "Сьогодні ця ціль теж є — цей день позначиться виконаним наперед." : "Ціль переїде на сьогодні виконаною — і одразу зарахується, зокрема в привʼязаних цілях місяця й року."}</p>`}`;
       }
       h += `<div class="dy-acts dy-acts--3"><button type="button" class="btn btn--ghost" data-ds="move">Перенести</button>
@@ -2957,7 +2989,7 @@
         d.vers = vers;
       }
       if (!old || rarOf(old) !== rarOf(d)) {                    // нова рідкість — з завтра, якщо вища (нижча — одразу); закон рідкості
-        const RK = { common: 0, rare: 1, legend: 2, myth: 3, sing: 4 }, prev = old ? rarOf(old) : (RK[rarOf(d)] <= 1 ? rarOf(d) : "rare");
+        const RK = { common: 0, rare: 1, legend: 2, myth: 3, sing: 4 }, prev = old ? effRar(old, today()) : (RK[rarOf(d)] <= 1 ? rarOf(d) : "rare");     // 18.12: від рідкості, що діє сьогодні (міфічна з завтра → легендарна не стає «нижчою» й не платить уже сьогодні)
         d.lawful = 1; if (RK[rarOf(d)] > RK[prev]) { d.rarPrev = prev; d.rarAt = add(today(), 1); } else { delete d.rarPrev; delete d.rarAt; }
       }
       S.tasks[nid] = Object.assign({}, d, { id: nid, mt: Date.now(), created: d.created || today() });
@@ -3340,7 +3372,7 @@
     const goals = (P) => P ? (P.items || []).map((it) => Object.assign({ t: it.t, type: it.type || "once", done: !!it.done, cur: it.cur, target: it.target, rar: it.rar || "rare" }, it.lost ? { lost: it.lost } : {}, it.note ? { note: it.note } : {}, it.src ? { src: it.src } : {})) : [];
     /* 30.11.2026: писарю — і наступний період (цілі, виставлені наперед), і сюжет: етап, сюжетні місії, що пілот уже дізнався про екіпаж */
     const nm = (() => { const d = new Date(+t0.slice(0, 4), +t0.slice(5, 7), 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; })(), ny = String(+yk + 1);
-    const SY = window.ORDO_STORY, story = (() => { try { const p = SY && SY.period ? SY.period() : null, St = D().STORY || {}, g0 = p && (St.gates || []).find((x) => x.period === p.id), g = g0 && SY.gate ? SY.gate(g0.id) : null;
+    const SY = window.ORDO_STORY, story = (() => { try { const p = SY && SY.period ? SY.period() : null, g = p && SY.gateOf ? SY.gateOf(p) : null;
       return p ? { period: { id: p.id, t: p.t, from: p.from, to: p.to }, stops: (p.stops || []).map((x) => ({ d: x.d, t: x.t })), launched: SY.launched ? !!SY.launched() : null,
         gate: g ? { id: g.id, t: g.t, need: g.need, done: g.done, passed: g.passed, from: g.from, to: g.to, left: g.left, items: g.items.map((x) => ({ t: x.t, k: x.k, n: x.n, v: Math.round(x.v || 0), ok: x.ok })) } : null,
         scenesSeen: ((St.scenes || []).filter((m) => S.mom && S.mom[m.id]).map((m) => m.id)) } : null; } catch (e) { return null; } })();
@@ -3507,7 +3539,7 @@
   }
   function shown() { settle(); render(); setTimeout(scenes, 700); }
 
-  window.ORDO_DAY = { init, health: () => HL, hFix: (k, m) => hFixOf(k, m), arcs, cond: (c) => momentIf(c), writerState: () => writerState(), trainDays, orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, moveInfo: () => moveIdx(), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, openJournal, periodSteps, periodHands, periodMind, pokerDays: () => (PK && PK.days) || {}, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, boardSig, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
+  window.ORDO_DAY = { init, rarAt: (id, k) => { const t = S.tasks[id]; return t ? effRar(ver(t, k), k) : null; }, health: () => HL, hFix: (k, m) => hFixOf(k, m), arcs, cond: (c) => momentIf(c), writerState: () => writerState(), trainDays, orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, moveInfo: () => moveIdx(), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, openJournal, periodSteps, periodHands, periodMind, pokerDays: () => (PK && PK.days) || {}, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, boardSig, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
     nextGym: (from) => nextMarked(from, (t) => isGym(t) && !CARDIO_RE.test(t.t || "")), nextCardio: (from) => nextMarked(from, (t) => CARDIO_RE.test(t.t || "")),
     rwAt: () => (X && X.rw && X.rw[RW_DAY]) || 0, rwAt2: () => (X && X.rw && X.rw[RW_DAY + ":2"]) || 0, purge, sleepMin: (k) => { const h = hDay(k) || {}; return h.sleepMin || (S.sleep[k] && S.sleep[k].min) || null; }, ranks: () => RANKS, openChron: (L) => { const c = chapterOf(L) || (D().CHRONICLE || [])[0]; if (c) openSheet("chron", c.n); }, trainDays, gymOpen, sessions, roughNight, nightKind: (k) => (S.night[k] || {}).kind || null, isFullDay: (k) => perfect(k),
     books: () => BK, bookStart: (t, pages, art) => { const nid = "b" + uid(); BK.list[nid] = { id: nid, t, pages: pages || null, from: 0, start: today(), mt: Date.now(), art: art || null }; BK.cur = nid; BK.curAt = Date.now(); saveBK(); render(); return nid; },

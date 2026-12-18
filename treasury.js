@@ -626,7 +626,7 @@
     if (d) { Object.keys(d.by).filter((m) => m >= m0 && d.by[m].n > 1).forEach((m) => ask.push({ id: `fr:dca2:${m}`, k: "dca2", o: { m: ML[+m.slice(5) - 1], n: d.by[m].n } }));
       if (d.sold && d.sold >= F.since) ask.push({ id: `fr:sell:${d.sold}`, k: "sell", o: { d: fmtD(d.sold) } }); }
     if (X.over && X.cap) ask.push({ id: `fr:cap:${mk}`, k: "cap", o: { pct: `${(X.cap.share * 100).toLocaleString("uk-UA", { maximumFractionDigits: 1 })} %` } });
-    if (o) Object.keys(o.months).filter((m) => m >= m0 && m < mk && !o.months[m].ok).forEach((m) => ask.push({ id: `fr:ovdp:${m}`, k: "ovdp", o: { m: ML[+m.slice(5) - 1], sum: `${o.months[m].d < 0 ? "−" : ""}${Math.round(Math.abs(o.months[m].d) / 100).toLocaleString("uk-UA")} €` } }));
+    if (o) Object.keys(o.months).filter((m) => m >= m0 && m < mk && o.months[m].full && !o.months[m].ok).forEach((m) => ask.push({ id: `fr:ovdp:${m}`, k: "ovdp", o: { m: ML[+m.slice(5) - 1], sum: `${o.months[m].d < 0 ? "−" : ""}${Math.round(Math.abs(o.months[m].d) / 100).toLocaleString("uk-UA")} €` } }));
     return { hard: hard.filter((x) => !W.seen[x.id]), ask: ask.filter((x) => !W.seen[x.id] || W.seen[x.id] === "later") };
   }
   /* жорсткі — без питання: зрив «Контролю ризику» тим днем (якщо того дня зриву ще нема), Хіро пояснює */

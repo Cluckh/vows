@@ -3,7 +3,7 @@
    анімована заставка на початку етапу (раз на етап, один показ на всі пристрої через claim бази).
    Вміст — window.ORDO_DATA.STORY (content/data.js у приватному сховищі). */
 (() => {
-  const D = () => window.ORDO_DATA || {}, S = () => D().STORY || null, DY = () => window.ORDO_DAY || {};
+  const D = () => window.ORDO_DATA || {}, S0 = () => D().STORY || null, DY = () => window.ORDO_DAY || {};
   const p2 = (x) => String(x).padStart(2, "0"), keyOf = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
   const today = () => keyOf(new Date());
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -33,15 +33,41 @@
     } catch (e) {}
     return 0;
   }
-  function gate(id) {
-    const St = S(); if (!St) return null; const g = St.gates.find((x) => x.id === id); if (!g) return null;
+  function evalGate(g) {
     const items = g.items.map((it) => { const v = today() < g.from ? 0 : metric(g, it); return Object.assign({}, it, { v, ok: v >= it.n }); });
     const done = items.filter((x) => x.ok).length;
     return Object.assign({}, g, { items, done, passed: done >= g.need, open: today() >= g.from && today() <= g.to, over: today() > g.to, left: Math.max(0, days(today(), g.to)) });
   }
-  const gateOf = (p) => { const St = S(); const g = St && St.gates.find((x) => x.period === p.id); return g ? gate(g.id) : null; };
-  /* старт відбувся: передстартова умова виконана й настав день старту */
-  function launched() { const St = S(); if (!St) return false; const g = gate(St.gates[0].id); return !!(g && g.passed && today() >= St.start); }
+  /* 18.12.2026: умову етапу не виконано до кінця місяця — етап триває ще місяць, і ті самі сюжетні місії повторюються на цей місяць
+     (id «g-2026-12+1»; до двох повторів), а наступний етап починається пізніше й «наздоганяє» маршрут (його кінець не зсувається).
+     Раніше зсув чекав ручної правки дат у data.js, тож 1 січня застосунок показав би етап I і заставку навіть без старту. */
+  const nextMk = (m) => { const [y, mo] = m.split("-").map(Number); return mo === 12 ? `${y + 1}-01` : `${y}-${p2(mo + 1)}`; };
+  const lastDay = (m) => { const [y, mo] = m.split("-").map(Number); return `${m}-${p2(new Date(y, mo, 0).getDate())}`; };
+  let effK = "", effSrc = null, effV = null;
+  function S() {
+    const St = S0(); if (!St) return null; const k = today();
+    if (effV && effK === k && effSrc === St) return effV;
+    const periods = St.periods.map((p) => Object.assign({}, p)), gates = [];
+    St.gates.forEach((g0) => {
+      let g = g0; gates.push(g);
+      for (let n = 1; n <= 2 && k > g.to && !evalGate(g).passed; n++) {
+        const m = nextMk(g.month), ng = Object.assign({}, g0, { id: `${g0.id}+${n}`, month: m, from: `${m}-01`, to: lastDay(m), retry: n, base: g0.id });
+        const i = periods.findIndex((p) => p.id === g0.period); if (i < 0) break;
+        periods[i].to = ng.to; if (periods[i + 1]) periods[i + 1].from = nextKey(ng.to);
+        gates.push(ng); g = ng;
+      }
+    });
+    effK = k; effSrc = St; effV = Object.assign({}, St, { periods, gates }); return effV;
+  }
+  const nextKey = (k) => { const d = new Date(Date.parse(k + "T12:00:00") + 864e5); return keyOf(d); };
+  function gate(id) {
+    const St = S(); if (!St) return null; const g = St.gates.find((x) => x.id === id); if (!g) return null;
+    return evalGate(g);
+  }
+  /* сюжетні місії етапу: остання спроба, що вже почалась (інакше перша) */
+  const gateOf = (p) => { const St = S(); const gs = St ? St.gates.filter((x) => x.period === p.id) : []; const g = gs.filter((x) => x.from <= today()).pop() || gs[0]; return g ? gate(g.id) : null; };
+  /* старт відбувся: передстартова умова виконана (з першої спроби — 31.12, з повтору — в останній день його місяця) і настав день старту */
+  function launched() { const St = S(); if (!St) return false; const a = St.gates.filter((x) => x.period === St.gates[0].period).map((x) => gate(x.id)).find((g) => g && g.passed); return !!(a && today() >= a.to); }
 
   /* --- карта маршруту: SVG поверх арту --- */
   function mapSVG(p, anim) {         // координати віх — у відсотках карти (x, y: 0–100), однаково для телефона, ПК і заставки
@@ -60,7 +86,7 @@
   /* --- картка для «Курсу» (і коротка для «Доби») --- */
   function gateHTML(g) {
     if (!g) return "";
-    const state = g.passed ? (g.over || today() >= S().start ? "Старт підтверджено" : "Умову виконано — старт 31 грудня") : g.over ? "Не встигли — етап зсувається" : `${g.done} з ${g.need} · лишилось ${g.left} ${g.left === 1 ? "доба" : g.left < 5 ? "доби" : "діб"}`;
+    const state = g.passed ? (g.over || today() >= g.to ? (g.period === "p0" ? "Старт підтверджено" : "Курс підтверджено") : `Умову виконано — ${g.period === "p0" ? "старт" : "перехід"} ${human(g.to)}`) : g.over ? "Не встигли — етап зсувається" : `${g.done} з ${g.need} · лишилось ${g.left} ${g.left === 1 ? "доба" : g.left < 5 ? "доби" : "діб"}`;
     return `<div class="sty-gate${g.passed ? " is-ok" : ""}"><div class="sty-gate__h"><span class="sty-tag">СЮЖЕТ</span><b>${esc(g.t)}</b><em>${esc(state)}</em></div>
       <p class="sty-gate__sub">${esc(g.sub)}</p>
       <ul class="sty-gate__list">${g.items.map((it) => { const pct = Math.min(100, Math.round(100 * it.v / it.n)); const K = (D().KEEPERS || {})[it.who] || (it.who === "chronicler" ? D().CHRONICLER : null) || {};
@@ -84,8 +110,9 @@
         <ol>${a.parts.map((x, j) => `<li><button type="button" class="sty-arc__p rar-${esc(x.rar)}" data-arc-play="${esc(x.key)}">${x.art ? `<img src="${esc(x.art)}" alt="">` : ""}<span><i>${j + 1} · ${esc(dm(x.d))}${x.who ? " · " + esc(x.who) : ""}</i>${esc(x.title)}</span></button></li>`).join("")}</ol></details>`).join("")}</div>`;
   }
   function miniHTML() {
-    const p = period(), g = p && gateOf(p); if (!g || g.over) return "";
-    return `<button type="button" class="sty-mini${g.passed ? " is-ok" : ""}" data-sty-go="1"><span class="sty-tag">СЮЖЕТ</span><b>${esc(g.t)}</b><em>${g.done}/${g.need} місій · до старту ${Math.max(0, days(today(), S().start))} діб</em></button>`;
+    const p = period(), g = p && gateOf(p); if (!g || g.over || !g.open) return "";          // 18.12: місії наступного етапу — лише коли відкрились (не «0/3 · до старту 0 діб» у січні)
+    const n = Math.max(0, days(today(), g.to)), dw = n === 1 ? "доба" : n > 1 && n < 5 ? "доби" : "діб";
+    return `<button type="button" class="sty-mini${g.passed ? " is-ok" : ""}" data-sty-go="1"><span class="sty-tag">СЮЖЕТ</span><b>${esc(g.t)}</b><em>${g.done}/${g.need} місій · ${n ? `${p.id === "p0" ? "до старту" : "лишилось"} ${n} ${dw}` : "останній день"}</em></button>`;
   }
 
   /* --- анімована заставка етапу: раз на етап (спільно для всіх пристроїв) --- */
@@ -112,12 +139,14 @@
     const el = document.createElement("div"); el.className = "sty-view"; el.innerHTML = `<img src="${esc(a.dataset.styArt)}" alt="">`;
     el.addEventListener("click", () => { el.classList.remove("in"); setTimeout(() => el.remove(), 300); }); document.body.appendChild(el); requestAnimationFrame(() => el.classList.add("in")); });
   document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-sty-go]"); if (b) { const t = document.querySelector('[data-tab="goals"]'); if (t) t.click(); } });
-  window.ORDO_STORY = { period, gate, launched, cardHTML, miniHTML, intro, progress };
+  window.ORDO_STORY = { period, gate, gateOf, story: S, launched, cardHTML, miniHTML, intro, progress };
 })();
 /* заставка етапу: коли ранковий брифінг і сцени вже позаду (сторінка спокійна) */
 (() => { let n = 0; const t = setInterval(() => { n++; if (n > 300) return clearInterval(t);
   const intro = document.getElementById("intro"), calm = (!intro || intro.hasAttribute("hidden")) && !document.querySelector(".rite:not([hidden]), .sty-intro") && !(window.ORDO_HALL && window.ORDO_HALL.isOpen && window.ORDO_HALL.isOpen()) && !document.body.classList.contains("in-rite");
-  if (calm && window.ORDO_DATA && window.ORDO_DATA.STORY && window.ORDO_DAY && window.ORDO_STORY.onbDone && window.ORDO_STORY.onbDone()) { clearInterval(t); setTimeout(() => window.ORDO_STORY.intro(), 1500); } }, 2000); })();
+  /* 18.12: заставка етапу I — лише після сцени старту (інакше 1.01 вранці карта етапу випереджала сам старт) */
+  const S2 = window.ORDO_STORY, P = S2 && S2.period ? S2.period() : null, St = S2 && S2.story ? S2.story() : null, afterLaunch = !P || !St || St.periods.indexOf(P) !== 1 || !(window.ORDO_DAY && window.ORDO_DAY.cond) || window.ORDO_DAY.cond({ seen: "s2-st-1231-launch" }) || Date.now() > Date.parse("2027-01-04T00:00:00+02:00");
+  if (calm && afterLaunch && window.ORDO_DATA && window.ORDO_DATA.STORY && window.ORDO_DAY && window.ORDO_STORY.onbDone && window.ORDO_STORY.onbDone()) { clearInterval(t); setTimeout(() => window.ORDO_STORY.intro(), 1500); } }, 2000); })();
 /* 30.11.2026 (v2): ВСТУП нової епохи — як історія й туторіал у грі, раз (спільно для всіх пристроїв):
    брифінг (дата, етап, порада дня) → Оповідач → карта етапу → екіпаж по черзі (що змінилось) → лише тоді цілі на грудень (Командор). */
 (() => {

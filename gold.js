@@ -128,7 +128,9 @@
     if (!E) return 0;
     if (e.gold != null) return e.gold;                                          // ціль місяця / року — ціна вже в записі
     if (p === "t") {                                                             // справа дня: пропорційно досвіду (ланцюжок, «з поправкою», частково)
-      const t = S.tasks[id.split(":")[1]], r = ({ easy: "common", normal: "rare", hard: "legend" })[t && t.diff] || (t && E.task[t.diff] ? t.diff : "rare");
+      const t = S.tasks[id.split(":")[1]], DY = window.ORDO_DAY, k = e.d || id.split(":")[2];
+      /* 18.12: рідкість, що діяла того дня (зліпок версії + rarAt), а не нинішня — зміна рідкості не переписує минулі кредити */
+      const r = (t && DY && DY.rarAt && k && DY.rarAt(t.id, k)) || ({ easy: "common", normal: "rare", hard: "legend" })[t && t.diff] || (t && E.task[t.diff] ? t.diff : "rare");
       const [xp, g] = E.task[r]; return e.xp > 0 ? Math.max(1, Math.round(e.xp * g / xp)) : 0;
     }
     if (E.day[p]) return Math.round(E.day[p][1] * (e.mul || 1));          // ×0,5 у день Тривожний протокол, ×1,5 — Відродження                                           // ідеальний день, зал, доповідь, кроки, підйом

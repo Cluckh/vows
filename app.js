@@ -545,7 +545,7 @@ window.ORDO_START = function () {
     /* 30.11.2026: брифінг «Сталої» — щоранку етап подорожі: доба етапу й сюжетні місії */
     { const STY = window.ORDO_STORY, p = STY && STY.period ? STY.period() : null;
       if (p) { const dd = (a, b) => Math.round((Date.parse(b + "T12:00:00") - Date.parse(a + "T12:00:00")) / 864e5), t0 = todayKey(), from = p.id === "p0" ? "2026-12-01" : p.from;
-        const G = (window.ORDO_DATA.STORY.gates || []).find((g) => g.period === p.id), g = G && STY.gate ? STY.gate(G.id) : null, pre = t0 < from;
+        const g = STY.gateOf ? STY.gateOf(p) : null, pre = t0 < from;
         signs.push({ kicker: `Етап · ${p.t}`, num: pre ? dd(t0, from) : dd(from, t0) + 1, unit: pre ? "до початку підготовки" : `${p.id === "p0" ? "доба підготовки" : "доба етапу"} з ${dd(from, p.to) + 1}`,
           vow: g ? `сюжетні місії: ${g.done} з ${g.need}` : p.sub, text: p.sub }); } }
     D.VOWS.forEach((v) => {
@@ -819,6 +819,7 @@ window.ORDO_START = function () {
     if (W.perDay && n > W.perDay) return "breach-count";
     if (W.gap && sinceMark(v) < W.gap) return "breach-gap";
     if (ex && W.perDay) return "update";
+    if (ex) return "same";                                       // 18.12: друга відмітка того ж дня — вікно вдруге не витрачається
     return used >= W.limit ? "breach-limit" : "mark";
   }
   function renderMark() {
@@ -829,12 +830,13 @@ window.ORDO_START = function () {
     if (plan === "breach-count") txt = `Понад ${W.perDay} за день — це зрив. Стрік почнеться з нуля.`;
     else if (plan === "update") txt = `Сьогодні вже відмічено: <b>${ex.n}</b>. Онови кількість за день — вікно не витрачається вдруге.`;
     else if (plan === "breach-gap") { const k = sinceMark(v); txt = `Попередня відмітка — ${k} ${daysWord(k)} тому. Не частіше разу на ${W.gap === 7 ? "тиждень" : W.gap + " днів"}: ця відмітка — зрив, стрік з нуля.`; }
-    else if (plan === "breach-limit") txt = `Вікна ${MONTHS_LOC[new Date().getMonth()]} вичерпано (${W.limit} з ${W.limit}). Ця відмітка — зрив, стрік з нуля.`;
+    else if (plan === "same") txt = `Сьогодні вікно вже використано — день заморожено. Вдруге воно не витрачається.`;
+    else if (plan === "breach-limit") txt = `Вікна у ${MONTHS_LOC[new Date().getMonth()]} вичерпано (${W.limit} з ${W.limit}). Ця відмітка — зрив, стрік з нуля.`;
     else { const nx = (() => { if (!W.gap) return ""; const d = new Date(); d.setDate(d.getDate() + W.gap); return ` Наступне — не раніше <b>${fmtShort(d)}</b>: частіше ніж раз на ${W.gap === 7 ? "тиждень" : W.gap + " днів"} — уже зрив.`; })();
       txt = `Використати вікно? Лишиться <b>${W.limit - used - 1} з ${W.limit}</b>. День заморожується — стрік не згорає.${nx}`; }
     if (t) t.innerHTML = txt;
     const bad = plan.startsWith("breach");
-    if (yes) { yes.textContent = bad ? "Відмітити — зрив" : plan === "update" ? "Оновити" : "Відмітити"; yes.className = bad ? "btn btn--reset" : "btn btn--gold"; }
+    if (yes) { yes.textContent = bad ? "Відмітити — зрив" : plan === "update" ? "Оновити" : plan === "same" ? "Зрозуміло" : "Відмітити"; yes.className = bad ? "btn btn--reset" : "btn btn--gold"; }
     const row = $("mkCountRow");
     if (row) row.querySelectorAll("button").forEach((b) => b.classList.toggle("is-on", +b.dataset.n === markN));
   }
@@ -865,6 +867,7 @@ window.ORDO_START = function () {
   on("mkYes", "click", () => {
     const v = vowById(markVow); if (!v) return;
     const plan = markPlan(v, markN), t = todayKey();
+    if (plan === "same") { closeMark(); return; }
     if (plan === "update") { const ex = todayMark(v); ex.n = markN; ex.ts = Date.now(); saveLog(); }
     else if (plan === "mark") logPush({ k: "mark", v: v.id, d: t, n: v.window.perDay ? markN : undefined, w: windowsUsed(v) + 1 });
     else breach(v, plan === "breach-count" ? "count" : plan === "breach-gap" ? "gap" : "limit", v.window.perDay ? markN : undefined);
@@ -959,7 +962,7 @@ window.ORDO_START = function () {
       else {
         const v = vowById(e.v); nm = v ? v.name : e.v;
         if (e.k === "mark") { what = `вікно ${e.w || ""}${e.n ? ` · ${e.n}` : ""}`; cls = "w"; }
-        else if (e.k === "breach") { what = { manual: "зрив", limit: "зрив: понад ліміт", count: `зрив: ${e.n || ""} за день`, brm: "зрив: порушено BRM" }[e.why] + (e.prev ? ` · було ${e.prev}` : ""); cls = "b"; }
+        else if (e.k === "breach") { what = ({ manual: "зрив", limit: "зрив: понад ліміт", count: `зрив: ${e.n || ""} за день`, brm: "зрив: порушено BRM", gap: "зрив: частіше, ніж можна", "exile-contact": "зрив: контакт із Заглушеним" }[e.why] || "зрив") + (e.prev ? ` · було ${e.prev}` : ""); cls = "b"; }
         else if (e.k === "edit") { what = `старт → ${fmtKey(e.to)}`; cls = "e"; }
       }
       return `<li class="ev-${cls}"><span class="lg-d">${fmtKey(e.d)}</span><span class="lg-v">${esc(nm)}</span><span class="lg-w">${what}</span></li>`;
@@ -1119,7 +1122,7 @@ window.ORDO_START = function () {
     if (t === "count") return `<b>${fmtN(it.cur || 0)}</b> <em>/ ${fmtN(it.target)}</em>`;
     if (t === "measure") { const lv = lastVal(it); return lv ? `<b class="${msState(it) === "ok" ? "gs-ok" : "gs-off"}">${fmtN(lv.v)}</b> <em>${OPS[it.op]} ${fmtN(it.target)}</em>` : `<em>значень нема</em>`; }
     if (t === "stages") { const ps = it.parts || []; return `<b>${ps.filter(partDone).length}</b> <em>/ ${ps.length}</em>`; }
-    if (t === "vows") return `<b>${minVow(it)}</b> <em>/ ${fmtN(it.target)}</em>`;
+    if (t === "vows") return `<b>${vowGoalN(it)}</b> <em>/ ${fmtN(it.target)}</em>`;
     return `<em>ще ні</em>`;
   }
   function goalsMonthHTML(mk, N, isCur) {
@@ -1182,7 +1185,7 @@ window.ORDO_START = function () {
         <div class="st-vow__head"><svg><use href="#i-${v.icon}"/></svg><span class="st-vow__name">${v.name}</span>
           <span class="st-vow__nums"><em>рекорд</em> <b>${bestOf(v)}</b></span></div>
         <div class="st-year">${cells}</div>
-        <div class="st-vow__meta">${vClean} чистих ${pluralUk(vClean, ["день", "дні", "днів"])} · ${vBr} ${brWord(vBr)} за рік</div>
+        <div class="st-vow__meta">${vClean} ${pluralUk(vClean, ["чистий день", "чисті дні", "чистих днів"])} · ${vBr} ${brWord(vBr)} за рік</div>
       </div>`;
     }).join("");
     const bestAll = Math.max(0, ...D.VOWS.map((v) => bestOf(v)));
@@ -1279,6 +1282,24 @@ window.ORDO_START = function () {
   /* ціль «Протоколи»: it.vows — вибрані id; немає поля — рахуються всі */
   const vowsOf = (it) => { const ids = it && Array.isArray(it.vows) ? it.vows : null; const vs = ids ? D.VOWS.filter((v) => ids.includes(v.id)) : D.VOWS; return vs.length ? vs : D.VOWS; };
   const minVow = (it) => Math.min(...vowsOf(it).map((v) => streak(v)));
+  /* стрік на початок дня k (як streak() того дня): поточна серія, якщо почалась не пізніше k; інакше — серія, яку обірвав перший зрив після k */
+  function streakAt(v, k) {
+    const s = STARTS[v.id]; if (!s) return 0;
+    if (s <= k) { const fr = v.window ? new Set(LOG.filter((e) => e.k === "mark" && e.v === v.id && e.d >= s && e.d < k).map((e) => e.d)).size : 0; return Math.max(0, dayDiff(parseLocal(k), parseLocal(s)) - fr); }
+    const b = LOG.filter((e) => e.k === "breach" && e.v === v.id && e.d >= k && e.prev != null).sort((a, c) => (a.d < c.d ? -1 : 1))[0];
+    return b ? Math.max(0, b.prev - dayDiff(parseLocal(b.d), parseLocal(k))) : 0;
+  }
+  /* ціль «Протоколи» рахує лише дні серії в межах свого періоду (18.12.2026): ціль 2027 не закривається наперед давнім стріком,
+     а місяць, що минув, оцінюється на свій останній день, а не живим стріком у січні. Без key (старі виклики) — як було. */
+  const gKey = (it) => { for (const kind of ["m", "y"]) for (const k of Object.keys(G[kind] || {})) if ((G[kind][k].items || []).includes(it)) return k; return null; };
+  function vowGoalN(it, key) {
+    key = key || gKey(it);
+    if (!key) return minVow(it);
+    const [a, b] = periodOf(key), t = todayKey();
+    if (t < a) return 0;
+    const at = t > b ? keyOf(new Date(parseLocal(b).getTime() + 36 * 3600000)) : t;     // наступний після кінця день: серія «до кінця періоду»
+    return Math.min(dayDiff(parseLocal(at), parseLocal(a)), ...vowsOf(it).map((v) => streakAt(v, at)));
+  }
   const vowChips = (sel, attr) => `<div class="cmp__vows">${D.VOWS.map((v) => `<button type="button" ${attr}="${v.id}" class="${!sel || sel.includes(v.id) ? "is-on" : ""}"><svg><use href="#i-${v.icon}"/></svg>${v.name}</button>`).join("")}</div>`;
   /* перемкнути протокол у виборі: null — усі; false — не можна зняти останню */
   function toggleVow(sel, id) {
@@ -1313,20 +1334,20 @@ window.ORDO_START = function () {
     const n = parseNum(s);
     return n ? { type: "count", target: n } : { type: "once" };
   }
-  function complete(it) {
+  function complete(it, key) {
     if (it.lost) return false;                                   // провалена достроково — лишається невиконаною до ревю
     const t = tyOf(it);
     if (t === "once") return !!it.done;
     if (t === "count") return it.target > 0 && (it.cur || 0) >= it.target;
     if (t === "stages") return !!(it.parts && it.parts.length && it.parts.every(partDone));
-    if (t === "vows") return !!it.done || (it.target > 0 && minVow(it) >= it.target);
+    if (t === "vows") return !!it.done || (it.target > 0 && vowGoalN(it, key) >= it.target);
     return false;
   }
-  function progressOf(it) {
+  function progressOf(it, key) {
     const t = tyOf(it);
     if (t === "count") return it.target ? Math.min(1, (it.cur || 0) / it.target) : 0;
     if (t === "stages") { const ps = it.parts || []; return ps.length ? ps.reduce((a, p) => a + (p.target ? Math.min(1, (p.cur || 0) / p.target) : p.done ? 1 : 0), 0) / ps.length : 0; }
-    if (t === "vows") return it.done ? 1 : it.target ? Math.min(1, minVow(it) / it.target) : 0;
+    if (t === "vows") return it.done ? 1 : it.target ? Math.min(1, vowGoalN(it, key) / it.target) : 0;
     return it.done ? 1 : 0;
   }
   /* автозакриття лічильників, етапів і протоколів (та відкат, якщо значення зменшили) */
@@ -1337,8 +1358,8 @@ window.ORDO_START = function () {
       const g = window.ORDO_ARM.gameDoneFor(it.t); if (g && /пройти|пройду|подолати|закрити|добити/i.test(it.t || "")) { it.done = g.d || todayKey(); it.auto = 1; logPush({ k: "goal", gid: it.id, kind, key, t: it.t, d: it.done }); return true; }
     }
     if (t === "once" || t === "measure") return false;
-    const c = complete(it);
-    if (c && !it.done) { it.done = todayKey(); logPush({ k: "goal", gid: it.id, kind, key, t: it.t, d: it.done }); return true; }
+    const c = complete(it, key);
+    if (c && !it.done) { it.done = t === "vows" && key && periodOf(key)[1] < todayKey() ? periodOf(key)[1] : todayKey(); logPush({ k: "goal", gid: it.id, kind, key, t: it.t, d: it.done }); return true; }
     if (!c && it.done && t !== "vows") { it.done = null; LOG = LOG.filter((x) => !(x.k === "goal" && x.gid === it.id)); saveLog(); }
     return false;
   }
@@ -1542,7 +1563,7 @@ window.ORDO_START = function () {
     const t = tyOf(it), bar = (p) => `<div class="gl-bar"><i style="width:${Math.round(p * 100)}%"></i></div>`;
     if (t === "count") return `${bar(progressOf(it))}<span class="gl-num">${fmtN(it.cur || 0)} <em>/ ${fmtN(it.target)}</em>${it.done ? ` · виконано ${fmtKey(it.done)}` : ""}</span>`;
     if (t === "vows") {
-      const m = minVow(it), vs = vowsOf(it);
+      const m = vowGoalN(it, key), vs = vowsOf(it);
       const who = vs.length === D.VOWS.length ? "найменший стрік" : vs.length === 1 ? esc(vs[0].name)
         : `<span class="gl-vis">${vs.map((v) => `<svg><use href="#i-${v.icon}"/></svg>`).join("")}</span>найменший`;
       return `${bar(progressOf(it))}<span class="gl-num">${it.done ? `досягнуто ${fmtKey(it.done)}` : `${who} ${m} <em>/ ${fmtN(it.target)}</em>`}</span>`;
@@ -1632,7 +1653,7 @@ window.ORDO_START = function () {
       <div class="gl-sec__head gl-sec__head--sub"><span class="gl-sec__kind">Звання року</span></div><ul class="gl-ref">${tbl(D.TITLES)}</ul>
       <p class="gl-note">Нагороду визначає відсоток виконаних цілей. Тап по цілі — прогрес, значення й тип. Цілі можна правити до ревю; після — вони запечатуються.</p></section>`;
     let sty = window.ORDO_STORY ? window.ORDO_STORY.cardHTML() : "";
-    if (sty) { const p = window.ORDO_STORY.period(), g0 = p && ((D.STORY || {}).gates || []).find((x) => x.period === p.id), g = g0 && window.ORDO_STORY.gate(g0.id);
+    if (sty) { const p = window.ORDO_STORY.period(), g = p && window.ORDO_STORY.gateOf ? window.ORDO_STORY.gateOf(p) : null;
       sty = sty.replace('<div class="sty-card" data-sty="1">', `<div class="sty-card${shut("sty", false)}" data-sty="1" data-fold="sty"><div class="gl-sec__head gl-fold-h"><span class="gl-sec__kind">Маршрут</span><span class="gl-sec__name">${esc((p && p.t) || "")}</span><span class="gl-sec__meta">${g && !g.over ? `місії ${g.done}/${g.need}` : ""}</span></div>`); }
     box.innerHTML = tzHTML("goals") + sty + h;
   }
@@ -2565,6 +2586,12 @@ window.ORDO_START = function () {
   window.addEventListener("pageshow", (e) => { if (e.persisted) resume(); });
   /* вікно на компі лежало під іншими, і браузер вважав його видимим — новий день помічаємо, коли повертаєшся у вікно */
   window.addEventListener("focus", () => { if (shownDay !== todayKey()) resume(); });
+  /* 18.12: застосунок на екрані через північ (31.12 → 1.01) — новий день підхоплюємо щохвилини, а не лише при поверненні у вікно.
+     Не посеред відкритої розмови чи аркуша — тоді за хвилину */
+  setInterval(() => { if (document.hidden || shownDay === todayKey() || (window.ORDO_HALL && window.ORDO_HALL.isOpen && window.ORDO_HALL.isOpen()) || document.querySelector(".sheet.open, .confirm.open, .rite.open")) return;
+    STARTS = loadStarts(); settleAll(); renderBoard(); updateGoalsDot(); if (TAB === "stats") renderStats(); if (TAB === "goals") renderGoals();
+    try { if (window.ORDO_DAY && window.ORDO_DAY.render) window.ORDO_DAY.render(); } catch (e) {}
+    shownDay = todayKey(); nightTick(); }, 60000);          // лише перемальовуємо; ритуал і ревю — як завжди, коли повернешся в застосунок
   /* ---- оновлення: нова версія на сервері → тихе перезавантаження, коли ніщо не відкрито ---- */
   if ("serviceWorker" in navigator) {
     const sw = navigator.serviceWorker;

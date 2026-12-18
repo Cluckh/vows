@@ -952,6 +952,13 @@
         if (n >= m && when >= XP_START_DAY) X.e[`vm:${v.id}:${m}:${st}`] = { d: when, xp: MS_XP[m] || Math.round(m * 2.5), src: "vow", why: `${v.name}: ${m} днів` };
       });
     });
+    /* 18.12.2026 (Андрій, картка «Зароблене лишається»): віхи серії, яку потім обірвав зрив, лишаються — раніше зрив стирав їхній досвід
+       і кредити заднім числом (баланс міг піти в мінус). Серія — з запису зриву: e.prev діб до дня e.d; дата віхи — день, коли стрік був m */
+    { const MSL = D().MILESTONES || Object.keys(MS_XP).map(Number);
+      LS.get("ordo.log", []).filter((e) => e.k === "breach" && e.prev > 0 && e.d).forEach((e) => { const v = vows.find((x) => x.id === e.v); if (!v) return;
+        const s0 = add(e.d, -e.prev);
+        MSL.forEach((m) => { if (m > e.prev) return; const when = add(e.d, -(e.prev - m)), id = `vm:${v.id}:${m}:${s0}`;
+          if (when >= XP_START_DAY && when < t0 && !X.e[id]) X.e[id] = { d: when, xp: MS_XP[m] || Math.round(m * 2.5), src: "vow", why: `${v.name}: ${m} днів` }; }); }); }
     const G = LS.get("ordo.goals", { y: {}, m: {} });
     ["m", "y"].forEach((kind) => Object.keys(G[kind] || {}).forEach((key) => {
       const P = G[kind][key];

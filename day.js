@@ -935,11 +935,14 @@
   function settleDerived() {
     const A = API(), t0 = today();
     Object.keys(X.e).forEach((id) => { if (/^(v|vm|g|gm|pd|pw|sl|st|gy|er|rt|nw|jr):/.test(id)) delete X.e[id]; });
-    const vows = D().VOWS || [], starts = LS.get("ordo.starts", {});
+    const vows = D().VOWS || [], starts = LS.get("ordo.starts", {}), BRX = LS.get("ordo.log", []).filter((e) => e.k === "breach" && e.prev > 0 && e.d);
     if (A.dayState) for (let k = XP_START_DAY; k < t0; k = add(k, 1)) vows.forEach((v) => {
       /* день стріку важить більше, що довше серія йде підряд: +1 за кожні 30 днів (до +6); дні до зриву досвіду не дають */
       const s = A.dayState(v, k), st = starts[v.id] || v.start;
-      if ((s === "c" || s === "w") && (!st || k >= st)) X.e[`v:${v.id}:${k}`] = { d: k, xp: VOW_DAY + Math.min(6, Math.floor((st ? diff(st, k) : 0) / 30)), src: "vow", why: v.name };
+      /* 18.12.2026 (Андрій: «роби як краще»): чисті дні до зриву теж лишаються заробленими — зрив обнуляє стрік і Імпульс, а не минуле.
+         Надбавка за довжину серії — від початку тієї серії (з запису зриву, що її обірвав: e.prev діб до e.d) */
+      let s0 = st; if (st && k < st) { const b = BRX.filter((e) => e.v === v.id && e.d > k).sort((a, c) => (a.d < c.d ? -1 : 1))[0]; s0 = b ? add(b.d, -b.prev) : null; }
+      if (s === "c" || s === "w") X.e[`v:${v.id}:${k}`] = { d: k, xp: VOW_DAY + Math.min(6, Math.floor((s0 && k >= s0 ? diff(s0, k) : 0) / 30)), src: "vow", why: v.name };
     });
     if (A.streak) vows.forEach((v) => {
       const st = starts[v.id] || v.start, n = A.streak(v);

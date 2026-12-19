@@ -168,6 +168,14 @@
   const spent = () => Object.values(G.out).filter((o) => live(o) && fresh(o)).reduce((a, o) => a + o.amt, 0);
   const balance = () => earned() - spent();
   const pending = () => Object.values(G.out).filter((o) => o.kind === "white" && o.st === "pending");
+  /* яке виведення закриває поповнення білої (як bank-core pickWhite у базі, 19.12.2026): та сама сума — найстаріше з нею;
+     кілька, що разом дають суму (вивів 500 і 394 — переказав 894 одним разом), — усі, кожне зі своєю сумою; інакше — найстаріше */
+  function pickWhite(L0, amt) {
+    const L = L0.slice().sort((a, b) => a.at - b.at), same = L.find((o) => o.amt === amt); if (same) return [same];
+    const P = L.slice(-10); let best = null;
+    for (let m = 1; m < 1 << P.length; m++) { let s = 0, k = 0; P.forEach((o, i) => { if (m & (1 << i)) { s += o.amt || 0; k++; } }); if (k > 1 && s === amt && (!best || k < best.k)) best = { m, k }; }
+    return best ? P.filter((_, i) => best.m & (1 << i)) : L.length ? [L[0]] : null;
+  }
 
   /* ---------------------------------------------------------------- реліквії */
   const equipped = () => G.eq.map(relic).filter(Boolean);
@@ -342,8 +350,8 @@
     const CL = window.ORDO_CLOUD && window.ORDO_CLOUD.active();
     if (!CL) (W.in || []).filter((t) => t.t >= START_T && !linked.has(t.id) && !G.uns[t.id]).sort((a, b) => a.t - b.t).forEach((t) => {
       const amt = Math.round(t.a / 100);
-      const p = pending().sort((a, b) => (a.amt === amt ? -1 : 0) - (b.amt === amt ? -1 : 0) || a.at - b.at)[0];
-      if (p) Object.assign(p, { st: "done", amt, tx: t.id, done: t.t * 1000 });                       // очікуване виведення прийшло (можна й іншою сумою)
+      const ps = pickWhite(pending(), amt);
+      if (ps) ps.forEach((p) => Object.assign(p, { st: "done", amt: ps.length > 1 ? p.amt : amt, tx: t.id, done: t.t * 1000 }));   // очікуване виведення прийшло (можна й іншою сумою; кілька — одним переказом)
       /* поповнення без виводу кредитів: 8.11 — стартові 10 000 (останні власні); далі — Скарбник спитає (кешаут покеру, повернення чи зрив Трюму) */
       else G.uns[t.id] = { at: t.t * 1000, amt, st: dayOf(t.t * 1000) === "2026-11-08" ? "seed" : "ask" };
       ch = true;
@@ -602,6 +610,7 @@
     }
     if (m === "sent") {
       el.innerHTML = `${grip}<div class="gs-kicker">Кредити корабля</div><div class="sheet__title dy-sht">Переведи ${fmtN(amt)} ₴ на білу картку</div>
+        ${pending().length > 1 ? `<p class="dy-note">Разом у дорозі <b>${fmtN(pending().reduce((a, p) => a + p.amt, 0))} ₴</b> — можна одним переказом, Інтендант розбере.</p>` : ""}
         <p class="dy-note dy-note--t">У монобанку: з чорної картки на білу <b>…9467</b>. Кредити вже відкладено; щойно поповнення зʼявиться у виписці (зазвичай 1–2 хв), Інтендант закриє виведення. Не прийде за добу — кредити повернеться.</p>
         <a class="btn btn--gold" href="https://send.monobank.ua/">Відкрити монобанк</a><button type="button" class="btn btn--ghost" data-gd="close">Готово</button>`;
     } else if (m === "out") {
@@ -843,7 +852,10 @@
   /* кредити за конкретний запис книги досвіду (з бонусом реліквій і благословенням) — для розшифровки дня */
   const goldFor = (id) => { const x = ledger().find((y) => y.id === id); return x ? x.g + (G.bon["rb:" + id] || 0) + (G.bon["bl:" + id] || 0) : 0; };
   /* виведення на білу (будь-якого стану, крім скасованих) — щоб сторожа Гідності не питала про власний переказ «на білу картку» */
-  const whiteOuts = () => Object.values(G.out).filter((o) => o.kind === "white" && o.st !== "cancel").map((o) => ({ amt: o.amt, at: o.at || 0 }));
+  const whiteOuts = () => { const L = Object.values(G.out).filter((o) => o.kind === "white" && o.st !== "cancel"), by = {};
+    L.forEach((o) => { if (o.tx) by[o.tx] = (by[o.tx] || 0) + o.amt; });
+    /* 19.12: два виведення, закриті одним переказом, — ще й одним рядком на всю суму (переказ з чорної йде цілою сумою) */
+    return L.map((o) => ({ amt: o.amt, at: o.at || 0 })).concat(Object.keys(by).filter((tx) => L.filter((o) => o.tx === tx).length > 1).map((tx) => ({ amt: by[tx], at: Math.min(...L.filter((o) => o.tx === tx).map((o) => o.at || 0)) }))); };
   /* показ сцени квантового стрибка без нарахування (7.12.2026): відкрий застосунок з #leap у кінці адреси */
   if (location.hash === "#leap") { try { window.history.replaceState(null, "", location.pathname + location.search); } catch (e) {} reveals.unshift({ bless: true, demo: true }); setTimeout(nextReveal, 2500); }
   document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-leapdemo]")) { e.stopPropagation(); show("reveal", { bless: true, demo: true }); fx("date"); } }, true);   // кнопка «Показати» в довіднику Трюму

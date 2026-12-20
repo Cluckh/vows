@@ -93,7 +93,14 @@
   const rollList = () => (LS.get("ordo.roll", []) || []).filter((x) => x && x.k === "anchor" && x.ts).sort((a, b) => a.ts - b.ts);
   const pkDays = () => (window.ORDO_DAY && window.ORDO_DAY.pokerDays ? window.ORDO_DAY.pokerDays() : {}) || {};
   const bbOf = (p) => { const m = /(\d+)/.exec((p && p.stakes) || ""); return m ? +m[1] : 0; };   // NL5 → 5 центів великий блайнд
-  const sessC = (s, p) => s.n != null ? +s.n : Math.round((+s.bb || 0) * bbOf(p));
+  /* ліміт сесії (центи великого блайнда). 20.12.2026 (Андрій: «Хіро не зміг визначити, що я грав NL25 не по банкролу»): stakes дня — найчастіший ліміт,
+     тож постріл на вищому ліміті ховався за NL5 дня. Тепер: s.L від скрипта ПК (з 20.12), інакше — з самої сесії: центи / bb (−9524 / −381 = 25) */
+  const sessL = (s, p) => {
+    if (+s.L > 0) return +s.L;
+    if (s.n != null && Math.abs(+s.bb || 0) >= 10) { const r = Math.abs(+s.n / +s.bb), m = LIMITS.find((l) => Math.abs(r - l) <= l * 0.08); if (m) return m; }
+    return bbOf(p);
+  };
+  const sessC = (s, p) => s.n != null ? +s.n : Math.round((+s.bb || 0) * sessL(s, p));
   /* виграш (центи) від моменту ts до кінця днів; { c, hands, sess } */
   function wonSince(ts) {
     const P = pkDays(), d0 = keyOf(new Date(ts)), t0 = hm(ts);
@@ -202,13 +209,14 @@
     const issues = [], days = play.filter((k) => k >= since); let prevL = (play.filter((k) => k < since).map((k) => bbOf(P[k])).pop()) || L, honest = 0;
     days.forEach((k) => {
       const p = P[k], l = bbOf(p) || L, bi = l * 100, start = endOf[add(k, -1)] != null ? endOf[add(k, -1)] : R.bal;
-      if (l > prevL) { if (start < br.up * bi) issues.push({ d: k, k: "early", L: l, bal: start }); }        // піднявся без 20 БІ нового ліміту
-      else if (start < br.down * bi && LIMITS[LIMITS.indexOf(l) - 1]) issues.push({ d: k, k: "down", L: l, bal: start });   // лишився, хоча менше 12 БІ
-      if (l < prevL) honest++;
       const ss = (p.sess || []).filter((x) => x.s).slice().sort((a, b) => (a.s < b.s ? -1 : 1));
-      ss.forEach((x, j) => { const c = sessC(x, p);
-        if (c <= -(br.stop + 1) * bi) issues.push({ d: k, k: "stop", L: l, s: x.s, c });
-        else if (c <= -br.stop * bi && ss[j + 1]) { const [h1, m1] = x.s.split(":").map(Number), [h2, m2] = ss[j + 1].s.split(":").map(Number); if ((h2 * 60 + m2) - (h1 * 60 + m1 + (+x.m || 0)) < 60) issues.push({ d: k, k: "tilt", L: l, s: ss[j + 1].s, c }); }
+      const top = Math.max(l, ...ss.map((x) => sessL(x, p)));                                              // найвищий ліміт дня — і окрема сесія-«постріл» теж
+      if (top > prevL && start < br.up * top * 100) issues.push({ d: k, k: "early", L: top, bal: start });   // піднявся без 20 БІ нового ліміту
+      else if (l <= prevL && start < br.down * bi && LIMITS[LIMITS.indexOf(l) - 1]) issues.push({ d: k, k: "down", L: l, bal: start });   // лишився, хоча менше 12 БІ
+      if (l < prevL) honest++;
+      ss.forEach((x, j) => { const c = sessC(x, p), sl = sessL(x, p), bi = sl * 100;                      // стоп і тілт — у БІ ліміту самої сесії
+        if (c <= -(br.stop + 1) * bi) issues.push({ d: k, k: "stop", L: sl, s: x.s, c });
+        else if (c <= -br.stop * bi && ss[j + 1]) { const [h1, m1] = x.s.split(":").map(Number), [h2, m2] = ss[j + 1].s.split(":").map(Number); if ((h2 * 60 + m2) - (h1 * 60 + m1 + (+x.m || 0)) < 60) issues.push({ d: k, k: "tilt", L: sl, s: ss[j + 1].s, c }); }
       });
       prevL = l;
     });
@@ -634,8 +642,9 @@
     const h = H(), A = API(), T = ((FR() || {}).hard || {})[x.k]; if (!h) return false;
     W.seen[x.id] = "auto"; saveW();
     const done = A.breachAuto ? A.breachAuto("gambling", "brm", x.d) : false;
+    const dup = !done && ((FR() || {}).hardDup || {})[x.k];                                        // зрив того дня пілот уже поставив сам — Хіро не «записує» вдруге
     h.stage("gambling");
-    if ((await h.say(fill(T || "Порушення BRM {d}: NL{L}. Записую зрив «Контролю ризику».", x.o))) === "closed") return false;
+    if ((await h.say(fill(dup || T || "Порушення BRM {d}: NL{L}. Записую зрив «Контролю ризику».", x.o))) === "closed") return false;
     if (done && window.ORDO_HALL && window.ORDO_HALL.fall) { h.close(); setTimeout(() => window.ORDO_HALL.fall("gambling"), 450); return false; }
     return true;
   }

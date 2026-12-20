@@ -1703,6 +1703,11 @@
     smartQuests(3).forEach((p) => { const q = qFrom(p); Q.list.push(q); });
     saveQ(); render();
   }
+  /* СТЕЛЯ (20.12.2026, Андрій: «квестів ппц насипає — якось забагато»; було 13 активних одночасно). Жереб, тригери (повернення, віхи, ідеальні дні),
+     «Надолужити» й Маневр додають нову місію, лише коли є місце: усього ≤ 5 (активні + пропозиції), рідкісних ≤ 3, легендарна ≤ 1, міфічна ≤ 1 — те саме правило, що в WRITER §6 для Каллі.
+     Датовані місії писаря (сюжет) і заміни (полегшене, друге дихання) — поза стелею: Каллі сама не дає нових, коли активних ≥ 5. Тригер без місця — згорає (він про мить, а не на потім) */
+  const QCAP = { all: 5, rare: 3, legend: 1, myth: 1 };
+  const room = (rar) => { const A = Q.list.filter((q) => q.st === "active" || q.st === "offer"); return A.length < QCAP.all && (!rar || A.filter((q) => q.rar === rar).length < (QCAP[rar] || QCAP.all)); };
   function dailyRoll() {
     const t0 = today(), again = Q.clock.roll === t0;
     /* квест, який писар призначив саме на сьогодні (під доповідь, ціль, віху), — замість випадкового, не на додачу.
@@ -1741,7 +1746,7 @@
     }
     /* «Надолужити»: учора справа-лічильник недотягнула (менше 70% норми) — зрідка (1 з 3, не частіше ніж раз на 4 дні) на сьогодні
        приходить рідкісний квест: звична норма + половина вчорашнього недобору. Лише для повторюваних справ, що є й сьогодні */
-    if (!again && (!Q.clock.catch || diff(Q.clock.catch, t0) >= 4) && roll("catch" + t0) < 0.34) {
+    if (!again && room("rare") && (!Q.clock.catch || diff(Q.clock.catch, t0) >= 4) && roll("catch" + t0) < 0.34) {
       const y = add(t0, -1), todayIds = new Set(items(t0).map((x) => x.t.id));
       const c = items(y).filter(({ t, r }) => t.type === "count" && t.target && t.rep && t.rep.f !== "none" && !t.quest && todayIds.has(t.id) && !(r && (r.st === "moved" || r.st === "cancel")) && ((r && r.cur) || 0) < t.target * 0.7)
         .sort((a, b) => ((a.r && a.r.cur) || 0) / a.t.target - ((b.r && b.r.cur) || 0) / b.t.target)[0];
@@ -1762,14 +1767,14 @@
     const ti = trigReady(), tr = ti >= 0 ? Q.trig.splice(ti, 1)[0] : "";
     if (tr) Q.tdone[trigBase(tr)] = Date.now();
     const [trig, tag] = trigBase(tr).split("@")[0].split(":");
-    /* щоранку жереб: кожна рідкість кидається окремо, тож може випасти будь-яка, а щастя — то й дві-три одразу; одночасних квестів — без обмежень.
+    /* щоранку жереб: кожна рідкість кидається окремо, тож може випасти будь-яка, а щастя — то й дві-три одразу; одночасних — не більше стелі QCAP (з 20.12.2026).
        Одразу після попереднього того ж ґатунку шанс менший. У середньому (v1.1): рідкісний ~3 на тиждень, легендарний ~раз на 7–8 днів, міфічний ~раз на 3 тижні;5 місяця.
        Тригери (зрив, віха, три ідеальні дні) — понад жереб */
     const ODDS = { myth: [18, 0.045, 0.015], legend: [6, 0.18, 0.07], rare: [2, 0.5, 0.22] };     // [після скількох днів — повний шанс, повний, знижений]; v1.1: ~в 1,5 раза частіше
     const rolled = again ? [] : ["myth", "legend", "rare"].filter((r) => { const [d, hi, lo] = ODDS[r]; return roll(t0 + r[0]) < (since(r) >= d ? hi : lo); });
-    (trig ? [[trig, tag]] : []).concat(rolled.map((r) => [r, null])).forEach(([r, tg]) => { const q = draw(r, tg); if (q) { Q.list.push(q); Q.clock[r] = t0; } });
-    /* Маневр: не частіше ніж раз на 10 днів, ~15 % на день після того; лише коли на рахунку є чим заставити */
-    if (!again && since("stake") >= 10 && roll(t0 + "stake") < 0.15) { const q = drawStake(); if (q) { Q.list.push(q); Q.clock.stake = t0; } }
+    (trig ? [[trig, tag]] : []).concat(rolled.map((r) => [r, null])).forEach(([r, tg]) => { if (!room(r)) return; const q = draw(r, tg); if (q) { Q.list.push(q); Q.clock[r] = t0; } });
+    /* Маневр: не частіше ніж раз на 10 днів, ~15 % на день після того; лише коли на рахунку є чим заставити (і є місце під стелею) */
+    if (!again && room() && since("stake") >= 10 && roll(t0 + "stake") < 0.15) { const q = drawStake(); if (q) { Q.list.push(q); Q.clock.stake = t0; } }
     saveQ();
   }
   /* МАНЕВР (з 21.11.2026): офіцер кидає виклик — квест-лічильник із метою ×1,5, а щоб прийняти, ставиш заставу (ціна квесту цієї рідкості).
@@ -1777,7 +1782,7 @@
   const STAKE_X = 1.5;
   function drawStake() {
     const G = window.ORDO_GOLD, x = roll(today() + "stakeR"), rar = x < 0.2 ? "myth" : x < 0.7 ? "legend" : "rare", V = ECON.quest[rar][1];
-    if (!G || !G.balance || G.balance() < V) return null;
+    if (!G || !G.balance || G.balance() < V || !room(rar)) return null;
     const perDay = (u) => /вірн|зал|тренуван|кардіо|сповід|доповід|ранк|дн/i.test(u || "");
     const win = (p) => p.days || ({ day: 1, week: 7, month: 30 })[p.scope] || 1;
     const c = pool().filter((p) => p.rar === rar && p.type === "count" && +p.target > 0 && qAuto(p) && !p.offerOn && !p.flash && (!p.app || appTracked(p.app))

@@ -508,8 +508,60 @@
   /* щоденний звіт: що було за день, настрій, позначки. Пишеться поступово (зберігається з кожною літерою),
      «Віддати доповідь» — і ціль «Journaling» закривається; писар читає доповіді й зважає на них у квестах, подіях і листах-зведеннях */
   const MOODS = [["1", "важкий"], ["2", "так собі"], ["3", "рівний"], ["4", "добрий"], ["5", "світлий"]];
-  /* трапеза дня: зелене — їв від голоду, жовте — зайвий перекус, червоне — перебір (вікно помірності) */
-  const MEALS = [["g", "по голоду", "meal-ok"], ["y", "зайвий перекус", "meal-snack"], ["r", "перебір", "meal-feast"]];
+  /* їжа дня: з 22.12.2026 — оцінка J.food 0–100 (слайдер), а J.meal — її зона: g від 80, y 30–79, r до 30. Зону читають місії, медалі,
+     умови сцен, Каллі й конектор; старі доповіді мають лише зону. Скільки вікна знімається — app.js mealCost()/mealPlan() */
+  const MEALS = [["g", "по голоду", "meal-ok"], ["y", "зайве", "meal-snack"], ["r", "перебір", "meal-feast"]];
+  const foodZone = (n) => n == null ? null : n >= 80 ? "g" : n >= 30 ? "y" : "r";
+  const MZ_GEN = ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"];
+  /* підказка під слайдером: що зніметься з вікон Раціону, коли доповідь буде віддано */
+  function foodNote(k, J) {
+    const A = API(), n = J.food, z = foodZone(n), P = A.mealPlan ? A.mealPlan(k, n) : null; if (!P) return "";
+    if (n == null) return J.meal ? `<p class="dy-note ml-note">Тоді було: ${mealHTML(J.meal)}</p>` : `<p class="dy-note ml-note">Як ти їв цього дня, на твою думку? 100 — рівно й по голоду, 0 — повний перебір.</p>`;
+    if (P.st === "early") return `<p class="dy-note ml-note">${z === "g" ? "Рівний день — вікна не чіпаємо." : `Вікна Раціону слайдер знімає з 1 січня, поки що це лише оцінка.${z === "r" ? " Якщо був зрив — відміть його на Протоколах." : ""}`}</p>`;
+    if (P.st === "breach") return `<p class="dy-note ml-note ml-note--r">Цього дня вже записано зрив Раціону — оцінка нічого не додає.</p>`;
+    if (P.st === "mark") return `<p class="dy-note ml-note">Цього дня вже відмічено ціле вікно — вдруге не знімається.</p>`;
+    const dots = `<span class="ml-win" aria-hidden="true">${A.winDots(P.limit, P.left, P.st === "take" ? P.f : 0)}</span>`, mon = MZ_GEN[+P.mk.slice(5) - 1];
+    if (P.st === "free") return `<div class="ml-cost">${dots}<p>Рівний день — нічого не знімається. Лишається <b>${A.winN(P.left)} з ${P.limit}</b> вікон ${mon}.</p></div>`;
+    if (P.st === "over") return `<div class="ml-cost ml-cost--r">${dots}<p>${P.left ? `Треба ${A.winN(P.f)} вікна, а лишилось ${A.winN(P.left)}` : `Вікна ${mon} вичерпано`} — з відправкою це <b>зрив Раціону</b>, стрік з нуля.</p></div>`;
+    return `<div class="ml-cost">${dots}<p>З відправкою: <b>−${A.winN(P.f)} ${P.f === 1 ? "вікно" : "вікна"}</b>, лишиться ${A.winN(P.after)} з ${P.limit}.${z === "r" ? " День заморожується." : " Стрік іде далі."}</p></div>`;
+  }
+  const foodTop = (n, x) => x ? `<svg><use href="#i-${x[2]}"/></svg><b>${n}</b><span>${x[1]}</span><button type="button" class="ml-clr" data-ds="fclr">прибрати</button>` : `<svg><use href="#i-meal-ok"/></svg><b>—</b><span>ще не оцінено</span>`;
+  function foodHTML() {
+    return `<div class="dy-f ml-f" id="mlBox"><label id="mlLbl">Їжа дня</label>
+      <div class="ml-top"></div>
+      <div class="ml-sl" id="mlSl" role="slider" tabindex="0" aria-labelledby="mlLbl" aria-valuemin="0" aria-valuemax="100"><span class="ml-sl__bar"></span><span class="ml-sl__k"></span></div>
+      <div class="ml-sc" aria-hidden="true"><i style="left:0">0</i><i style="left:30%">30</i><i style="left:80%">80</i><i style="left:100%">100</i></div>
+      <div class="ml-out" aria-live="polite"></div></div>`;
+  }
+  /* оновлює блок на місці: елемент під пальцем не можна замінювати — iPhone обриває дотик */
+  function foodPaint() {
+    const b = $("mlBox"), sl = $("mlSl"); if (!b || !sl || !sh) return;
+    const J = S.journal[sh.k] || {}, n = J.food, z = foodZone(n), x = MEALS.find((m) => m[0] === z);
+    b.className = `dy-f ml-f${z ? ` ml--${z}` : ""}`; b.querySelector(".ml-top").innerHTML = foodTop(n, x); b.querySelector(".ml-out").innerHTML = foodNote(sh.k, J);
+    sl.classList.toggle("is-empty", n == null); sl.style.setProperty("--p", n == null ? 0.5 : n / 100);
+    if (n == null) sl.removeAttribute("aria-valuenow"); else sl.setAttribute("aria-valuenow", n);
+    sl.setAttribute("aria-valuetext", x ? `${n}, ${x[1]}` : "не оцінено");
+  }
+  /* сам слайдер: горизонтальний рух — оцінка, вертикальний лишається прокруткою аркуша (скасований дотик повертає, як було) */
+  function foodSet(n) {
+    if (!sh || sh.mode !== "journal") return; const J = S.journal[sh.k] = S.journal[sh.k] || {};
+    if (n == null) { delete J.food; J.meal = null; } else { J.food = Math.max(0, Math.min(100, Math.round(n))); J.meal = foodZone(J.food); }
+  }
+  function foodSave() { S.journal[sh.k].at = Date.now(); saveS(); }
+  function foodBind(el) {
+    let D0 = null;
+    const at = (x) => { const r = $("mlSl").getBoundingClientRect(); return ((x - r.left - 16) / (r.width - 32)) * 100; };
+    const move = (x) => { const J0 = foodZone((S.journal[sh.k] || {}).food); foodSet(at(x)); const J = S.journal[sh.k]; if (J0 && J0 !== J.meal) buzz("light"); foodPaint(); };
+    const back = () => { const J = S.journal[sh.k]; if (!J || !D0) return; if (D0.food == null) delete J.food; else J.food = D0.food; J.meal = D0.meal; foodPaint(); };
+    /* слухачі — на аркуші: його вміст перемальовується з кожним відкриттям */
+    el.addEventListener("pointerdown", (e) => { if (!sh || sh.mode !== "journal" || e.button || D0 || !e.target.closest("#mlSl")) return; const J = S.journal[sh.k] || {};
+      D0 = { id: e.pointerId, x: e.clientX, food: J.food, meal: J.meal || null, on: e.pointerType === "mouse" }; try { $("mlSl").setPointerCapture(e.pointerId); } catch (x) {} if (D0.on) { e.preventDefault(); move(e.clientX); } });
+    el.addEventListener("pointermove", (e) => { if (!D0 || e.pointerId !== D0.id) return; if (!D0.on && Math.abs(e.clientX - D0.x) < 5) return; D0.on = true; move(e.clientX); });
+    el.addEventListener("pointerup", (e) => { if (!D0 || e.pointerId !== D0.id) return; move(e.clientX); D0 = null; foodSave(); buzz("light"); });
+    el.addEventListener("pointercancel", (e) => { if (!D0 || e.pointerId !== D0.id) return; back(); D0 = null; });
+    el.addEventListener("keydown", (e) => { if (!e.target.closest || !e.target.closest("#mlSl")) return; const n = (S.journal[sh.k] || {}).food, c = n == null ? 80 : n;
+      const to = { ArrowRight: c + 1, ArrowUp: c + 1, ArrowLeft: c - 1, ArrowDown: c - 1, PageUp: c + 10, PageDown: c - 10, Home: 0, End: 100 }[e.key]; if (to == null) return; e.preventDefault(); foodSet(to); foodSave(); foodPaint(); });
+  }
   const mealHTML = (m) => { const x = MEALS.find((y) => y[0] === m); return x ? `<span class="ml-tag ml--${m}"><svg><use href="#i-${x[2]}"/></svg>${x[1]}</span>` : ""; };
   /* позначки доповіді (id — у базі, ordo.day/journal/<день>.tags; старі id не міняти). З 21.11 — дві групи й більше подій та станів */
   /* 9.12.2026 (Каллі, ядро; побажання з доповіді 8.12): ще почуття — надія, натхнення, потік, полегшення, смуток, хвилювання, сором */
@@ -2494,7 +2546,8 @@
     el.addEventListener("click", onSheet);
     el.addEventListener("change", onSheetChange);
     const A = API(); if (A.dragDismiss) A.dragDismiss(el, { target: () => el, close: closeSheet, follow: A.scrimFollow,
-      scroller: () => el, can: (e) => !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) });
+      scroller: () => el, can: (e) => !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) && !e.target.closest(".ml-sl") });
+    foodBind(el);
     return el;
   }
   document.addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("[data-ach]"); if (a && !a.closest(".dsheet, .sheet")) { const sa = LS.get("ordo.k.achSeen", {}) || {}; if (!sa[a.dataset.ach]) { sa[a.dataset.ach] = 1; LS.set("ordo.k.achSeen", sa); a.classList.remove("is-new"); } openSheet("ach", a.dataset.ach); }
@@ -2508,10 +2561,12 @@
     const sc = $("scrim"); if (sc) sc.classList.add("open");
     requestAnimationFrame(() => sheetEl().classList.add("open"));
   }
+  const mealBack = () => { if (!sh || sh.mode !== "journal" || !sh.edit || sh.mealWas === undefined) return; const J = S.journal[sh.k], w = sh.mealWas; if (!J || ((J.meal || null) === w.meal && J.food === w.food)) return;
+    J.meal = w.meal; if (w.food == null) delete J.food; else J.food = w.food; saveS(); };
   function closeSheet() {
     gyFlush(); jFlush(); clearInterval(nbTimer);
     if (sh && sh.mode === "night") { const N = S.night[sh.k]; if (N && !N.done) { N.done = 1; saveS(); } }
-    if (sh && sh.mode === "journal" && sh.edit && sh.mealWas !== undefined) { const J = S.journal[sh.k]; if (J && (J.meal || null) !== sh.mealWas) { J.meal = sh.mealWas; saveS(); } }     // трапезу в уже відданій доповіді міняє лише «Зберегти доповнення»
+    mealBack();     // трапезу в уже відданій доповіді міняє лише «Зберегти доповнення»
     const wasGym = sh && sh.mode === "gym";
     const el = $("dSheet"); if (el) el.classList.remove("open");
     if (!document.querySelector(".sheet.open, .confirm.open")) { const sc = $("scrim"); if (sc) sc.classList.remove("open"); }
@@ -2688,15 +2743,13 @@
       h += `<div class="gs-kicker">Доповідь · ${rel(sh.k)}, ${human(sh.k)}</div><div class="sheet__title dy-sht">${sent && !sh.edit ? "Доповідь прийнято" : "Як минув день?"}</div>`;
       if (sent && !sh.edit) {
         h += `${J.mood ? `<p class="dy-note">настрій: <b>${(MOODS.find((m) => m[0] === J.mood) || [])[1] || ""}</b>${(J.tags || []).length ? ` · ${J.tags.map((x) => JTAGS[x] || x).join(", ")}` : ""}</p>` : ""}
-          ${J.meal ? `<p class="dy-note">трапеза: ${mealHTML(J.meal)}</p>` : ""}
+          ${J.meal ? `<p class="dy-note">їжа: ${J.food != null ? `<b>${J.food}</b> · ` : ""}${mealHTML(J.meal)}</p>` : ""}
           <div class="gy-report">${esc((J.text || "").trim()).replace(/\n/g, "<br>") || "<i>без тексту</i>"}</div>
           <p class="dy-note">Писар прочитає це до наступного нічного запуску й зважить у дорученнях, подіях і листі-зведенні.</p>
           <button class="btn btn--line" type="button" data-ds="jedit">Доповнити</button>`;
       } else {
         h += `<div class="dy-f"><label>Настрій</label><div class="dy-chips dy-chips--wrap" data-dk="jmood">${MOODS.map(([v, n]) => `<button type="button" data-dv="${v}" class="${J.mood === v ? "is-on" : ""}">${n}</button>`).join("")}</div></div>
-          <div class="dy-f"><label>Трапеза дня</label><div class="ml-pick" data-dk="jmeal">${MEALS.map(([v, n, ic]) => `<button type="button" data-dv="${v}" class="ml--${v}${J.meal === v ? " is-on" : ""}"><svg><use href="#i-${ic}"/></svg><span>${n}</span></button>`).join("")}</div>
-            ${(() => { if (J.meal !== "r") return J.meal === "y" ? `<p class="dy-note ml-note">Вікно не витрачається — але писар бачить.</p>` : ""; const I = API().mealInfo ? API().mealInfo(sh.k) : null; if (!I) return "";
-              return `<p class="dy-note ml-note ml-note--r">${I.ex === "breach" ? "Цього дня вже зрив помірності." : I.ex === "mark" ? "Вікно помірності цього дня вже відмічено." : I.used >= I.limit ? `Вікон помірності не лишилось (${I.limit} з ${I.limit}) — з відправкою це зрив, стрік з нуля.` : `З відправкою — вікно помірності: лишиться <b>${I.limit - I.used - 1} з ${I.limit}</b>.`}</p>`; })()}</div>
+          ${foodHTML()}
           ${JTAG_G.map(([g, o]) => `<div class="dy-f"><label>${g}</label><div class="dy-chips dy-chips--wrap" data-dk="jtag">${Object.entries(o).map(([v, n]) => `<button type="button" data-dv="${v}" class="${(J.tags || []).includes(v) ? "is-on" : ""}">${n}</button>`).join("")}</div></div>`).join("")}
           <textarea class="dy-in gy-text" id="jText" rows="10" placeholder="Що було сьогодні? Що вдалось, що ні, що відчуваєш? Пиши як є — це бачиш ти й писар.">${esc(J.text || "")}</textarea>
           <div class="gy-saved" id="jSaved">${J.at ? `збережено о ${clock(J.at)}` : "зберігається саме, можна закривати й повертатися"}</div>
@@ -2819,6 +2872,7 @@
         <button class="btn btn--ghost" type="button" data-ds="back">Назад</button>`;
     }
     el.innerHTML = h;
+    if (sh.mode === "journal") foodPaint();
     const gt = $("gyText"); if (gt) gt.oninput = () => gyAutosave(gt.value);
     /* кардіо: «разом» — одразу під час вводу (25.11: показувало суму з моменту відкриття — 17 замість 20) */
     if (sh && sh.cardio) el0().querySelectorAll("[data-cvm]").forEach((i) => { i.oninput = () => { readCardio(); const b = el0().querySelector(".cd-tot b"); if (b) b.textContent = `${fmtN(sh.cardio.iv.reduce((a, x) => a + (x.m || 0), 0))} хв`; }; });
@@ -2916,7 +2970,6 @@
     if (ch && sh.mode === "journal") {
       const J = S.journal[sh.k] = S.journal[sh.k] || {}, tx = $("jText"), key = ch.parentElement.dataset.dk; if (tx) J.text = tx.value;
       if (key === "jmood") J.mood = J.mood === ch.dataset.dv ? null : ch.dataset.dv;
-      if (key === "jmeal") J.meal = J.meal === ch.dataset.dv ? null : ch.dataset.dv;
       if (key === "jtag") { const s2 = new Set(J.tags || []); s2.has(ch.dataset.dv) ? s2.delete(ch.dataset.dv) : s2.add(ch.dataset.dv); J.tags = [...s2]; }
       J.at = Date.now(); saveS(); buzz("light"); renderSheet(); return;
     }
@@ -2951,7 +3004,7 @@
       if (k === "bcat") { d.bank = d.bank || { cats: [], limit: 0 }; const c = new Set(d.bank.cats); c.has(v) ? c.delete(v) : c.add(v); d.bank.cats = [...c]; }
       buzz("light"); renderSheet(); return;
     }
-    const jd = e.target.closest("[data-jday]"); if (jd && sh.mode === "journal") { jFlush(); if (sh.edit && sh.mealWas !== undefined && S.journal[sh.k]) { S.journal[sh.k].meal = sh.mealWas; saveS(); } sh.mealWas = undefined; sh.k = jd.dataset.jday; sh.edit = false; renderSheet(); return; }
+    const jd = e.target.closest("[data-jday]"); if (jd && sh.mode === "journal") { jFlush(); mealBack(); sh.mealWas = undefined; sh.k = jd.dataset.jday; sh.edit = false; renderSheet(); return; }
     const mv = e.target.closest("[data-dmv]"); if (mv) { moveTo(mv.dataset.dmv); return; }
     const bkc = e.target.closest("[data-bk]"); if (bkc && BK.list[bkc.dataset.bk]) { BK.cur = bkc.dataset.bk; BK.curAt = Date.now(); sh.bkNew = false; saveBK(); buzz("light"); renderSheet(); render(); return; }
     const b = e.target.closest("[data-ds]"); if (!b) return;
@@ -3044,14 +3097,15 @@
       jFlush(); const J = S.journal[k] = S.journal[k] || {}, tx = $("jText"); if (tx) J.text = tx.value;
       if (!(J.text || "").trim() && !J.mood && !J.meal) { const t2 = $("jText"); if (t2) t2.focus(); return; }
       const first = !J.sent; J.sent = J.sent || Date.now(); J.at = Date.now(); saveS();
-      if (API().mealVow) API().mealVow(k, J.meal === "r");
+      if (API().mealVow && (J.food != null || !J.meal)) API().mealVow(k, J.food);       // стара доповідь лише із зоною — вікна не чіпаємо
       applyJournal(); if (first) fx("yes"); buzz("medium"); sh.edit = false; sh.mealWas = undefined;
       after(before); writerSync(true); confessStatus(); renderSheet();
       if (first && momentsAt("confession").length) setTimeout(() => { closeSheet(); setTimeout(() => momentScene("confession"), 500); }, 1600);
       return;
     }
+    if (a === "fclr") { foodSet(null); foodSave(); buzz("light"); foodPaint(); return; }
     if (a === "early") { closeSheet(); earlyDone(id, k); return; }
-    if (a === "jedit") { sh.edit = true; sh.mealWas = (S.journal[k] || {}).meal || null; renderSheet(); return; }
+    if (a === "jedit") { sh.edit = true; { const J = S.journal[k] || {}; sh.mealWas = { meal: J.meal || null, food: J.food }; } renderSheet(); return; }
     if (a === "npark" || a === "nskip") {
       const N = S.night[k] = S.night[k] || {}, tx = $("nTxt");
       if (a === "npark") { N.text = tx ? tx.value.trim() : N.text || ""; N.parked = 1; }
@@ -3403,7 +3457,7 @@
       exiles: Object.values((LS.get("ordo.exiles", { list: {} }) || {}).list || {}).filter((e) => e.st === "on").map((e) => ({ n: e.n, left: e.days - diff(e.from, t0) })),
       gear: (() => { const G = window.ORDO_GOLD, g = LS.get("ordo.gold", {}) || {}, R = D().RELICS || []; return { on: (g.eq || []).map((id) => (R.find((r) => r.id === id) || {}).n).filter(Boolean), own: Object.keys(g.own || {}).filter((id) => R.some((r) => r.id === id)).length, gold: G && G.balance ? G.balance() : null }; })(),
       xp7: days14.slice(-7).map((k) => ({ d: k, xp: Object.values(X.e).filter((e) => e.d === k).reduce((a, e) => a + e.xp, 0) })),
-      vows: vows.map((v) => ({ id: v.id, name: v.name, streak: A.streak ? A.streak(v) : null, start: (LS.get("ordo.starts", {})[v.id]) || v.start, best: Math.max((LS.get("ordo.best", {})[v.id]) || 0, v.best || 0) || null })),
+      vows: vows.map((v) => ({ id: v.id, name: v.name, streak: A.streak ? A.streak(v) : null, start: (LS.get("ordo.starts", {})[v.id]) || v.start, best: Math.max((LS.get("ordo.best", {})[v.id]) || 0, v.best || 0) || null, win: A.winInfo ? A.winInfo(v) || undefined : undefined })),
       breaches30: LOG.filter((e) => e.k === "breach" && e.d >= since(30)).map((e) => ({ v: e.v, d: e.d, why: e.why || "" })),
       calls30: LOG.filter((e) => e.k === "call" && e.d >= since(30)).map((e) => ({ v: e.v, d: e.d, st: e.st })),
       tasks: Object.values(S.tasks).filter((t) => !t.del && (!t.end || t.end >= t0)).map((t) => ({ t: t.t, type: t.type, target: t.target, unit: t.unit, rep: repText(t) || "раз", time: t.time || "", gym: isGym(t), rate14: rate(t),
@@ -3424,7 +3478,7 @@
       steps: { month: periodSteps(t0.slice(0, 7)), year: periodSteps(t0.slice(0, 4)) },
       faith: Object.assign(faith(), { comeback: comeback() }),
       weight: { last: weightOn(t0, "last"), avg7: weightOn(t0, "avg7") },
-      journal: Object.keys(S.journal).filter((k) => k >= since(14) && jSent(k)).sort().map((k) => { const J = S.journal[k]; return { d: k, mood: J.mood ? +J.mood : null, meal: J.meal || null, tags: (J.tags || []).map((x) => JTAGS[x] || x), text: (J.text || "").trim().slice(0, 1500) }; }),
+      journal: Object.keys(S.journal).filter((k) => k >= since(14) && jSent(k)).sort().map((k) => { const J = S.journal[k]; return { d: k, mood: J.mood ? +J.mood : null, meal: J.meal || null, food: J.food != null ? J.food : null, tags: (J.tags || []).map((x) => JTAGS[x] || x), text: (J.text || "").trim().slice(0, 1500) }; }),
       nights: Object.keys(S.night).filter((k) => k >= since(14)).sort().map((k) => { const N = S.night[k]; return { d: k, at: N.at, kind: N.kind || "", topic: N.topic || "", text: (N.text || "").slice(0, 140), dealt: N.dealt || "" }; }),
       poker: { days: days14.map((k) => Object.assign({ d: k }, pDay(k) || {})).filter((x) => x.hands), month: periodHands(t0.slice(0, 7)), year: periodHands(t0.slice(0, 4)) },
       health: days14.map((k) => ({ d: k, steps: (hDay(k) || {}).steps, sleepMin: (hDay(k) || {}).sleepMin, weight: (hDay(k) || {}).weight, up: S.wake[k] || null, feel: (S.sleep[k] || {}).q || null, siren: (S.sleep[k] || {}).siren || null, wakes: (S.sleep[k] || {}).wakes ?? null, bed: (S.sleep[k] || {}).bed || null, wake: (S.sleep[k] || {}).wake || null, awakeMin: (S.sleep[k] || {}).gap || null, napMin: (S.sleep[k] || {}).nap || null, sleepHealth: (hDay(k) || {}).sleepHealth || null, sleepFocus: (focusSleep(k) || {}).txt || null, dream: (S.sleep[k] || {}).dream || null })).filter((x) => x.steps != null || x.sleepMin || x.up || x.siren || x.dream),

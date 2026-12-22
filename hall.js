@@ -759,7 +759,7 @@
     const P = k.proto, st = API().protoStats ? API().protoStats(v.id) : null; if (!P || !st) return true;
     const dw = (n) => (API().daysWord ? API().daysWord(n) : "днів"), o = Object.assign({}, st, { dw: dw(st.streak), name: v.name });
     if ((await say(fillT(P.about, o))) === "closed") return false;
-    const facts = `${st.next ? `До віхи ${st.next} — ${st.left} ${dw(st.left)}. ` : ""}Зараз ${st.streak} ${dw(st.streak)}, рекорд ${st.best}.${st.breaks ? ` Зривів цього місяця: ${st.breaks}.` : ""}${st.win ? ` Вікна місяця: ${st.win.used} з ${st.win.limit}.` : ""}`;     // 1.12: вперед, без «за 30 діб» (власник: «час — вперед»)
+    const facts = `${st.next ? `До віхи ${st.next} — ${st.left} ${dw(st.left)}. ` : ""}Зараз ${st.streak} ${dw(st.streak)}, рекорд ${st.best}.${st.breaks ? ` Зривів цього місяця: ${st.breaks}.` : ""}${st.win ? ` Вікна місяця: ${String(st.win.used).replace(".", ",")} з ${st.win.limit}.` : ""}`;     // 1.12: вперед, без «за 30 діб» (власник: «час — вперед»)
     if ((await say(facts)) === "closed") return false;
     const mood = st.streak === 0 || (st.fell30 && st.streak < 7) ? "fall" : st.next && st.left <= Math.max(3, Math.round(st.next * 0.1)) ? "near" : st.streak >= 30 ? "strong" : "steady";
     const L = P[mood] || P.steady || []; const t = Array.isArray(L) ? L[Math.floor(Math.random() * L.length)] : L;

@@ -126,7 +126,15 @@
   const cache = {};                                  // ключ → Map(шлях → значення), яке вже є на сервері (чи щойно туди поїхало)
   const pend = new Map(get("ordo.k.cloud.pend", []));        // шлях → { v, del } — ще не дійшло (офлайн, помилка)
   const savePend = () => put("ordo.k.cloud.pend", [...pend.entries()]);
-  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const canon = (x) => JSON.stringify(x, (k, v) => (plain(v) ? Object.keys(v).sort().reduce((o, kk) => { o[kk] = v[kk]; return o; }, {}) : v));
+  const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b) || (plain(a) && plain(b) && canon(a) === canon(b));     // база (jsonb) міняє порядок полів — це не зміна
+  /* 22.12.2026 (ревʼю): хто новіший, коли відповідь бази й власна відправка розминулись у дорозі.
+     sentAt — коли база підтвердила власний запис (дозапит, що почався раніше, міг прочитати ще старе — таким рядкам не віримо);
+     farTs — мітка бази останнього чужого рядка, застосованого тут (старіший за нього — запізнілий, не беремо) */
+  const sentAt = new Map(), farTs = new Map(), ms = (t) => Date.parse(t) || 0;
+  /* ready — уміст бази вже звірено з тим, що на пристрої. До того нічого не відправляємо: недочекана перша звірка (слабкий інтернет)
+     інакше послала б у базу початковий порожній стан поверх справжнього */
+  let ready = false, mergeFn = null;
   let lastTs = get("ordo.k.cloud.ts", "");
   const keyOf = (p) => p.split("/")[0];
   const emit = (keys) => { try { window.dispatchEvent(new CustomEvent("ordo-cloud", { detail: { keys } })); } catch (e) {} };
@@ -143,14 +151,16 @@
   function onSet(k) { if (!active || !DATA_KEY(k)) return; dirty.add(k); clearTimeout(dirtyT); dirtyT = setTimeout(sendDirty, 350); }
   function diffKey(k) {
     const str = rawGet.call(localStorage, k), now = str == null ? new Map() : flatten(k, str), old = cache[k] || new Map();
-    for (const [p, v] of now) if (!old.has(p) || !eq(old.get(p), v)) pend.set(p, { v });
-    for (const [p] of old) if (!now.has(p)) pend.set(p, { del: true });
+    for (const [p, v] of now) if (!old.has(p) || !eq(old.get(p), v)) { pend.set(p, { v }); farTs.delete(p); }
+    for (const [p] of old) if (!now.has(p)) { pend.set(p, { del: true }); farTs.delete(p); }
     cache[k] = now;
   }
+  /* незаписані зміни → черга на диску; синхронно, тож встигає й тоді, коли застосунок саме згортають чи перезапускають */
+  function stash() { if (!active || !ready || !dirty.size) return; [...dirty].forEach((k) => diffKey(k)); dirty.clear(); savePend(); }
   async function sendDirty() {
-    if (!active) return;
+    if (!active || !ready) return;
+    stash();
     if (sending) { clearTimeout(dirtyT); dirtyT = setTimeout(sendDirty, 300); return; }
-    [...dirty].forEach((k) => diffKey(k)); dirty.clear(); savePend();
     if (!pend.size) return;
     sending = true; status = "saving"; emit([]);
     try {
@@ -160,7 +170,7 @@
         const rows = await Promise.all(part.map(async ([p, x]) => ({ user_id: user.id, path: p, val: x.del ? null : await sealVal(p, x.v), del: !!x.del, dev: d })));
         const { error } = await sb.from("docs").upsert(rows, { onConflict: "user_id,path", returning: "minimal" });
         if (error) throw error;
-        part.forEach(([p, x]) => { if (pend.get(p) === x) pend.delete(p); });
+        const at = Date.now(); part.forEach(([p, x]) => { sentAt.set(p, at); if (pend.get(p) === x) pend.delete(p); });
       }
       savePend(); status = "ok"; lastErr = "";
     } catch (e) { status = "err"; lastErr = (e && e.message) || String(e); setTimeout(() => onSet("ordo.day"), 15000); }
@@ -168,17 +178,26 @@
   }
 
   /* записи з сервера → localStorage (без перехоплень) → подія для застосунку */
-  const canon = (x) => JSON.stringify(x, (k, v) => (plain(v) ? Object.keys(v).sort().reduce((o, kk) => { o[kk] = v[kk]; return o; }, {}) : v));
-  async function applyRows(rows) {
-    const touched = new Set(), d = dev();
+  /* t0 — коли почався дозапит (для живої підписки — нема) */
+  async function applyRows(rows, t0) {
+    if (!ready) return [];                                     // перша звірка ще йде — вона візьме все сама
+    const touched = new Set(), d = dev(), vals = new Map();
+    for (const r of rows) if (!r.del) vals.set(r, await openVal(r.val));
+    /* звідси й до кінця — без await: щойно зроблена тут зміна (ще не в черзі) спершу стає в чергу, інакше чужий рядок того самого ключа її стер би */
+    const ks = new Set(rows.map((r) => keyOf(r.path))); let own = false;
+    [...dirty].forEach((k) => { if (ks.has(k)) { diffKey(k); dirty.delete(k); own = true; } });
+    if (own) { savePend(); clearTimeout(dirtyT); dirtyT = setTimeout(sendDirty, 350); }
     for (const r of rows) {
       if (r.ts && r.ts > lastTs) lastTs = r.ts;
-      if (r.dev === d) continue;                               // власний запис, що повернувся з бази: він уже тут
       if (pend.has(r.path)) continue;                          // своя ще не відправлена зміна сильніша
+      if (t0 && sentAt.get(r.path) >= t0) continue;            // своє дійшло, поки дозапит був у дорозі, — у відповіді ще могло бути старе
+      const far = farTs.get(r.path);
+      if (r.dev === d) { if (!far || ms(r.ts) <= ms(far)) continue; farTs.delete(r.path); }      // власний запис, що повернувся з бази: він уже тут (крім випадку, коли його перекрив запізнілий чужий)
+      else { if (far && ms(r.ts) < ms(far)) continue; if (r.ts) farTs.set(r.path, r.ts); }
       const k = keyOf(r.path); if (!DATA_KEY(k)) continue;
       const m = cache[k] || (cache[k] = new Map());
       if (r.del) { if (m.has(r.path)) { m.delete(r.path); touched.add(k); } continue; }
-      const v = await openVal(r.val);
+      const v = vals.get(r);
       if (!m.has(r.path) || !eq(m.get(r.path), v)) { m.set(r.path, v); touched.add(k); }
     }
     put("ordo.k.cloud.ts", lastTs);
@@ -195,7 +214,7 @@
   async function pullSince(ts) {
     const all = [];
     for (let from = 0; ; from += 1000) {
-      let q = sb.from("docs").select("path,val,del,ts,dev").order("ts", { ascending: true }).range(from, from + 999);
+      let q = sb.from("docs").select("path,val,del,ts,dev").order("ts", { ascending: true }).order("path", { ascending: true }).range(from, from + 999);
       if (ts) q = q.gt("ts", ts);
       const { data, error } = await q; if (error) throw error;
       all.push(...data); if (data.length < 1000) break;
@@ -213,8 +232,9 @@
   function catchUp() {
     if (!active) return Promise.resolve([]);
     if (catching) return catching;
-    const full = fullDue();
-    catching = pullSince(full ? "" : since()).then(async (rows) => { const ch = await applyRows(rows); if (full) put("ordo.k.cloud.full", Date.now()); return ch; })
+    if (!ready) { catching = firstPass().then((ch) => { status = "ok"; if (ch.length) emit(ch); return ch; }).catch(() => []).finally(() => { catching = null; caughtAt = Date.now(); }); return catching; }     // перша звірка не вдалась — ще раз
+    const full = fullDue(), t0 = Date.now();
+    catching = pullSince(full ? "" : since()).then(async (rows) => { const ch = await applyRows(rows, t0); if (full) put("ordo.k.cloud.full", Date.now()); return ch; })
       .catch(() => []).finally(() => { catching = null; caughtAt = Date.now(); });
     return catching;
   }
@@ -235,9 +255,25 @@
       dirty.add(k);
     }
     put("ordo.k.cloud.ts", lastTs); put("ordo.k.cloud.init", Date.now());
-    await sendDirty();
+    ready = true; await sendDirty();
     return changed;
   }
+  /* дані на пристрої щойно замінено копією (Сховище → відновити): база має стати такою самою, а не повернути попереднє.
+     Порівнюємо з базою й відправляємо різницю. Ключ, якого в копії нема зовсім (копія старша за цей розділ застосунку), лишається з бази, а не стирається */
+  async function pushSync() {
+    const rows = await pullSince(""), byKey = {};
+    for (const r of rows) { if (r.ts > lastTs) lastTs = r.ts; if (r.del) continue; const k = keyOf(r.path); if (DATA_KEY(k)) (byKey[k] = byKey[k] || new Map()).set(r.path, await openVal(r.val)); }
+    pend.clear(); dirty.clear(); const changed = [];
+    new Set(localKeys().concat(Object.keys(byKey))).forEach((k) => {
+      cache[k] = byKey[k] || new Map();
+      if (rawGet.call(localStorage, k) != null) { diffKey(k); return; }
+      const s = unflatten(k, cache[k]); if (s != null) { rawSet.call(localStorage, k, s); changed.push(k); }
+    });
+    savePend(); put("ordo.k.cloud.ts", lastTs); put("ordo.k.cloud.full", Date.now()); put("ordo.k.cloud.init", Date.now()); put("ordo.k.cloud.push", 0);
+    ready = true; await sendDirty();
+    return changed;
+  }
+  const firstPass = () => (get("ordo.k.cloud.push", 0) ? pushSync() : firstSync(mergeFn));
 
   /* перший вхід версії з дрібними записами: відправити ВСЕ своє (upsert лише додає — обʼєднання з іншими пристроями, нічого не губиться)
      і прибрати старий цілий запис. Позначка — після успішної відправки (не вийшло — спробуємо на наступному запуску) */
@@ -264,20 +300,22 @@
   function init(mergeData) { initP = initReal(mergeData); return initP; }
   async function initReal(mergeData) {
     const s = await session(); if (!s) { status = "out"; return { active: false }; }
-    user = s.user; active = true; status = "sync";
+    user = s.user; active = true; status = "sync"; mergeFn = mergeData;
     let changed = [];
     try {
-      if (!get("ordo.k.cloud.init", 0)) changed = await firstSync(mergeData);
+      if (get("ordo.k.cloud.push", 0) || !get("ordo.k.cloud.init", 0)) changed = await firstPass();
       else {
         /* записи з момента завантаження до входу — у відправку (порівнюємо з тим, що було на старті, а не з уже зміненим) */
         localKeys().forEach((k) => { const b = Object.prototype.hasOwnProperty.call(BOOT, k) ? BOOT[k] : null; cache[k] = b == null ? new Map() : flatten(k, b); if (rawGet.call(localStorage, k) !== b) diffKey(k); });
-        const full = fullDue(); changed = await applyRows(await pullSince(full ? "" : since())); if (full) put("ordo.k.cloud.full", Date.now());
+        ready = true;
+        const full = fullDue(), t0 = Date.now(); changed = await applyRows(await pullSince(full ? "" : since()), t0); if (full) put("ordo.k.cloud.full", Date.now());
         [...pend.keys()].forEach((p) => dirty.add(keyOf(p))); if (pend.size) sendDirty(); }
       status = "ok";
     } catch (e) { status = "err"; lastErr = (e && e.message) || String(e); }
     migrate();
     subscribe();
     document.addEventListener("visibilitychange", () => { if (!document.hidden) catchUp(); else sendDirty(); });
+    window.addEventListener("pagehide", stash);
     window.addEventListener("online", () => { catchUp(); sendDirty(); });
     return { active: true, changed };
   }
@@ -356,15 +394,17 @@
   /* «Звірити з базою» (26.11.2026): пристрій стає точно таким, як база. Тягнемо все; кожен ключ даних збираємо з рядків бази;
      ще не відправлене (pend) лишаємо своє. Локальне, чого в базі нема, — геть (так зникають «зайві» записи, що лишились після збою) */
   async function resyncAll() {
-    if (!active) return { ok: false };
+    if (!active || !ready) return { ok: false };
     await sendDirty().catch(() => {});
-    const rows = await pullSince(""), byKey = {};
+    const t0 = Date.now(), rows = await pullSince(""), byKey = {};
     for (const r of rows) { if (r.ts > lastTs) lastTs = r.ts; if (r.del) continue; const k = keyOf(r.path); if (!DATA_KEY(k)) continue; (byKey[k] = byKey[k] || new Map()).set(r.path, await openVal(r.val)); }
+    stash();                                                                 // зміни, зроблені, поки база відповідала, — теж своє
     const keys = new Set(Object.keys(byKey).concat(localKeys().filter(DATA_KEY)));
     let n = 0;
     for (const k of keys) {
       const m = byKey[k] || new Map();
       for (const [p, x] of pend) if (keyOf(p) === k) { if (x.del) m.delete(p); else m.set(p, x.v); }     // своє невідправлене — сильніше
+      for (const [p, at] of sentAt) if (at >= t0 && keyOf(p) === k && !pend.has(p)) { const c = cache[k]; if (c && c.has(p)) m.set(p, c.get(p)); else m.delete(p); }     // і те, що дійшло вже після запиту
       const sv = m.size ? unflatten(k, m) : null, cur = rawGet.call(localStorage, k);
       if (sv == null) { if (cur != null && ![...pend.keys()].some((p) => keyOf(p) === k)) { rawDel.call(localStorage, k); n++; } continue; }
       if (sv !== cur) { rawSet.call(localStorage, k, sv); n++; }
@@ -375,8 +415,8 @@
   }
   window.ORDO_CLOUD = {
     artBlob, srvGet, srvSet, srvOn, call, ingestKey, pushSub,
-    init, whenReady, signIn, signUp, signOut, claim, claimStrict, catchUp, onSet, flush: sendDirty, resyncAll,
+    init, whenReady, signIn, signUp, signOut, claim, claimStrict, catchUp, onSet, flush: sendDirty, resyncAll, restored: () => put("ordo.k.cloud.push", 1),
     active: () => active, user: () => user && user.email, status: () => ({ status, err: lastErr, pend: pend.size, ts: lastTs, caughtAt }),
-    _t: { flatten, unflatten }
+    _t: { flatten, unflatten, applyRows }
   };
 })();

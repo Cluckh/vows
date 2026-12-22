@@ -384,7 +384,7 @@
   }
   /* повертає текст «чим заплачено» (truthy) або false; quiet — без власного тосту (викликач покаже його разом зі своїм) */
   function use(kind, quiet) {
-    const w = kind === "reroll" ? "перекидання" : "відстрочку", s = srcInfo(kind); let m;
+    const w = { reroll: "перекидання", rest: "день відпочинку", breath: "друге дихання" }[kind] || "відстрочку", s = srcInfo(kind); let m;
     if (s.left > 0) { G.use["u" + Date.now().toString(36)] = { kind, per: kind === "reroll" ? weekKey(today()) : today().slice(0, 7), at: Date.now() };
       m = `${s.relics.map((n) => `«${esc(n)}»`).join(", ")}: ${w} використано${s.left > 1 ? ` · ще ${s.left - 1} ${s.per}` : ` · знову ${s.renew}`}`; }
     else if (s.tk > 0) { G.tk["t" + Date.now().toString(36)] = { kind, d: -1, at: Date.now() }; m = `Жетон: ${w} використано · лишилось ${s.tk - 1}`; }
@@ -531,7 +531,7 @@
     const full = L.map((x) => ({ d: x.d, t: x.why, g: x.g + (G.bon["rb:" + x.id] || 0) + (G.bon["bl:" + x.id] || 0), bl: !!G.bon["bl:" + x.id] }));
     const small = {}; full.filter((x) => x.g < 10 && !x.bl).forEach((x) => { const o = small[x.d] = small[x.d] || { d: x.d, t: "справи й протоколи дня", g: 0, n: 0 }; o.g += x.g; o.n++; });
     const feed = full.filter((x) => x.g >= 10 || x.bl).concat(Object.values(small))
-      .concat(Object.entries(G.inc).filter(([, v]) => fresh(v)).map(([, v]) => ({ d: new Date(v.at).toISOString().slice(0, 10), t: v.why, g: v.amt })))
+      .concat(Object.entries(G.inc).filter(([, v]) => fresh(v)).map(([, v]) => ({ d: dayOf(v.at), t: v.why, g: v.amt })))
       .sort((a, c) => (c.d > a.d ? 1 : c.d < a.d ? -1 : 0)).slice(0, 5);
     const outs = Object.values(G.out).filter((o) => live(o) && fresh(o)).sort((a, c) => c.at - a.at).slice(0, 4);
     const tkR = tokens("reroll"), tkE = tokens("extend");
@@ -726,7 +726,7 @@
     const R = ["common", "rare", "legend", "myth"], top = Math.max(0, R.indexOf(lootRar(L))); let i = -1;
     const step = () => {
       const c = el && el.classList.contains("open") && el.querySelector(".gd-chest");
-      if (!c) { reveals.unshift({ loot: L, kicker: o.kicker }); return; }                // закрили посеред відкриття — здобич покажемо пізніше
+      if (!c) { reveals.unshift({ loot: L, kicker: o.kicker }); clearTimeout(revealT); revealT = setTimeout(nextReveal, 800); return; }                // закрили посеред відкриття — здобич покажемо пізніше
       if (i < top) { i++; R.forEach((x) => c.classList.remove("rar-" + x)); c.classList.add("is-glow", "rar-" + R[i]); c.style.animation = "none"; void c.offsetWidth; c.style.animation = "";
         const A = API(); if (A.FX && A.FX.buzz) A.FX.buzz(i >= 2 ? "medium" : "light"); chestT = setTimeout(step, i < top ? 1100 : 1700); return; }
       if (rid && !ART[rid] && waited++ < 8) { chestT = setTimeout(step, 1000); return; }
@@ -776,7 +776,7 @@
       G.out["s" + Date.now().toString(36)] = { at: Date.now(), amt: it.p, kind: "shop", st: "done", item: it.n };
       if (it.id === "chest" || it.id === "cmdchest") { boughtId = null; save(); const cmd = it.id === "cmdchest", L = openChest(null, null, cmd); render("chest", cmd ? { kicker: "Контейнер Командора", why: "Матеус знімає пломбу з короною…" } : null); fx("open"); chestPlay(L, cmd ? { kicker: "Контейнер Командора" } : null); return; }
       if (it.id === "elixir") { G.elix = Object.assign({}, G.elix, { [addDay(today(), 1)]: Date.now() }); save(); fx("yes"); render("shop"); toast(`${tkIc("elixir")} Завтра ідеальний день — ×1,5`); setTimeout(() => { boughtId = null; if (el && el.classList.contains("open") && mode === "shop") render("shop"); }, 1500); return; }
-      if (it.id === "scroll") { G.scroll = weekKey(today()); save(); fx("yes"); render("shop"); const Dy = DAY(); if (Dy && Dy.trigger) Dy.trigger("legend"); toast(`${tkIc("scroll")} Командор уже несе легендарну місію — у «Добі»`); setTimeout(() => { boughtId = null; if (el && el.classList.contains("open") && mode === "shop") render("shop"); }, 1500); return; }
+      if (it.id === "scroll") { G.scroll = weekKey(today()); save(); fx("yes"); render("shop"); const Dy = DAY(); if (Dy && Dy.trigger) Dy.trigger("legend", null, "scroll" + weekKey(today())); toast(`${tkIc("scroll")} Командор уже несе легендарну місію — у «Добі»`); setTimeout(() => { boughtId = null; if (el && el.classList.contains("open") && mode === "shop") render("shop"); }, 1500); return; }
       G.tk["t" + Date.now().toString(36)] = { kind: it.id, d: 1, at: Date.now() }; save(); fx("yes"); render("shop");
       toast(`${tkIc(it.id)} <b>+1</b> ${esc(it.n.toLowerCase())} · тепер ${tokens(it.id)}`);
       setTimeout(() => { boughtId = null; if (el && el.classList.contains("open") && mode === "shop") render("shop"); }, 1500); return;

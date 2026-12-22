@@ -274,7 +274,7 @@
       const cd = {}; new Set(Object.keys(a.cd || {}).concat(Object.keys(b.cd || {}))).forEach((k) => { cd[k] = newer((a.cd || {})[k], (b.cd || {})[k]); });     // кардіо-сесії
       out["ordo.gym"] = JSON.stringify(Object.assign({}, b, a, { log, w, cd }));
     }
-    if (L["ordo.bank"] || R["ordo.bank"]) { const a = P(L, "ordo.bank", {}), b = P(R, "ordo.bank", {}); out["ordo.bank"] = JSON.stringify(Object.assign({}, b, a, { seen: Object.assign({}, b.seen, a.seen) })); }
+    if (L["ordo.bank"] || R["ordo.bank"]) { const a = P(L, "ordo.bank", {}), b = P(R, "ordo.bank", {}); out["ordo.bank"] = JSON.stringify(Object.assign({}, b, a, { seen: Object.assign({}, b.seen, a.seen), ok: [...new Set([].concat(b.ok || [], a.ok || []))], honest: Object.assign({}, b.honest, a.honest), week: (a.week || "") > (b.week || "") ? a.week : b.week || a.week || "" })); }
     if (L["ordo.calls"] || R["ordo.calls"]) {            // виклики зі сповіщень, які вже показано на будь-якому пристрої (2 доби)
       const a = P(L, "ordo.calls", {}), b = P(R, "ordo.calls", {}), c = Object.assign({}, b, a);
       Object.keys(b).forEach((k) => { if (a[k] && b[k] > a[k]) c[k] = b[k]; });
@@ -593,8 +593,12 @@
   }
   async function restoreFrom(text, label) {
     const r = await readBackup(text, null);
-    if (!confirm(`Відновити дані з копії ${label}? Поточні дані на телефоні буде замінено.`)) return;
-    applyData(r.data); location.reload();
+    if (!confirm(`Відновити дані з копії ${label}? Поточні дані буде замінено — тут, у базі й на інших пристроях.`)) return;
+    applyData(r.data);
+    /* 22.12.2026: раніше копія лягала лише на пристрій, а база при наступній звірці повертала все назад */
+    if (window.ORDO_CLOUD && window.ORDO_CLOUD.restored) window.ORDO_CLOUD.restored();
+    { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (this === localStorage && DATA_KEY(k)) return; return set.call(this, k, v); }; }     // модулі ще тримають попередній стан — до перезапуску не пишуть
+    location.reload();
   }
   let vaultWired = false;
   function wireVault() {

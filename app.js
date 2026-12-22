@@ -501,7 +501,7 @@ window.ORDO_START = function () {
   const todayMark = (v) => LOG.find((e) => e.k === "mark" && e.v === v.id && e.d === todayKey());
 
   function breach(v, why, n, d) {
-    const prev = streak(v), t = d || todayKey();
+    const t = d || todayKey(), prev = t < todayKey() ? streakAt(v, t) : streak(v);       // 22.12.2026: зрив заднім числом — стрік того дня, а не сьогоднішній
     if (prev > (BEST[v.id] || 0)) { BEST[v.id] = prev; LS.set("ordo.best", BEST); }
     /* сьогоднішня відмітка вікна більше не заморожує — день став днем зриву */
     LOG = LOG.filter((e) => !((e.k === "mark" || e.k === "part") && e.v === v.id && e.d === t));
@@ -1384,7 +1384,7 @@ window.ORDO_START = function () {
     if (it.lost) return false;
     const t = tyOf(it);
     if (t === "once" && !it.done && window.ORDO_ARM && window.ORDO_ARM.gameDoneFor) {          // «Пройти Elden Ring…» — гру позначено пройденою в бібліотеці
-      const g = window.ORDO_ARM.gameDoneFor(it.t); if (g && /пройти|пройду|подолати|закрити|добити/i.test(it.t || "")) { it.done = g.d || todayKey(); it.auto = 1; logPush({ k: "goal", gid: it.id, kind, key, t: it.t, d: it.done }); return true; }
+      const g = window.ORDO_ARM.gameDoneFor(it.t); if (g && /пройти|пройду|подолати|закрити|добити/i.test(it.t || "")) { it.done = String(g.d).length === 10 ? g.d : todayKey(); it.auto = 1; logPush({ k: "goal", gid: it.id, kind, key, t: it.t, d: it.done }); return true; }
     }
     if (t === "once" || t === "measure") return false;
     const c = complete(it, key);

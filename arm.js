@@ -249,6 +249,7 @@
   /* назва гри кирилицею й латиницею — одна гра: «Елден Рінг» = «Elden Ring» */
   const LAT = { а: "a", б: "b", в: "v", г: "g", ґ: "g", д: "d", е: "e", є: "e", ж: "zh", з: "z", и: "y", і: "i", ї: "i", й: "y", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "h", ц: "ts", ч: "ch", ш: "sh", щ: "sch", ь: "", ю: "yu", я: "ya" };
   const lat = (s) => norm(s).replace(/[а-яіїєґ]/g, (c) => LAT[c] || "");
+  const nextDay = (ds) => "ABCDEFGHIJ".split("").find((x) => !ds.includes(x));      // перша вільна літера: після видалення дня A нова не повторить наявну
   const gameDoneFor = (text) => { const s = norm(text), sl = lat(text); return libGames().find((g) => g.st === "done" && g.d && norm(g.t).length >= 4 && (s.includes(norm(g.t)) || sl.includes(lat(g.t)))) || null; };
 
   /* лічильники для медалей і цілей */
@@ -361,7 +362,7 @@
       h += `<div class="gs-kicker">Спортвідсік</div><div class="sheet__title dy-sht">Спліт</div>
         <p class="dy-note">Дні йдуть по черзі: ${DS.join(" → ")} → ${DS[0]}… Назва — що тренуєш. Вправи до дня — тап на вправу в списку робочих ваг.</p>
         <ul class="ar-spe">${DS.map((d) => `<li><b>${esc(d)}</b><input class="dy-in" data-spl="${esc(d)}" value="${esc(dayLabel(d))}" placeholder="напр.: груди · спина"><em>${catalog().filter((e) => e.day === d).length} впр.</em>${DS.length > 1 ? `<button type="button" class="gy-x" data-spdel="${esc(d)}" aria-label="Прибрати день">×</button>` : ""}</li>`).join("")}</ul>
-        ${DS.length < 6 ? `<button type="button" class="gl-new" data-ar="spadd"><svg><use href="#i-plus"/></svg>День ${String.fromCharCode(65 + DS.length)}</button>` : ""}
+        ${DS.length < 6 ? `<button type="button" class="gl-new" data-ar="spadd"><svg><use href="#i-plus"/></svg>День ${nextDay(DS)}</button>` : ""}
         <button type="button" class="btn btn--gold" data-ar="spsave">Зберегти</button><button type="button" class="btn btn--ghost" data-ar="close">Закрити</button>`;
     } else if (mode === "lib") {
       want(libBooks(true).map((b) => "book:" + (b.art || String(b.t || "").toLowerCase().trim())).concat(libGames(true).filter((g) => g.t).map((g) => "game:" + (g.art || g.t.toLowerCase()))));   // і закинутим — уже намальоване не пропадає
@@ -416,7 +417,7 @@
     const b = e.target.closest("[data-ar]"); if (!b) return;
     const a = b.dataset.ar;
     if (a === "split") { show("split"); return; }
-    if (a === "spadd") { readSplit(); const d = String.fromCharCode(65 + ARM.split.order.length); ARM.split.order.push(d); ARM.split.labels[d] = ""; ARM.split.mt = Date.now(); saveA(); render(); return; }
+    if (a === "spadd") { readSplit(); const d = nextDay(ARM.split.order); ARM.split.order.push(d); ARM.split.labels[d] = ""; ARM.split.mt = Date.now(); saveA(); render(); return; }
     if (a === "spsave") { readSplit(); ARM.split.mt = Date.now(); saveA(); fx("yes", "medium"); close(); return; }
     if (a === "close") { close(); return; }
     if (a === "lib") { saveNote(); mode = "lib"; render(); return; }
@@ -464,7 +465,7 @@
     if (e.target.closest('[data-ar="cardio"]')) { const Y = DY(); if (Y && Y.cardioOpen) Y.cardioOpen(); return; }
     if (e.target.closest('[data-ar="custom"]')) { const Y = DY(); if (Y && Y.gymOpen) Y.gymOpen(null, true); return; }
   });
-  window.addEventListener("ordo-art", () => { refresh(); if (el && el.classList.contains("open")) render(); });
+  window.addEventListener("ordo-art", () => { refresh(); const f = document.activeElement; if (el && el.classList.contains("open") && !(f && el.contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName))) render(); });     // пише — не перемальовуємо: незбережений текст зник би
 
   /* для писаря: зведення Спортвідсіку й бібліотеки */
   function writer() {

@@ -318,7 +318,7 @@
       ${bar}${dyn ? `<div class="tr-row">${dyn}</div>` : ""}${pts.length > 2 ? sparkSVG(pts).replace("tr-roll__sp", "tr-roll__sp nw-sp") : ""}
       <ul class="nw-list">${X.rows.slice().sort((a, b) => b.e - a.e).map(row).join("")}</ul>
       ${form}
-      <p class="tr-at">курс монобанку: ${X.eur.toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ₴/€ · ${X.usd.toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ₴/$${lastCash ? ` · готівку оновлено ${new Date(lastCash).toLocaleDateString("uk-UA", { day: "numeric", month: "long" })}` : ""} · кредити Ордену не рахуються, доки не виведені</p></div>`;
+      <p class="tr-at">курс монобанку: ${X.eur.toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ₴/€ · ${X.usd.toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ₴/$${lastCash ? ` · готівку оновлено ${new Date(lastCash).toLocaleDateString("uk-UA", { day: "numeric", month: "long" })}` : ""} · кредити корабля не рахуються, доки не виведені</p></div>`;
   }
   /* ------------------------------------------------------------ ручні операції (17.12.2026, Андрій: «ручне внесення не працює на айфоні:
      поля криво, кнопки не реагують — щоб нормально вносити і з компа, і з телефона»). Було: три поля балансу в рядок (на телефоні вилазили
@@ -553,6 +553,7 @@
     const ch = opts[i], wk = whoKey(t);
     if (ch.v === "repay" && !repaid(t)) { await h.say(fill(L.repayNo || "Не бачу переказу з білої. Переклади — і відповіси ще раз.", o)); return true; }   // не позначаємо — спитаю знову
     W.seen[t.id] = ch.v === "family" || ch.v === "repay" ? "ok" : ch.v; if (ch.v === "family" && wk && !W.ok.includes(wk)) W.ok.push(wk);
+    if (ch.v === "later") asked(t.id);                                  // обіцяли повернутись — повернемось завтра (у межах трьох днів)
     saveW();
     await h.say(ch.v === "family" && !wk ? "Добре. Імені отримувача банк не показав, тож запамʼятати не можу — наступного разу спитаю знову." : fill(ch.r, o));
     if (ch.v === "breach" && A.openVow) { h.close(); setTimeout(() => A.openVow(t.w), 450); return false; }
@@ -654,17 +655,19 @@
     if ((await h.say(fill(L.say, x.o))) === "closed") return false;
     const i = await h.choose(fill(L.q, x.o), L.c.map((c) => fill(c.t, x.o)), "hall__acts--list");
     if (i === "closed") return false;
-    const ch = L.c[i]; W.seen[x.id] = ch.v; saveW();
+    const ch = L.c[i]; W.seen[x.id] = ch.v; if (ch.v === "later") asked(x.id); saveW();
     await h.say(fill(ch.r, x.o));
     if (ch.v === "breach" && A.openVow) { h.close(); setTimeout(() => A.openVow(x.k === "stop" ? "gambling" : "treasury"), 450); return false; }
     return true;
   }
+  /* «Не зараз» — спитаємо ще раз, але не того самого дня */
+  const asked = (id) => { W.frLater = Object.assign({}, W.frLater || {}, { [id]: today() }); };
+  const waits = (id) => W.seen[id] === "later" && (W.frLater || {})[id] === today();
   async function frScenes() {
     let I; try { I = frItems(); } catch (e) { return true; }
     for (const x of I.hard.slice(0, 2)) { if (!(await frHardScene(x))) return false; }
-    const later = (x) => W.seen[x.id] === "later" && (W.frLater || {})[x.id] === today();
-    for (const x of I.ask.filter((y) => !later(y)).slice(0, 1)) {
-      if (W.seen[x.id] === "later") { W.frLater = Object.assign({}, W.frLater || {}, { [x.id]: today() }); saveW(); }
+    for (const x of I.ask.filter((y) => !waits(y.id)).slice(0, 1)) {
+      if (W.seen[x.id] === "later") { asked(x.id); saveW(); }
       if (!(await frAskScene(x))) return false;
     }
     return true;
@@ -676,7 +679,7 @@
     if (!B || !B.watch) { const h = H(); if (U.length && h && h.isOpen()) h.close(); return; }
     const cutoff = Date.now() / 1000 - 3 * 86400;                  // питаємо лише про свіже; старше — у списку сторожі
     const ask = BK().ask || [], named = BK().named || [];
-    const todo = B.watch.filter((t) => ask.includes(t.w) && !W.seen[t.id] && t.t >= cutoff && !tooFresh(t) && !(t.w === "dignity" && ownWhite(t)) && !(named.includes(t.w) && W.ok.includes(whoKey(t)))).slice(0, 2);
+    const todo = B.watch.filter((t) => ask.includes(t.w) && (!W.seen[t.id] || (W.seen[t.id] === "later" && !waits(t.id) && (W.frLater || {})[t.id])) && t.t >= cutoff && !tooFresh(t) && !(t.w === "dignity" && ownWhite(t)) && !(named.includes(t.w) && W.ok.includes(whoKey(t)))).slice(0, 2);
     for (const t of todo) { if (!(await watchScene(t))) return; }
     if (!(await frScenes())) return;
     await weekScene();

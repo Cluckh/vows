@@ -112,13 +112,14 @@
     }
   }
   function repText(t) { const b = repText0(t); return b && t.end && t.rep && t.rep.f !== "none" && t.end >= today() ? `${b} · до ${human(t.end)}` : b; }     // 30.11: справа до числа
+  const every = (n, few, many) => `кожні ${n} ${n % 10 > 1 && n % 10 < 5 && !(n % 100 > 11 && n % 100 < 15) ? few : many}`;
   function repText0(t) {
     const r = t.rep || { f: "none" }, n = r.n || 1;
-    if (r.f === "day") return n > 1 ? `кожні ${n} дні` : "щодня";
+    if (r.f === "day") return n > 1 ? every(n, "дні", "днів") : "щодня";
     if (r.f === "wd") return "у будні";
     if (r.f === "we") return "у вихідні";
-    if (r.f === "week") { const ds = (r.days && r.days.length ? r.days : [wd(t.start)]).slice().sort(); return (n > 1 ? `кожні ${n} тижні: ` : "") + (ds.length === 7 ? "щодня" : ds.map((d) => WD[d]).join(", ")); }
-    if (r.f === "month") return n > 1 ? `кожні ${n} місяці` : `щомісяця, ${dt(t.start).getDate()}-го`;
+    if (r.f === "week") { const ds = (r.days && r.days.length ? r.days : [wd(t.start)]).slice().sort(); return (n > 1 ? every(n, "тижні", "тижнів") + ": " : "") + (ds.length === 7 ? "щодня" : ds.map((d) => WD[d]).join(", ")); }
+    if (r.f === "month") return n > 1 ? every(n, "місяці", "місяців") : `щомісяця, ${dt(t.start).getDate()}-го`;
     if (r.f === "year") return `щороку, ${human(t.start)}`;
     if (r.f === "mlast") return "в останній день місяця";
     return "";
@@ -1662,7 +1663,7 @@
           const rar = q.rar === "myth" ? "legend" : "rare", tg = Math.ceil(q.target * 0.85);
           Q.list.push({ id: q.id + "r", pid: q.pid + "~2", rar, giver: q.giver, t: `Друга спроба: ${q.t}`, scope: "day", days: 2,
             desc: `Ще два дні — і планка нижча: ${fmtN(tg)} ${q.unit || ""} замість ${fmtN(q.target)}. Зроблене зараховано.`,
-            type: "count", target: tg, unit: q.unit || "", xp: ECON.quest[rar][0], cats: null, limitPct: 0, limit: 0, vow: q.vow || null, app: q.app || null, appMax: q.appMax != null ? q.appMax : null, sessMax: q.sessMax || null, stopBB: q.stopBB || null, bn: q.bn || null, weight: null,
+            type: "count", target: tg, unit: q.unit || "", xp: ECON.quest[rar][0], cats: null, limitPct: 0, limit: 0, vow: q.vow || null, app: q.app || null, appMax: q.appMax != null ? q.appMax : null, sessMax: q.sessMax || null, stopBB: q.stopBB || null, bn: q.bn || null, pledge: q.pledge || null, skip0: q.skip0 || 0, weight: null,
             offer: roll("ro" + q.id) < 0.5 ? "Не встиг — буває навіть із найкращими. Даю ще два дні й трохи нижчу планку. Зроблене не пропало." : "Пілоте, ти пройшов більше половини шляху. Не кидай на узбіччі: два дні — і доведи.",
             accept: "Добре. Цього разу — до кінця.", decline: "Як знаєш. Не кожну битву треба добивати.", done: "Доведено. Друга спроба — теж перемога.",
             st: "offer", offerOn: t0, cur: q.cur || 0, retry: 1, from0: q.from });
@@ -1790,7 +1791,7 @@
       const rar = q.rar === "myth" ? "legend" : "rare";
       Q.list.push({ id: q.id + "e", pid: q.pid + "~e", rar, giver: q.giver, t: `Полегшене: ${q.t}`, scope: "day", days: 1,
         desc: `Менша мета: ${fmtN(tg)} ${q.unit || ""} замість ${fmtN(q.target)}. Строк той самий — по ${human(q.until)} включно (${left === 1 ? "лише сьогодні" : `ще ${left} дн. разом із сьогоднішнім`}). Уже є ${fmtN(q.cur || 0)} — вони зараховані. Нагорода скромніша.`,
-        type: "count", target: tg, unit: q.unit || "", xp: ECON.quest[rar][0], cats: null, limitPct: 0, limit: 0, vow: q.vow || null, app: q.app || null, appMax: q.appMax != null ? q.appMax : null, sessMax: q.sessMax || null, stopBB: q.stopBB || null, bn: q.bn || null, weight: null,
+        type: "count", target: tg, unit: q.unit || "", xp: ECON.quest[rar][0], cats: null, limitPct: 0, limit: 0, vow: q.vow || null, app: q.app || null, appMax: q.appMax != null ? q.appMax : null, sessMax: q.sessMax || null, stopBB: q.stopBB || null, bn: q.bn || null, pledge: q.pledge || null, skip0: q.skip0 || 0, weight: null,
         offer: "Бачу, пілоте, цей шлях зараз задовгий. Не кидай — візьми коротший: менша мета, той самий строк. Зроблене не пропаде.",
         accept: "Мудро. Краще дійти до ближчої вершини, ніж зірватися з далекої.", decline: "Добре. Тоді йди до повної мети — я вірю.", done: "Дійшов. Не так далеко, як планував, — але дійшов.",
         st: "offer", offerOn: t0, cur: q.cur || 0, replaces: q.id, from0: q.from, until0: q.until });
@@ -1818,13 +1819,13 @@
     }
     const ti = trigReady(), tr = ti >= 0 ? Q.trig.splice(ti, 1)[0] : "";
     if (tr) Q.tdone[trigBase(tr)] = Date.now();
-    const [trig, tag] = trigBase(tr).split("@")[0].split(":");
+    const [trig, tag] = trigBase(tr).split("@")[0].split(":"), bought = /@scroll/.test(tr);     // «Наказ Командора» куплено за кредити — приходить і понад стелю
     /* щоранку жереб: кожна рідкість кидається окремо, тож може випасти будь-яка, а щастя — то й дві-три одразу; одночасних — не більше стелі QCAP (з 20.12.2026).
        Одразу після попереднього того ж ґатунку шанс менший. У середньому (v1.1): рідкісний ~3 на тиждень, легендарний ~раз на 7–8 днів, міфічний ~раз на 3 тижні;5 місяця.
        Тригери (зрив, віха, три ідеальні дні) — понад жереб */
     const ODDS = { myth: [18, 0.045, 0.015], legend: [6, 0.18, 0.07], rare: [2, 0.5, 0.22] };     // [після скількох днів — повний шанс, повний, знижений]; v1.1: ~в 1,5 раза частіше
     const rolled = again ? [] : ["myth", "legend", "rare"].filter((r) => { const [d, hi, lo] = ODDS[r]; return roll(t0 + r[0]) < (since(r) >= d ? hi : lo); });
-    (trig ? [[trig, tag]] : []).concat(rolled.map((r) => [r, null])).forEach(([r, tg]) => { if (!room(r)) return; const q = draw(r, tg); if (q) { Q.list.push(q); Q.clock[r] = t0; } });
+    (trig ? [[trig, tag]] : []).concat(rolled.map((r) => [r, null])).forEach(([r, tg], i) => { if (!(trig && !i && bought) && !room(r)) return; const q = draw(r, tg); if (q) { Q.list.push(q); Q.clock[r] = t0; } });
     /* Маневр: не частіше ніж раз на 10 днів, ~15 % на день після того; лише коли на рахунку є чим заставити (і є місце під стелею) */
     if (!again && room() && since("stake") >= 10 && roll(t0 + "stake") < 0.15) { const q = drawStake(); if (q) { Q.list.push(q); Q.clock.stake = t0; } }
     saveQ();
@@ -3164,7 +3165,7 @@
       const n = a === "gpickx" ? b.dataset.n : (($("gyOwn") || {}).value || "").trim(); if (!n) return;
       const R = window.ORDO_ARM, e = R && R.catalog ? R.catalog().find((x) => x.n === n) : null, last = e ? R.stats(e).last : null;
       const sets = last ? last.reps.map((r) => ({ r, w: e.body ? null : last.w })) : [{ r: null, w: null }, { r: null, w: null }, { r: null, w: null }];
-      if (sh.pick === "new") sh.gym.ex.push({ n, sets }); else { const x = sh.gym.ex[sh.pick]; if (x) { const empty = !x.sets.some((z) => z.r); x.n = n; if (empty || !x.n) x.sets = sets; } }
+      if (sh.pick === "new") sh.gym.ex.push({ n, sets }); else { const x = sh.gym.ex[sh.pick]; if (x) { const same = x.n === n, begun = x.sets.some((z) => z.d); x.n = n; if (!same && !begun) x.sets = sets; } }
       sh.pick = null; buzz("light"); renderSheet(); return;
     }
     if (a === "gadd") { readGym(); sh.gym.ex.push({ n: "", sets: [{ r: null, w: null }] }); renderSheet(); setTimeout(() => { const i = el0().querySelectorAll(".gy-n"); if (i.length) i[i.length - 1].focus(); }, 50); return; }
@@ -3444,7 +3445,7 @@
     const SY = window.ORDO_STORY, story = (() => { try { const p = SY && SY.period ? SY.period() : null, g = p && SY.gateOf ? SY.gateOf(p) : null;
       return p ? { period: { id: p.id, t: p.t, from: p.from, to: p.to }, stops: (p.stops || []).map((x) => ({ d: x.d, t: x.t })), launched: SY.launched ? !!SY.launched() : null,
         gate: g ? { id: g.id, t: g.t, need: g.need, done: g.done, passed: g.passed, from: g.from, to: g.to, left: g.left, items: g.items.map((x) => ({ t: x.t, k: x.k, n: x.n, v: Math.round(x.v || 0), ok: x.ok })) } : null,
-        scenesSeen: ((St.scenes || []).filter((m) => S.mom && S.mom[m.id]).map((m) => m.id)) } : null; } catch (e) { return null; } })();
+        scenesSeen: (((D().STORY || {}).scenes || []).filter((m) => S.mom && S.mom[m.id]).map((m) => m.id)) } : null; } catch (e) { return null; } })();
     const crew = (() => { const L = D().LIFE || {}, o = {}, CR = window.ORDO_CREW; Object.keys(L).forEach((w) => { let h = []; try { h = JSON.parse(localStorage.getItem("ordo.hall.life." + w) || "[]") || []; } catch (e) {} o[w] = { heard: h.length, of: L[w].length, bios: h.map((i) => (L[w][i] || {}).bio).filter(Boolean) }; if (CR) { o[w].ap = CR.ap(w); o[w].level = CR.level(w); } });
       if (CR) { const C = CR.get(); o.flags = Object.fromEntries(Object.entries(C.flags || {}).filter(([, v]) => v)); o.apLog = (CR.hist ? CR.hist() : Object.values(C.log || {})).filter((e) => e && e.d >= add(t0, -21)).sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-30); }
       return o; })();

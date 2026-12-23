@@ -6,7 +6,7 @@
 window.ORDO_START = function () {
   "use strict";
   if (window.__ordoStarted) return; window.__ordoStarted = true;
-  const D = window.ORDO_DATA;
+  const D = window.ORDO_DATA; if (window.ORDO_CREW && window.ORDO_CREW.faces) window.ORDO_CREW.faces();
   const $ = (id) => document.getElementById(id);
   const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -897,6 +897,7 @@ window.ORDO_START = function () {
 
   /* ---- протокол ---- */
   const closeProto = () => { $("protoModal") && $("protoModal").classList.remove("open"); };
+  on("shipBtn", "click", () => { location.href = "ship.html?i=" + Math.round((window.ORDO_DAY && window.ORDO_DAY.valor(todayKey())) || 0); });      // «Стала» у 3D (23.12.2026)
   on("protoBtn", "click", () => {
     const t = $("protoText"); if (t) { t.textContent = (D.CODEX && D.CODEX.protocol) || ""; t.scrollTop = 0; }
     FX.play("fold", true); FX.buzz("light");

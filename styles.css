@@ -2978,3 +2978,5 @@ i.act{font-style:italic;color:var(--ash);font-family:var(--f-serif)}
   .rl-slots--5 .rl-slot i{grid-area:b;margin:0}
 }
 @media (prefers-reduced-motion:reduce){.hud-hit{animation:none}}
+/* «Стала» у 3D: третя дія внизу Протоколів — на телефоні ряд дій на всю ширину (23.12.2026) */
+@media (max-width:520px){ .board__acts{flex:1 0 100%;justify-content:space-between} .board__end{margin:0 auto} }

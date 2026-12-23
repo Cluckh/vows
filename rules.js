@@ -238,6 +238,37 @@
     return { hits, lost, at, need, done, pay: pay || [0, 0], st };
   }
 
+  /* =============================================== СТАВЛЕННЯ ЕКІПАЖУ =====
+     Бали — не число, а рахунок подій за датою: розмови й місії (ordo.crew log) і зриви (ordo.log), тож однакові на всіх пристроях.
+     Від 1.12.2026: зрив протоколу → його офіцеру −1; −2, якщо за попередні 3 доби вже був або впали обидва його протоколи.
+     Від 23.12.2026 (Андрій: «можна, якщо буде логічно»):
+     — +1 за КОЖЕН чистий тиждень після зриву (був лише за перший), але тільки доки не повернулось забране зривами:
+       чиста доба лагодить те, що зламав зрив; тепліше за це — лише розмови й місії, інакше «близький» приходив би сам за два місяці;
+     — межі −10…+10 на кожному кроці, а не лише в підсумку: прихованої ями нижче −10 нема, перший же чистий тиждень видно одразу. */
+  const CREW_FROM = "2026-12-01", CREW_MAX = 10;
+  const VOW2CREW = { sobriety: "kofi", temperance: "kofi", gambling: "hiro", nicotine: "marta", purity: "marta", dignity: "viss", silence: "viss", treasury: "mateus" };
+  const crewLevel = (n) => n >= 6 ? "близький" : n >= 2 ? "тепло" : n <= -6 ? "холодно" : n <= -2 ? "прохолодно" : "рівно";
+  /* LOG — без видалених записів; talk — ordo.crew log { ключ: { d, who, v, why } }; name(id) — назва протоколу → { ap: { хто: бали }, ev: [{ d, who, v, why, br? }] } */
+  function crewSim(LOG, talk, today, name) {
+    const by = {}, ev = [];
+    (LOG || []).forEach((e) => { const w = e && e.k === "breach" && VOW2CREW[e.v]; if (!w || !e.d || e.d < CREW_FROM || e.d > today) return;
+      ((by[w] = by[w] || {})[e.d] = by[w][e.d] || new Set()).add(e.v); });
+    Object.entries(talk || {}).forEach(([key, e]) => { if (e && e.who && +e.v) ev.push(Object.assign({}, e, { v: +e.v, o: 1, key })); });
+    Object.entries(by).forEach(([w, days]) => { const ds = Object.keys(days).sort();
+      ds.forEach((d, i) => {
+        const vs = [...days[d]], prev = i > 0 && ds[i - 1] >= add(d, -3), next = ds[i + 1];
+        ev.push({ d, who: w, v: prev || vs.length > 1 ? -2 : -1, why: `зрив: ${vs.map(name || String).join(", ")}${prev ? " — знову" : ""}`, br: 1, o: 2 });
+        for (let n = 1, k = add(d, 8); k <= today && (!next || next >= k); n++, k = add(k, 7)) ev.push({ d: k, who: w, v: 1, why: n > 1 ? "ще тиждень чистого курсу" : "тиждень чистого курсу після зриву", br: 1, heal: 1, o: 0 });
+      }); });
+    ev.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : a.o - b.o || (String(a.key) < String(b.key) ? -1 : 1)));
+    const ap = {}, debt = {}, out = [];
+    ev.forEach((e) => { const w = e.who, now = ap[w] || 0; if (e.heal && !(debt[w] > 0)) return;
+      const to = Math.max(-CREW_MAX, Math.min(CREW_MAX, now + e.v)), v = to - now; ap[w] = to;
+      if (e.br) debt[w] = (debt[w] || 0) - v;
+      if (!v) return; const x = Object.assign({}, e, { v }); delete x.o; delete x.heal; delete x.key; out.push(x); });
+    return { ap, ev: out };
+  }
+
   /* ========================================================= ЦІЛІ ===== */
   /* звідки ціль бере число; старі цілі без поля src — за назвою */
   function goalSrc(it) {
@@ -256,5 +287,5 @@
 
   root.ORDO_RULES = { p2, dt, add, diff, wd, dim, endOfMonth, wkKey, WD, MG, human, many, ECON, RK, rarOf, effRar, XP_START_DAY, RANKS, need, levelOf,
     VKEYS, ver, lohHalf, lohCut, occurs, repText, rec, items, stOf, carryPlan, chainBefore, MOVE_FROM, MOVE_FREE, moveIdx, srcOf, isGym, qAuto,
-    r2, streak, streakAt, winOf, windowsUsed, overWin, logOn, usedToday, sinceMark, markPlan, MEAL_FROM, foodZone, mealCost, HOLD_FROM, HOLD_TASKS, HOLD_LATE, holdOf, goalSrc };
+    r2, streak, streakAt, winOf, windowsUsed, overWin, logOn, usedToday, sinceMark, markPlan, MEAL_FROM, foodZone, mealCost, HOLD_FROM, HOLD_TASKS, HOLD_LATE, holdOf, CREW_FROM, CREW_MAX, VOW2CREW, crewLevel, crewSim, goalSrc };
 })(globalThis);

@@ -460,44 +460,23 @@
   const crewSave = (c) => { try { localStorage.setItem(CREW_KEY, JSON.stringify(c)); } catch (e) {} try { window.dispatchEvent(new Event("storage")); window.dispatchEvent(new Event("ordo-crew")); } catch (e) {} };
   const crewDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const crewHash = (t) => { let h = 2166136261; t = String(t || ""); for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
-  /* 9.12.2026 (власник: «зриви протоколів мають погіршувати відношення з відповідними персонажами»). Не пишеться окремо — рахується
-     з журналу зривів (ordo.log, k: "breach", без видалених), тож однаково на всіх пристроях, а виправлений чи видалений зрив забирає й штраф.
-     Від початку «Сталої» (1.12.2026):
-     — доба зі зривом протоколу → його офіцеру −1;
-     — −2, якщо в нього вже був зрив за попередні 3 доби (серія) або впали обидва його протоколи того ж дня; більше −2 за добу — ні;
-     — 7 чистих діб поспіль після зриву (усі протоколи офіцера) → +1 на 8-му добу: довіра повертається вчинками, не словами. */
-  const BREACH_FROM = "2026-12-01";
-  const VOW2CREW = { sobriety: "kofi", temperance: "kofi", gambling: "hiro", nicotine: "marta", purity: "marta", dignity: "viss", silence: "viss", treasury: "mateus" };
-  const dayAdd = (s, n) => { const t = new Date(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10) + n)); return t.toISOString().slice(0, 10); };
-  let brMemo = { k: "", v: [] };
-  function breachMarks() {
-    const raw = (localStorage.getItem("ordo.log") || "") + "\u0001" + (localStorage.getItem("ordo.logdel") || "") + "\u0001" + crewDay();
-    if (brMemo.k === raw) return brMemo.v;
-    let L = [], del = []; try { L = JSON.parse(localStorage.getItem("ordo.log") || "[]") || []; del = JSON.parse(localStorage.getItem("ordo.logdel") || "[]") || []; } catch (e) {}
-    const gone = new Set(Array.isArray(del) ? del : []), t0 = crewDay(), by = {};                       // офіцер → доба → { протоколи }
-    (Array.isArray(L) ? L : []).forEach((e) => { const w = e && e.k === "breach" && VOW2CREW[e.v];
-      if (!w || !e.d || e.d < BREACH_FROM || e.d > t0 || gone.has([e.k, e.v, e.d, e.ts, e.gid || ""].join("|"))) return;
-      ((by[w] = by[w] || {})[e.d] = by[w][e.d] || new Set()).add(e.v); });
+  /* бали ставлення: зриви, чисті тижні, межі — правила в rules.js crewSim (9.12 і 23.12.2026). Зриви не пишуться окремо, а рахуються
+     з журналу (без видалених), тож виправлений чи видалений зрив забирає й штраф */
+  const { VOW2CREW, crewLevel } = window.ORDO_RULES;
+  let simMemo = { k: "", v: null };
+  function sim() {
+    const G = (k) => localStorage.getItem(k) || "", raw = [G("ordo.log"), G("ordo.logdel"), G(CREW_KEY), crewDay()].join("\u0001");
+    if (simMemo.k === raw) return simMemo.v;
+    let L = [], del = []; try { L = JSON.parse(G("ordo.log") || "[]") || []; del = JSON.parse(G("ordo.logdel") || "[]") || []; } catch (e) {}
+    const gone = new Set(Array.isArray(del) ? del : []), live = (Array.isArray(L) ? L : []).filter((e) => e && !gone.has([e.k, e.v, e.d, e.ts, e.gid || ""].join("|")));
     const NAME = {}; ((D().VOWS) || []).forEach((v) => { NAME[v.id] = v.name; });
-    const out = [];
-    Object.entries(by).forEach(([w, days]) => {
-      const ds = Object.keys(days).sort();
-      ds.forEach((d, i) => {
-        const vs = [...days[d]], prev = i > 0 && ds[i - 1] >= dayAdd(d, -3);
-        const v = prev || vs.length > 1 ? -2 : -1;
-        out.push({ d, who: w, v, why: `зрив: ${vs.map((x) => NAME[x] || x).join(", ")}${prev ? " — знову" : ""}`, br: 1 });
-        const next = ds[i + 1], back = dayAdd(d, 8);
-        if ((!next || next >= back) && back <= t0) out.push({ d: back, who: w, v: 1, why: "тиждень чистого курсу після зриву", br: 1 });
-      });
-    });
-    out.sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
-    brMemo = { k: raw, v: out }; return out;
+    const v = window.ORDO_RULES.crewSim(live, crewGet().log, crewDay(), (id) => NAME[id] || id);
+    simMemo = { k: raw, v }; return v;
   }
-  function crewAp(who) { const L = crewGet().log; let n = 0; Object.values(L).forEach((e) => { if (e && e.who === who) n += +e.v || 0; });
-    breachMarks().forEach((e) => { if (e.who === who) n += e.v; }); return n; }
+  const breachMarks = () => sim().ev.filter((e) => e.br);
+  const crewAp = (who) => sim().ap[who] || 0;
   /* усі зміни ставлення — розмови, місії, зриви — за датою (для картки офіцера й зведення писаря) */
-  const crewHist = (who) => Object.values(crewGet().log).filter((e) => e && (!who || e.who === who)).concat(breachMarks().filter((e) => !who || e.who === who)).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0));
-  const crewLevel = (n) => n >= 6 ? "близький" : n >= 2 ? "тепло" : n <= -6 ? "холодно" : n <= -2 ? "прохолодно" : "рівно";
+  const crewHist = (who) => sim().ev.filter((e) => !who || e.who === who);
   function crewCond(o) {
     if (!o) return true; const C = crewGet(), has = (f) => !!C.flags[f];
     const arr = (x) => (Array.isArray(x) ? x : [x]);

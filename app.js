@@ -6,7 +6,7 @@
 window.ORDO_START = function () {
   "use strict";
   if (window.__ordoStarted) return; window.__ordoStarted = true;
-  const D = window.ORDO_DATA;
+  const D = window.ORDO_DATA; if (window.ORDO_CREW && window.ORDO_CREW.faces) window.ORDO_CREW.faces();
   const $ = (id) => document.getElementById(id);
   const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;

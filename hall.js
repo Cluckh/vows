@@ -913,5 +913,14 @@
   async function commander() { const DY = window.ORDO_DAY, n = DY && DY.newsFor ? DY.newsFor("supreme") : null, K = D().KEEPERS || {};
     if (n) { DY.heard("supreme"); show(SUPREME); if ((await say(n.t)) === "closed") return; if (n.n && n.n.length && !(await runDialog({ n: n.n }))) return; return summon("supreme"); }
     const L = (K.supreme && K.supreme.lines) || []; return summon("supreme", moodLead("supreme") || (L.length ? fresh("keeper.supreme", L, 6).v : "Я на містку, пілоте. Про що поговоримо?")); }
+  /* 23.12.2026: обличчя за ставленням — FACES (content/mood.js) каже, які варіанти намальовано: "engineer-cold" → art/s/engineer-cold.webp.
+     Портрет скрізь береться з K.art, тож підміна — в одному місці: «прохолодно» й «холодно» → -cold, «тепло» й «близький» → -warm, «рівно» чи нема файла — базовий */
+  function faces() {
+    const have = new Set(D().FACES || []); if (!have.size) return;
+    const face = (id, base) => { const r = relOf(id), m = r && ({ cold: "cold", cool: "cold", warm: "warm", close: "warm" })[r.cls], n = m && String(base).replace(/^.*\/|\.webp$/g, "") + "-" + m; return n && have.has(n) ? `art/s/${n}.webp` : base; };
+    const put = (o, id) => { if (!o || !o.art || (Object.getOwnPropertyDescriptor(o, "art") || {}).get) return; let base = o.art; Object.defineProperty(o, "art", { enumerable: true, configurable: true, get: () => face(id, base), set: (v) => { base = v; } }); };
+    Object.entries(D().KEEPERS || {}).forEach(([id, k]) => put(k, id)); put(D().CHRONICLER, "chronicler"); put(D().SENESCHAL, "seneschal");
+  }
+  window.ORDO_CREW.faces = faces;                                        // кличе app.js на старті, щойно вміст розшифровано
   window.ORDO_HALL = { commander, stage, say, choose, runDialog, figure, panic, callKeeper, fall, morningSupreme, council, verdict, summon, letter, card, isOpen, close, fresh, gainAt };
 })();

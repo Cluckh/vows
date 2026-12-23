@@ -113,15 +113,16 @@
   function devId() { let d = LS.get("ordo.k.dev", ""); if (!d) { d = b64(crypto.getRandomValues(new Uint8Array(9))); LS.set("ordo.k.dev", d); } return d; }
 
   async function makeBackup() {
-    const raw = LS.get(K.backup, null), salt = LS.get(K.salt, null);
-    if (!raw || !salt) throw new Error("no backup key");
+    let raw = LS.get(K.backup, null); const salt = LS.get(K.salt, null), own = !!(raw && salt);
+    if (!own) raw = LS.get(K.content, null);                                         // 23.12: пристрій, відчинений ключем вмісту, ключа корабля не має — копію у файл шифруємо ключем вмісту
+    if (!raw) throw new Error("no backup key");
     const box = await sealZ(unb64(raw), JSON.stringify(snapshot())), at = new Date().toISOString();
-    return { at, file: JSON.stringify(Object.assign({ ordo: "backup", v: 2, kdf: "PBKDF2-SHA256", it: KDF_IT, salt, iv: box.iv, ct: box.ct, at, dev: devId() }, box.z ? { z: box.z } : {})) };
+    return { at, file: JSON.stringify(Object.assign({ ordo: "backup", v: 2, ...(own ? { kdf: "PBKDF2-SHA256", it: KDF_IT, salt } : { key: "content" }), iv: box.iv, ct: box.ct, at, dev: devId() }, box.z ? { z: box.z } : {})) };
   }
   async function readBackup(fileText, pass) {
     const f = JSON.parse(fileText);
     if (f.ordo !== "backup") throw new Error("not a backup");
-    const raw = pass ? await derive(pass, unb64(f.salt)) : unb64(LS.get(K.backup, ""));
+    const raw = f.key === "content" ? unb64(LS.get(K.content, "")) : pass ? await derive(pass, unb64(f.salt)) : unb64(LS.get(K.backup, ""));
     const data = JSON.parse(await open(raw, f));
     return { data, raw, salt: f.salt, at: f.at, dev: f.dev };
   }
@@ -516,7 +517,7 @@
     } catch (e) {}
   }
   /* пульс: коли востаннє відпрацювала кожна ланка (писар, трюм, глашатай, здоровʼя, покер) */
-  let herald = null, heraldAt = 0;
+  let herald = null, heraldAt = 0, baseBk = null;
   function pulseHTML() {
     const now = Date.now(), t = day(), y = day(new Date(now - 864e5)), hr = new Date().getHours() * 60 + new Date().getMinutes();
     const ago = (iso) => { if (!iso) return null; const m = Math.round((now - Date.parse(iso)) / 6e4); return m < 60 ? `${m} хв тому` : m < 48 * 60 ? `${Math.round(m / 60)} год тому` : `${Math.round(m / 1440)} дн. тому`; };
@@ -530,13 +531,14 @@
       ${row("Писар", age(drop && drop.at) < 30, drop && drop.at ? `останній запис ${ago(drop.at)}` : "ще не писав", age(drop && drop.at) < 54)}
       ${row("Трюм", age(bank && bank.at) < 8, bank && bank.at ? `виписка ${ago(bank.at)}` : "виписки ще немає", age(bank && bank.at) < 26)}
       ${row("Глашатай", !!hOk, !d ? "перевіряю…" : `ранок ${d[`${t}:morning`] ? "✓" : mDue ? "✗" : "—"} · вечір ${eDue ? (d[`${t}:evening`] ? "✓" : "✗") : (d[`${y}:evening`] ? "✓ учора" : "✗ учора")}`, !d)}
+      ${row("Копії", !!(baseBk && baseBk.ok && age(baseBk.at) < 30), !baseBk ? (heraldAt ? "перевіряю…" : "—") : !baseBk.ok ? "остання не вдалася" : `${ago(baseBk.at)} · ${baseBk.n.docs} записів`, !baseBk)}
       ${row("Здоровʼя", age(hl && hl.at) < 30, hl && hl.at ? `дані ${ago(hl.at)}` : "даних ще немає", age(hl && hl.at) < 54)}
       ${row("Покер", true, pk && pk.at ? `дані ${ago(pk.at)}` : "даних ще немає")}
     </ul>`;
   }
   async function loadHerald() {
     if (Date.now() - heraldAt < 10 * 60e3) return; heraldAt = Date.now();
-    try { if (cloudActive()) { herald = await window.ORDO_CLOUD.srvGet("push_state"); if (statusEl) renderVault(); } } catch (e) {}
+    try { if (cloudActive()) { [herald, baseBk] = await Promise.all([window.ORDO_CLOUD.srvGet("push_state"), window.ORDO_CLOUD.srvGet("backup")]); if (statusEl) renderVault(); } } catch (e) {}
   }
   function renderVault() {
     const box = $("vaultBody"); if (!box) return;
@@ -547,6 +549,7 @@
     const last = LS.get("ordo.bk.last", {}), err = LS.get("ordo.bk.err", null);
     const line = busy ? `<span class="vt-st">зберігаю копію…</span>`
       : err ? `<span class="vt-st is-err">${err.code === 401 ? "токен не підходить — онови його" : "копію не вдалося зберегти — спробую пізніше"}</span>`
+      : baseBk && baseBk.ok ? `<span class="vt-st is-ok">копія ${when(Date.parse(baseBk.at))}</span>`
       : last.at ? `<span class="vt-st is-ok">копія ${when(last.at)}</span>` : `<span class="vt-st">копій ще не було</span>`;
     const CL = window.ORDO_CLOUD, cs = CL ? CL.status() : null;
     const cloud = !CL ? "" : CL.active()
@@ -560,7 +563,7 @@
           <button class="btn btn--gold" type="button" data-vt="cloudin">Увійти</button>
           <button class="btn btn--line" type="button" data-vt="cloudup">Перший раз — створити пароль</button>
           <p class="vt-lead" id="vtCloudMsg"></p></div>`;
-    box.innerHTML = cloud + `<p class="vt-lead">${CL && CL.active() ? "Резервна копія раз на день іде й у приватне сховище — зашифрована твоїм ключем корабля." : "Без входу в базу дані живуть лише на цьому пристрої: синку між телефоном і компом нема. Резервна копія все одно йде в приватне сховище."}</p>
+    box.innerHTML = cloud + `<p class="vt-lead">${CL && CL.active() ? "Резервну копію база робить сама щоночі: зашифровану й перевірену. Раз на тиждень ще одна лягає окремо, у приватне сховище." : "Без входу в базу дані живуть лише на цьому пристрої: синку між телефоном і компом нема. Резервна копія все одно йде в приватне сховище."}</p>
       <div class="vt-row">${line}</div>
       ${pulseHTML()}
       <button class="btn btn--gold" type="button" data-vt="now">Зберегти копію зараз</button>
@@ -592,9 +595,12 @@
     const m = $("vaultModal"); if (m) m.classList.remove("open"); statusEl = null;
   }
   async function restoreFrom(text, label) {
-    const r = await readBackup(text, null);
+    let base = false; try { base = JSON.parse(text).ordo === "db"; } catch (e) {}
+    restoreData(base ? await window.ORDO_CLOUD.backupOpen(text) : (await readBackup(text, null)).data, label);
+  }
+  function restoreData(data, label) {
     if (!confirm(`Відновити дані з копії ${label}? Поточні дані буде замінено — тут, у базі й на інших пристроях.`)) return;
-    applyData(r.data);
+    applyData(data);
     /* 22.12.2026: раніше копія лягала лише на пристрій, а база при наступній звірці повертала все назад */
     if (window.ORDO_CLOUD && window.ORDO_CLOUD.restored) window.ORDO_CLOUD.restored();
     { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (this === localStorage && DATA_KEY(k)) return; return set.call(this, k, v); }; }     // модулі ще тримають попередній стан — до перезапуску не пишуть
@@ -620,7 +626,11 @@
         a.disabled = false; return;
       }
       if (act === "cloudout") { if (!confirm("Вийти з бази на цьому пристрої? Дані лишаться в базі й тут, але синку з іншими пристроями не буде, доки не ввійдеш знову.")) return; await window.ORDO_CLOUD.signOut(); location.reload(); return; }
-      if (act === "now") { await syncNow("force"); return; }
+      if (act === "now") {
+        const CL = window.ORDO_CLOUD;
+        if (CL && CL.active()) { a.disabled = true; a.textContent = "Зберігаю…"; await CL.flush(); await CL.call("backup"); baseBk = await CL.srvGet("backup"); renderVault(); }
+        await syncNow("force"); return;
+      }
       if (act === "push") { a.disabled = true; try { await pushEnable(); } catch (err) { alert("Не вдалося ввімкнути вісті: " + (err && err.message || err)); } renderVault(); return; }
       if (act === "pushoff") { a.disabled = true; await pushDisable(); renderVault(); return; }
       if (act === "resync") {                                                         // пристрій = база (невідправлене своє лишається)
@@ -664,13 +674,18 @@
       if (act === "list") {
         const box = $("vtList"); box.innerHTML = `<p class="vt-lead">Завантажую…</p>`;
         try {
-          const ls = (await gh("backups")) || [];
+          const CL = window.ORDO_CLOUD, nice = (d) => new Date(d + "T12:00").toLocaleDateString("uk-UA", { day: "numeric", month: "long", year: "numeric" });
+          const base = CL && CL.active() ? await CL.backupList().catch(() => []) : [];
+          if (base.length) { box.innerHTML = `<ul class="vt-days">${base.map((d) => `<li><button type="button" data-bday="${d}">${nice(d)}</button></li>`).join("")}</ul>`; return; }
+          const ls = token() ? (await gh("backups")) || [] : [];
           const days = ls.map((f) => f.name).filter((n) => /^\d{4}-\d\d-\d\d\.json$/.test(n)).sort().reverse().slice(0, 30);
           box.innerHTML = days.length ? `<ul class="vt-days">${days.map((n) => `<li><button type="button" data-day="${n}">${new Date(n.slice(0, 10) + "T12:00").toLocaleDateString("uk-UA", { day: "numeric", month: "long", year: "numeric" })}</button></li>`).join("")}</ul>`
             : `<p class="vt-lead">Копій ще немає.</p>`;
         } catch (err) { box.innerHTML = `<p class="vt-lead">Не вдалося отримати список.</p>`; }
         return;
       }
+      const bd = e.target.closest("[data-bday]");
+      if (bd) { bd.disabled = true; try { restoreData(await window.ORDO_CLOUD.backupRead(bd.dataset.bday), `від ${bd.textContent}`); } catch (err) { alert("Не вдалося відкрити копію."); } bd.disabled = false; return; }
       const d = e.target.closest("[data-day]");
       if (d) { try { const t = await gh("backups/" + d.dataset.day, { raw: true }); await restoreFrom(t, `від ${d.textContent}`); } catch (err) { alert("Не вдалося відкрити копію."); } }
     });

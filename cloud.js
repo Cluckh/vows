@@ -413,7 +413,28 @@
     put("ordo.k.cloud.ts", lastTs); put("ordo.k.cloud.full", Date.now());
     return { ok: true, changed: n };
   }
+  /* резервні копії бази (23.12.2026): щоночі їх робить функція backup → Storage `backup`/<user_id>/<день>.json, зашифровано ключем вмісту.
+     backupRead → { ключ даних: рядок } — те саме, що лежить у localStorage; решту (заміна, відправка в базу) робить Сховище (boot.js restoreData) */
+  async function backupList() {
+    const { data, error } = await sb.storage.from("backup").list(user.id, { limit: 400, sortBy: { column: "name", order: "desc" } }); if (error) throw error;
+    return data.map((f) => f.name.replace(/\.json$/, "")).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d)).sort().reverse();
+  }
+  async function backupRead(day) {
+    const { data, error } = await sb.storage.from("backup").download(`${user.id}/${day}.json`); if (error) throw error;
+    return backupOpen(await data.text());
+  }
+  async function backupOpen(text) {
+    const f = JSON.parse(text), k = await key(); if (f.ordo !== "db" || !k) throw new Error("не копія бази");
+    const z = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(f.iv) }, k, unb64(f.ct));
+    const pt = await new Response(new Blob([z]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    const rows = JSON.parse(new TextDecoder().decode(pt)).docs; if (!Array.isArray(rows) || rows.length !== f.n.docs) throw new Error("копія пошкоджена");
+    const byKey = {}, out = {};
+    for (const r of rows) { const kk = keyOf(r.path); if (DATA_KEY(kk)) (byKey[kk] = byKey[kk] || new Map()).set(r.path, await openVal(r.val)); }
+    for (const kk in byKey) { const s = unflatten(kk, byKey[kk]); if (s != null) out[kk] = s; }
+    return out;
+  }
   window.ORDO_CLOUD = {
+    backupList, backupRead, backupOpen,
     artBlob, srvGet, srvSet, srvOn, call, ingestKey, pushSub,
     init, whenReady, signIn, signUp, signOut, claim, claimStrict, catchUp, onSet, flush: sendDirty, resyncAll, restored: () => put("ordo.k.cloud.push", 1),
     active: () => active, user: () => user && user.email, status: () => ({ status, err: lastErr, pend: pend.size, ts: lastTs, caughtAt }),

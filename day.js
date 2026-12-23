@@ -1184,7 +1184,7 @@
   ACHS.forEach((a) => { if (SPACE_N[a.id]) a.n = SPACE_N[a.id]; });
   ACHS.unshift(
     { id: "s2pd1", g: "x", ic: "medal", tier: "silver", n: "Перша чиста доба на борту", h: "Ідеальна доба від 1 грудня 2026", ok: (c) => c.s2pd >= 1, xp: 60 },
-    { id: "s2pd7", g: "x", ic: "medal", tier: "gold", n: "Тиждень на орбіті", h: "7 ідеальних діб поспіль від 1 грудня", ok: (c) => c.s2pdBest >= 7, xp: 300 },
+    { id: "s2pd7", g: "x", ic: "medal", tier: "gold", n: "Тиждень без відхилень", h: "7 ідеальних діб поспіль від 1 грудня", ok: (c) => c.s2pdBest >= 7, xp: 300 },
     { id: "s2j10", g: "x", ic: "scroll", tier: "bronze", n: "Десять доповідей з борту", h: "10 доповідей від 1 грудня", ok: (c) => c.s2j >= 10, xp: 80 },
     { id: "s2gym1", g: "x", ic: "swords", tier: "bronze", n: "Перше тренування експедиції", h: "Зал або кардіо від 1 грудня", ok: (c) => c.s2gym >= 1, xp: 40 },
     { id: "s2gym12", g: "x", ic: "swords", tier: "gold", n: "Готовий до перевантажень", h: "12 тренувань від 1 грудня", ok: (c) => c.s2gym >= 12, xp: 300 },

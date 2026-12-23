@@ -4,11 +4,13 @@
      стрік      — скільки ілюмінаторів світиться (1 доба — кілька, 90 — усі, 365 — золота обшивка)
      зрив нині  — відсік темний, пробоїна, іскри, пара, уламки
      вікно нині — відсік у паморозі
-     Імпульс    — довжина й колір струменів двигунів
+     Імпульс    — у польоті довжина й колір струменів двигунів, на Землі — рівень у баках
+   Де він стоїть чи летить — ordo.k.ship (пише story.js place()), саме місце малює ship-world.js: до справжнього старту — космодром.
    Батарея: 30 кадрів, після 20 с спокою — 15, схований екран — нічого; тіні й планета рахуються один раз.
    Three.js — three.min.js (лише потрібне, збірка esbuild; r188).
    ========================================================================== */
 import * as T from "./three.min.js";
+import { makeWorld, GROUND } from "./ship-world.js?v=1";
 
 const R = window.ORDO_RULES, $ = (id) => document.getElementById(id), V3 = (x, y, z) => new T.Vector3(x, y, z);
 const LS = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -38,7 +40,7 @@ function state(V) {
   const S = Object.assign({ tasks: {}, log: {}, loh: {} }, LS("ordo.day", {})), bad = R.moveIdx(S, R.MOVE_FREE).bad, br = new Set(LOG.filter((e) => e.k === "breach").map((e) => e.d)); let power = 0;
   const perfect = (k) => { if (bad[k]) return false; const s = R.items(S, k).map(({ t, r }) => R.stOf(S, t, r, k, today)).filter((x) => x !== "moved" && x !== "cancel"); return s.length >= 3 && s.every((x) => x === "done"); };
   for (let k = "2026-11-21"; k < today; k = R.add(k, 1)) { if (br.has(k)) power = 0; else if (S.loh && S.loh[k]) continue; else power = perfect(k) ? Math.min(80, power + 1) : Math.max(0, power - 10); }
-  const app = new URLSearchParams(location.search).get("i"); if (app != null && app !== "" && isFinite(app)) power = clamp(+app, 0, 90);          // з застосунку приходить точне число (з бонусами обладнання)
+  const app = LS("ordo.k.ship", null); if (app && app.day === today && isFinite(app.power)) power = clamp(+app.power, 0, 90);          // із застосунку приходить точне число (з бонусами обладнання)
   return { mods, power, demo: false };
 }
 const health = (m) => m.lost ? 0 : clamp(0.16 + 0.84 * Math.log(1 + m.days) / Math.log(91));
@@ -77,53 +79,9 @@ const lathe = (pts, seg = 8, turn = Math.PI / 8) => { const g = new T.LatheGeome
 const L8 = (pts, x, y, z, seg, turn) => box(at(lathe(pts, seg, turn), x, y, z));
 const glowTex = () => tex(canvas(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.18, "rgba(255,255,255,.5)"); r.addColorStop(0.45, "rgba(255,255,255,.13)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 128, 128); }));
 
-const NOISE = `float h(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}
-float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<6;i++){s+=a*n3(p);p=p*2.03+7.1;a*=.5;}return s;}`;
-/* намалювати шейдер у текстуру один раз — далі це звичайна картинка */
-function bake(w, h, frag) {
-  const rt = new T.WebGLRenderTarget(w, h, { minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, depthBuffer: false }); rt.texture.wrapS = T.RepeatWrapping;
-  const s = new T.Scene(), q = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ vertexShader: "varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}", fragmentShader: "varying vec2 u;" + NOISE + frag, depthTest: false }));
-  s.add(q); ren.setRenderTarget(rt); ren.render(s, new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)); ren.setRenderTarget(null); q.material.dispose(); return rt.texture;
-}
-const DIR = "float a=u.x*6.2831853,b=(u.y-.5)*3.1415927;vec3 d=vec3(cos(b)*cos(a),sin(b),cos(b)*sin(a));";
-
-function sky() {
-  const g = new T.Mesh(new T.SphereGeometry(400, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false,
-    vertexShader: "varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: "uniform sampler2D m;varying vec2 u;void main(){gl_FragColor=vec4(texture2D(m,u).rgb,1.);}",
-    uniforms: { m: { value: bake(2048, 1024, `void main(){${DIR} float band=exp(-pow((d.y*.72+d.x*.5-d.z*.28)*2.6,2.)); float c=fbm(d*2.4+3.), f=fbm(d*7.+c*2.); float dust=smoothstep(.42,.75,fbm(d*5.+11.));
-      vec3 col=vec3(.0012,.002,.0055)+vec3(.004,.012,.026)*pow(c,3.)*2.2+band*(vec3(.03,.05,.095)*pow(f,3.)*2.4+vec3(.1,.05,.03)*pow(f,5.)*2.6)*(1.-dust*.85); gl_FragColor=vec4(pow(col,vec3(.4545)),1.);}`) } } }));
-  scene.add(g);
-  const N = 5200, p = new Float32Array(N * 3), c = new Float32Array(N * 3), z = new Float32Array(N), v = V3(), k = new T.Color();
-  for (let i = 0; i < N; i++) { v.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(); if (i % 2) { const b = v.y * 0.72 + v.x * 0.5 - v.z * 0.28; v.addScaledVector(V3(0.5, 0.72, -0.28), -b * 0.85).normalize(); } v.multiplyScalar(380); v.toArray(p, i * 3);
-    const m = Math.pow(rnd(), 7); k.setHSL(rnd() > 0.7 ? 0.08 : 0.58, 0.5, 0.75).multiplyScalar(0.34 + m * 1.6).toArray(c, i * 3); z[i] = 1.1 + m * 3.6; }
-  const G = new T.BufferGeometry(); G.setAttribute("position", new T.BufferAttribute(p, 3)); G.setAttribute("color", new T.BufferAttribute(c, 3)); G.setAttribute("z", new T.BufferAttribute(z, 1));
-  scene.add(new T.Points(G, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { d: { value: ren.getPixelRatio() } },
-    vertexShader: "attribute vec3 color;attribute float z;varying vec3 c;uniform float d;void main(){c=color;gl_PointSize=z*d;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader: "varying vec3 c;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(c*smoothstep(1.,.1,r),1.);}" })));
-}
-/* Земля: материки, хмари, міста на нічному боці, атмосфера */
-let planet;
-function earth() {
-  const day = bake(2048, 1024, `void main(){${DIR} float l=fbm(d*1.9+vec3(4.2,1.,2.)); float land=smoothstep(.5,.53,l+.06*fbm(d*14.)); float dry=fbm(d*4.+20.);
-    vec3 sea=mix(vec3(.006,.03,.085),vec3(.012,.09,.16),smoothstep(.38,.5,l)); vec3 gr=mix(vec3(.05,.085,.035),vec3(.24,.17,.095),smoothstep(.38,.62,dry)); gr*=.65+.7*fbm(d*22.); vec3 c=mix(sea,gr,land); c=mix(c,vec3(.75,.8,.86),smoothstep(.8,.93,abs(d.y)+.12*fbm(d*6.)));
-    vec3 q=d*3.1+.9*vec3(fbm(d*2.2+5.),fbm(d*2.6+9.),0.); float cl=smoothstep(.52,.8,fbm(q*vec3(1.,2.1,1.))); c=mix(c,vec3(.83,.88,.94),cl*.93);
-    float city=land*(1.-cl)*smoothstep(.62,.8,fbm(d*34.))*smoothstep(.5,.6,fbm(d*6.+2.)); gl_FragColor=vec4(pow(c,vec3(.4545)),city);}`);
-  const sun = LIGHT.clone().normalize();
-  planet = new T.Group();
-  const mat = new T.ShaderMaterial({ uniforms: { m: { value: day }, s: { value: sun } }, vertexShader: "varying vec2 u;varying vec3 n,w;void main(){u=uv;n=normalize(mat3(modelMatrix)*normal);vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}",
-    fragmentShader: `uniform sampler2D m;uniform vec3 s;varying vec2 u;varying vec3 n,w;void main(){vec4 t=texture2D(m,u);vec3 c=t.rgb*t.rgb;vec3 N=normalize(n),v=normalize(cameraPosition-w);float l=dot(N,s),d=smoothstep(-.12,.55,l);float f=pow(1.-max(dot(N,v),0.),2.6);
-      vec3 o=c*d*1.05+vec3(1.,.62,.28)*t.a*(1.-smoothstep(-.1,.12,l))*.75+vec3(.14,.38,.9)*f*(.1+d*.7)+vec3(.9,.36,.12)*f*smoothstep(.16,0.,abs(l))*.35;gl_FragColor=vec4(pow(o,vec3(.4545)),1.);}` });
-  const ball = new T.Mesh(new T.SphereGeometry(60, 96, 64), mat); planet.add(ball); planet.ball = ball;
-  planet.add(new T.Mesh(new T.SphereGeometry(61.9, 96, 48), new T.ShaderMaterial({ side: T.BackSide, transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { s: { value: sun } },
-    vertexShader: "varying vec3 n,w;void main(){n=normalize(mat3(modelMatrix)*normal);vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}",
-    fragmentShader: "uniform vec3 s;varying vec3 n,w;void main(){vec3 v=normalize(w-cameraPosition);float k=pow(clamp(dot(normalize(n),v)*3.4,0.,1.),2.4);float d=smoothstep(-.25,.5,dot(normalize(n),s));gl_FragColor=vec4(vec3(.2,.5,1.)*k*(.1+d),1.);}" })));
-  scene.add(planet);
-}
-
 /* ---------------------------------------------------------------- корабель --- */
 const ST = [4.0, 1.35, -1.3, -3.95], RAD = 0.98, OUT = 1.62, mods = [];
-let hullMat, darkMat, glow, engines = [], nav = [], sparks, rocks, lamps = [];
+let hullMat, darkMat, glow, engines = [], nav = [], sparks, rocks, lamps = [], rad, fuel;
 const PW = 0.115, PH = 0.15;
 const slot = (i) => ({ x: ST[i >> 1], y: i % 2 ? -OUT : OUT });
 function buildShip() {
@@ -147,14 +105,17 @@ function buildShip() {
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4, y = Math.sin(a) * 1.02, z = Math.cos(a) * 1.02; A.push(L8([[-7.5, 0], [-7.45, 0.34], [-7.2, 0.6], [-6.9, 0.7], [-6.1, 0.7], [-5.8, 0.6], [-5.55, 0.34], [-5.5, 0]], 0, y, z, 16, 0)); [-7.0, -6.5, -6.0].forEach((x) => D.push(L8([[-0.05, 0.68], [-0.05, 0.75], [0.05, 0.75], [0.05, 0.68]], x, y, z, 16, 0))); }
   D.push(L8([[-7.95, 0], [-7.95, 1.5], [-7.8, 1.78], [-7.55, 1.78], [-7.45, 1.5], [-7.45, 0]], 0, 0, 0), L8([[-7.8, 0], [-7.8, 0.4], [-5, 0.4], [-5, 0]], 0, 0, 0));
   [[0.86, 0], [-0.5, 0.86], [-0.5, -0.86]].forEach(([y, z]) => { D.push(L8([[-9.15, 0.74], [-8.95, 0.7], [-8.55, 0.56], [-8.2, 0.34], [-7.9, 0.3], [-7.9, 0.24], [-8.2, 0.28], [-8.55, 0.5], [-9.15, 0.69], [-9.15, 0.74]], 0, y, z, 20, 0)); A.push(L8([[-8.3, 0.36], [-8.3, 0.44], [-8.12, 0.44], [-8.12, 0.36]], 0, y, z, 20, 0)); engines.push({ y, z }); });
-  for (const s of [-1, 1]) { D.push(B(2.1, 0.06, 2.9, -5.1, 0, s * 2.75)); A.push(B(2.3, 0.12, 0.1, -5.1, 0, s * 1.3), B(2.3, 0.1, 0.08, -5.1, 0, s * 4.2), B(0.14, 0.14, 0.9, -5.1, 0, s * 0.9)); for (let i = 0; i < 9; i++) A.push(B(0.035, 0.1, 2.8, -6.05 + i * 0.238, 0, s * 2.75)); }
+  const RA = [], RD = [];
+  for (const s of [-1, 1]) { RD.push(B(2.1, 0.06, 2.9, -5.1, 0, s * 2.75)); RA.push(B(2.3, 0.12, 0.1, -5.1, 0, s * 1.3), B(2.3, 0.1, 0.08, -5.1, 0, s * 4.2), B(0.14, 0.14, 0.9, -5.1, 0, s * 0.9)); for (let i = 0; i < 9; i++) RA.push(B(0.035, 0.1, 2.8, -6.05 + i * 0.238, 0, s * 2.75)); }
   /* пілони відсіків */
   for (let i = 0; i < 8; i++) { const { x, y } = slot(i), s = Math.sign(y); D.push(B(0.9, 0.55, 0.62, x, s * 0.68, 0), B(0.16, 0.6, 1.0, x - 0.62, s * 0.66, 0), B(0.16, 0.6, 1.0, x + 0.62, s * 0.66, 0)); }
-  add(A, hullMat); add(D, darkMat);
+  add(A, hullMat); add(D, darkMat); rad = new T.Group(); ship.add(rad); rad.add(add(RA, hullMat), add(RD, darkMat));
+  /* рівень у баках: вісім поділок на кожному */
+  fuel = new T.InstancedMesh(new T.BoxGeometry(0.1, 0.24, 0.05), new T.MeshBasicMaterial({ toneMapped: false }), 32); { const m = new T.Matrix4(); for (let i = 0; i < 32; i++) { const a = (i >> 3) * Math.PI / 2 + Math.PI / 4; m.makeTranslation(-6.95 + (i % 8) * 0.17, Math.sin(a) * 1.02, Math.cos(a) * 1.02 + Math.sign(Math.cos(a)) * 0.71); fuel.setMatrixAt(i, m); fuel.setColorAt(i, new T.Color(0)); } } ship.add(fuel);
 
   /* радіатори жевріють */
   const heat = new T.MeshBasicMaterial({ color: 0x0a2c46, transparent: true, opacity: 0.55, blending: T.AdditiveBlending, depthWrite: false });
-  for (const s of [-1, 1]) for (const f of [-1, 1]) { const p = new T.Mesh(new T.PlaneGeometry(2.05, 2.8), heat); p.rotation.x = -f * Math.PI / 2; p.position.set(-5.1, f * 0.036, s * 2.75); ship.add(p); }
+  for (const s of [-1, 1]) for (const f of [-1, 1]) { const p = new T.Mesh(new T.PlaneGeometry(2.05, 2.8), heat); p.rotation.x = -f * Math.PI / 2; p.position.set(-5.1, f * 0.036, s * 2.75); rad.add(p); }
 
   /* вісім відсіків: одна форма, свій стан */
   const body = [L8([[-1.16, 0], [-1.16, 0.62], [-0.98, 0.9], [-0.86, RAD], [0.86, RAD], [0.98, 0.9], [1.16, 0.62], [1.16, 0]], 0, 0, 0)], trim = [];
@@ -170,7 +131,7 @@ function buildShip() {
     const bm = hullMat.clone(), tm = darkMat.clone(), b = new T.Mesh(Gb, bm), t = new T.Mesh(Gt, tm); b.castShadow = b.receiveShadow = t.castShadow = t.receiveShadow = true; g.add(b, t);
     const win = new T.InstancedMesh(Gw, new T.MeshBasicMaterial({ toneMapped: false }), W.length), M = new T.Matrix4(), Q = new T.Quaternion();
     W.forEach((w, j) => { Q.setFromEuler(new T.Euler(w.rx, 0, 0)).multiply(new T.Quaternion().setFromEuler(new T.Euler(0, w.ry, 0))); M.compose(V3(w.x, w.y, w.z), Q, V3(1, 1, 1)); win.setMatrixAt(j, M); win.setColorAt(j, new T.Color(0)); }); g.add(win);
-    const signs = [-1, 1].map((s) => { const m = new T.Mesh(new T.PlaneGeometry(0.5, 0.5), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false })); m.position.z = s * (face + 0.012); m.rotation.y = s > 0 ? 0 : Math.PI; if (y < 0) m.rotation.z = Math.PI; g.add(m); return m; });
+    const signs = [-1, 1].map((s) => { const m = new T.Mesh(new T.PlaneGeometry(0.5, 0.5), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false })); m.position.z = s * (face + 0.012); m.rotation.y = s > 0 ? 0 : Math.PI; m.userData.z = y < 0 ? Math.PI : 0; m.userData.s = s; g.add(m); return m; });
     const halo = [-1, 1].map((s) => { const m = new T.Sprite(new T.SpriteMaterial({ map: glow, blending: T.AdditiveBlending, depthWrite: false, transparent: true })); m.scale.set(4.2, 2.6, 1); m.position.z = s * 1.25; g.add(m); return m; });
     const crack = [-1, 1].map((s) => { const m = new T.Mesh(new T.PlaneGeometry(1.25, 0.95), new T.MeshBasicMaterial({ map: crackTex(i * 2 + s), transparent: true, depthWrite: false, toneMapped: false })); m.position.set(0.12, 0, s * (face + 0.02)); m.rotation.y = s > 0 ? 0 : Math.PI; g.add(m); return m; });
     const steam = [0, 1, 2, 3, 4].map((j) => { const m = new T.Sprite(new T.SpriteMaterial({ map: glow, color: 0x9fb4c8, depthWrite: false, transparent: true, opacity: 0 })); m.userData.o = j / 5; m.userData.s = j % 2 ? 1 : -1; g.add(m); return m; });
@@ -189,7 +150,7 @@ function buildShip() {
     e.jet.position.set(-9.05, e.y, e.z); e.halo = new T.Sprite(new T.SpriteMaterial({ map: glow, color: 0x4da3ff, blending: T.AdditiveBlending, depthWrite: false, transparent: true })); e.halo.position.set(-9.3, e.y, e.z); ship.add(e.disc, e.jet, e.halo);
   });
   /* ходові вогні */
-  [[10.45, 0, 0, 0xffffff], [6.1, 2.78, 0, 0xffffff], [-5.1, 0, 4.3, 0x46ff9a], [-5.1, 0, -4.3, 0xff4a4a]].forEach(([x, y, z, c], i) => { const s = new T.Sprite(new T.SpriteMaterial({ map: glow, color: c, blending: T.AdditiveBlending, depthWrite: false, transparent: true })); s.scale.setScalar(0.7); s.position.set(x, y, z); ship.add(s); nav.push({ s, o: i > 1 ? 0 : i * 0.5 }); });
+  [[10.45, 0, 0, 0xffffff], [6.1, 2.78, 0, 0xffffff], [-5.1, 0, 4.3, 0x46ff9a], [-5.1, 0, -4.3, 0xff4a4a]].forEach(([x, y, z, c], i) => { const s = new T.Sprite(new T.SpriteMaterial({ map: glow, color: c, blending: T.AdditiveBlending, depthWrite: false, transparent: true })); s.scale.setScalar(0.7); s.position.set(x, y, z); (z ? rad : ship).add(s); nav.push({ s, o: i > 1 ? 0 : i * 0.5 }); });
   /* іскри, уламки, відблиски пробоїн */
   const K = 8 * 26, sg = new T.BufferGeometry(); sg.setAttribute("position", new T.BufferAttribute(new Float32Array(K * 3), 3).setUsage(T.DynamicDrawUsage)); sg.setAttribute("a", new T.BufferAttribute(new Float32Array(K), 1).setUsage(T.DynamicDrawUsage));
   sparks = new T.Points(sg, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { d: { value: ren.getPixelRatio() } }, vertexShader: "attribute float a;varying float f;uniform float d;void main(){f=a;vec4 p=modelViewMatrix*vec4(position,1.);gl_PointSize=(a>0.?1.:0.)*d*62./-p.z*(.6+a);gl_Position=projectionMatrix*p;}",
@@ -206,7 +167,7 @@ function crackTex(s) { const o = seed; seed = 991 + s * 77; const c = tex(canvas
 }), true); seed = o; return c; }
 
 /* ---------------------------------------------------------------- стан → вигляд --- */
-let S, shown, power = 0, sel = -1, icons = {};
+let S, shown, P = { st: "pad" }, world, power = 0, sel = -1, icons = {};
 const WARM = new T.Color(1.5, 1.12, 0.68), COOL = new T.Color(0.62, 1.12, 1.5), OFF = new T.Color(0.012, 0.016, 0.026), ICE = new T.Color(0.9, 1.25, 1.5);
 function iconTex(id, color) {                                                // знак протоколу — той самий SVG, що в застосунку
   const key = id + color; if (icons[key]) return icons[key];
@@ -222,67 +183,90 @@ function paint(i, m) {
   o.halo.forEach((x) => { x.material.color.set(gold ? 0xffb45c : m.ice ? 0xbfe6ff : 0x5fb2ff); });
 }
 function apply(st) { shown = st; st.mods.forEach((m, i) => paint(i, m)); const L = st.mods.map((m, i) => (m.lost ? i : -1)).filter((i) => i >= 0); lamps.forEach((l, k) => { l.i = L[k] == null ? -1 : L[k]; if (l.i >= 0) { const { x, y } = slot(l.i); l.position.set(x + 0.1, y, 1.7); } else l.intensity = 0; });
-  rocks.count = 0; const q = []; L.forEach((i) => { for (let j = 0; j < 9; j++) q.push([i, j]); }); rocks.q = q; rocks.count = q.length; list(); wake(); }
+  rocks.count = 0; const q = []; if (P.st === "fly") L.forEach((i) => { for (let j = 0; j < 9; j++) q.push([i, j]); }); rocks.q = q; rocks.count = q.length; for (let i = 0; i < 32; i++) fuel.setColorAt(i, new T.Color(...((i % 8) / 8 < st.power / 80 ? [0.35, 1.25, 1.5] : [0.02, 0.035, 0.05]))); fuel.instanceColor.needsUpdate = true; list(); wake(); }
 const dn = (n) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? "доба" : a > 1 && a < 5 && !(b > 11 && b < 15) ? "доби" : "діб"; };
 function say(m) { if (m.lost) return "Пробито сьогодні. Відсік без світла, завтра почне відновлюватись."; if (m.ice) return "Вікно: добу заморожено, стрік чекає."; if (m.days >= 365) return "Рік і більше: золота обшивка, відсік світиться повністю."; if (m.days >= 90) return "Усі ілюмінатори світяться.";
   if (m.days < 7) return "Відсік відновлюється: щодоби засвічуються нові ілюмінатори."; return `Світиться ${Math.round(health(m) * 100)} % ілюмінаторів, усі засвітяться на 90-ту добу.`; }
+const esc = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])), acc = (n) => dn(n).replace("доба", "добу");
+/* підпис, коли жоден відсік не вибрано: де корабель і що далі */
+function where(ok) {
+  const left = (d) => { const n = new Date(); return Math.max(0, Math.round((Date.parse(d + "T12:00:00") - new Date(n.getFullYear(), n.getMonth(), n.getDate(), 12)) / 864e5)); }, hull = ok === 8 ? "Усі відсіки цілі." : `${ok} з 8 відсіків цілі.`;
+  if (S.demo) return { b: "«Стала» на Землі", t: "Показ без твоїх даних: відкрий сторінку там, де ввійшов у «Сталу»." };
+  if (P.st === "home") return { b: "Вдома", t: `${hull} Двигуни охололи.` };
+  if (P.st === "pad") { const n = P.to ? left(P.to) : 0, g = P.gate; return { b: n ? `Старт через ${n} ${acc(n)}` : P.to ? "Старт сьогодні" : "Готується до старту", t: `${P.retry ? "Старт перенесено. " : ""}${!g ? "" : g.done >= g.need ? "Умову старту виконано. " : `Сюжетні місії: ${g.done} з ${g.need} потрібних. `}${shown.power ? "Двигуни мовчать, Імпульс збирається в баках." : "Двигуни мовчать, баки порожні: Імпульс нульовий."}` }; }
+  const n = P.nd ? left(P.nd) : 0; return { b: P.nt && n ? `Курс: ${esc(P.nt)}` : esc(P.t || "У польоті"), t: `${n ? `Ще ${n} ${dn(n)} польоту. ` : ""}${hull} ${shown.power ? "Довжина струменів показує Імпульс." : "Двигуни на холостому ходу: Імпульс нульовий."}` };
+}
 function list() {
   $("mods").innerHTML = shown.mods.map((m, i) => `<button type="button" data-i="${i}" class="${m.lost ? "is-lost" : m.days >= 365 ? "is-gold" : ""}${i === sel ? " is-on" : ""}" aria-label="${m.name}, ${m.days} ${dn(m.days)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${((icons.src && icons.src.getElementById("i-" + m.icon)) || { innerHTML: "" }).innerHTML}</svg><span>${m.name}</span><i>${m.days}</i></button>`).join("");
   const w = $("who"), m = shown.mods[sel], ok = shown.mods.filter((x) => !x.lost).length; w.className = "who" + (m && m.lost ? " is-lost" : "");
-  w.innerHTML = m ? `<b>${m.name}</b><strong>${m.days}<small>${dn(m.days)}</small></strong><span>${say(m)}</span>` : `<b>${ok === 8 ? "Усі відсіки цілі" : `${ok} з 8 відсіків цілі`}</b><strong>${shown.power}<small>Імпульс</small></strong><span>${S.demo ? "Показ без твоїх даних: відкрий сторінку там, де ввійшов у «Сталу»." : shown.power ? "Довжина струменів двигунів показує Імпульс. Торкнись відсіку, щоб підлетіти." : "Двигуни на холостому ходу, бо Імпульс нульовий. Торкнись відсіку, щоб підлетіти."}</span>`;
+  const H = m ? { b: m.name, t: say(m) } : where(ok), ex = ["hit", "best"].find((x) => $(x).getAttribute("aria-pressed") === "true"); w.classList.toggle("is-ex", !!ex);
+  if (ex) { H.b = ex === "hit" ? "Приклад: зрив" : "Приклад: цілий рік"; H.t = ex === "hit" ? `Так виглядав би корабель, якби сьогодні зірвався протокол «${m ? m.name : ""}». Це лише показ, твої дані не змінились.` : "Так виглядав би корабель, якби всі протоколи трималися рік. Це лише показ, твої дані не змінились."; }
+  w.innerHTML = `<b>${H.b}</b><strong>${m ? m.days : shown.power}<small>${m ? dn(m.days) : "Імпульс"}</small></strong><span>${H.t}</span>`;
 }
 
 /* ---------------------------------------------------------------- камера --- */
 const C = { az: 0, el: 0, d: 30, taz: 0, tel: 0, td: 30, p: V3(), tp: V3(), vaz: 0 }; let base, wide;
 function frame() {
   const w = innerWidth, h = innerHeight; wide = w / h > 1; ren.setSize(w, h, false); cam.aspect = w / h; cam.fov = wide ? 30 : 38; 
-  const left = w >= 900 ? 340 : 0, bottom = w >= 900 ? 0 : 190; cam.setViewOffset(w, h, -left / 2, bottom / 2, w, h); cam.updateProjectionMatrix();
-  ship.rotation.z = wide ? 0.2 : 0.86; ship.updateMatrixWorld();
-  const t = Math.tan(cam.fov * Math.PI / 360), W = wide ? 21.5 : 14.4, H = wide ? 9 : 16, d = Math.max(H / 2 / t / ((h - bottom) / h), W / 2 / t / cam.aspect / ((w - left) / w));
-  base = { az: wide ? 0.5 : 0.42, el: wide ? 0.16 : 0.12, d }; planet.position.set(wide ? 26 : 14, wide ? -72 : -78, -58); planet.rotation.set(0.35, 3.4, 0.3); if (sel < 0) home(); else focus(sel); wake();
+  const left = w >= 900 ? 340 : 0, bottom = w >= 900 ? 0 : 214; cam.setViewOffset(w, h, -left / 2, bottom / 2, w, h); cam.updateProjectionMatrix();
+  const pad = P.st !== "fly"; ship.rotation.z = pad ? Math.PI / 2 : wide ? 0.2 : 0.86; ship.updateMatrixWorld(); world.set(P, wide); rad.visible = !pad;
+  mods.forEach((o, i) => o.signs.forEach((m) => { m.rotation.z = m.userData.z + (pad ? (i % 2 ? 1 : -1) * m.userData.s * Math.PI / 2 : 0); })); ren.shadowMap.needsUpdate = true;
+  const t = Math.tan(cam.fov * Math.PI / 360), W = pad ? 14.6 : wide ? 21.5 : 14.4, H = pad ? 26.5 : wide ? 9 : 16, d = Math.max(H / 2 / t / ((h - bottom) / h), W / 2 / t / cam.aspect / ((w - left) / w));
+  base = { az: pad ? -0.3 : wide ? 0.5 : 0.42, el: pad ? 0 : wide ? 0.16 : 0.12, y: pad ? 0.7 : 0, d }; if (sel < 0) home(); else focus(sel); wake();
 }
-const home = () => { sel = -1; Object.assign(C, { taz: near(base.az), tel: base.el, td: base.d }); C.tp.set(0, 0, 0); if (shown) list(); wake(); };
+const home = () => { sel = -1; Object.assign(C, { taz: near(base.az), tel: base.el, td: base.d }); C.tp.set(0, base.y, 0); if (shown) list(); wake(); };
 const near = (a) => C.az + Math.atan2(Math.sin(a - C.az), Math.cos(a - C.az));
-function focus(i) { sel = i; const p = mods[i].g.getWorldPosition(V3()); C.tp.copy(p); C.td = base.d * (wide ? 0.46 : 0.46); C.taz = near(0.32); C.tel = slot(i).y > 0 ? 0.26 : -0.2; list(); wake(); }
+function focus(i) { sel = i; const p = mods[i].g.getWorldPosition(V3()); C.tp.copy(p); const up = slot(i).y > 0; C.td = P.st === "fly" ? base.d * 0.46 : 19; C.taz = near(P.st === "fly" ? 0.32 : up ? -0.42 : 0.42); C.tel = P.st === "fly" ? (up ? 0.26 : -0.2) : 0.1; list(); wake(); }
 function place(dt) {
   const k = 1 - Math.exp(-dt * 4.2); if (Math.abs(C.vaz) > 1e-4) { C.taz += C.vaz * dt; C.vaz *= Math.exp(-dt * 2.6); }
   C.az = mix(C.az, C.taz, k); C.el = mix(C.el, C.tel, k); C.d = mix(C.d, C.td, k); C.p.lerp(C.tp, k); const sway = calm || drag ? 0 : Math.sin(clock * 0.13) * 0.09, a = C.az + sway;
-  cam.position.set(C.p.x + Math.sin(a) * Math.cos(C.el) * C.d, C.p.y + Math.sin(C.el) * C.d, C.p.z + Math.cos(a) * Math.cos(C.el) * C.d); cam.lookAt(C.p);
+  cam.position.set(C.p.x + Math.sin(a) * Math.cos(C.el) * C.d, C.p.y + Math.sin(C.el) * C.d, C.p.z + Math.cos(a) * Math.cos(C.el) * C.d);
+  if (P.st !== "fly") cam.position.y = Math.max(GROUND + 0.8, cam.position.y); if (L) { const q = 0.05 * L.on * Math.exp(-L.h * 0.02); cam.position.x += q * Math.sin(clock * 71); cam.position.y += q * Math.sin(clock * 83); } cam.lookAt(C.p);
 }
+const unex = () => { if (["hit", "best"].some((x) => $(x).getAttribute("aria-pressed") === "true")) { ["hit", "best"].forEach((x) => $(x).setAttribute("aria-pressed", "false")); apply(S); } };          // торкнувся корабля — приклад закінчився
 let drag = null; const pts = new Map();
 function wire() {
   cv.addEventListener("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); drag = { x: e.clientX, y: e.clientY, m: 0, t: performance.now() }; C.vaz = 0; wake(); });
   cv.addEventListener("pointermove", (e) => { if (!pts.has(e.pointerId)) return; const o = pts.get(e.pointerId), gap = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
     if (pts.size === 2) { const g0 = gap(); pts.set(e.pointerId, [e.clientX, e.clientY]); C.td = clamp(C.td * g0 / Math.max(20, gap()), 6, base.d * 1.6); drag.m = 99; }
     else { const dx = e.clientX - o[0], dy = e.clientY - o[1], n = performance.now(), s = 0.0062; pts.set(e.pointerId, [e.clientX, e.clientY]); C.taz -= dx * s; C.tel = clamp(C.tel + dy * s * 0.8, -1.2, 1.3); C.vaz = -dx * s / Math.max(0.008, (n - drag.t) / 1000) * 0.35; drag.t = n; drag.m += Math.abs(dx) + Math.abs(dy); } wake(); });
-  const up = (e) => { if (!pts.delete(e.pointerId)) return; if (e.type === "pointerup" && drag && drag.m < 8) { const r = new T.Raycaster(); cam.updateMatrixWorld(); r.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam); const h = r.intersectObjects(mods.map((m) => m.hit), false)[0]; if (h) focus(h.object.userData.i); else home(); } if (performance.now() - (drag ? drag.t : 0) > 90) C.vaz = 0; if (!pts.size) drag = null; };
+  const up = (e) => { if (!pts.delete(e.pointerId)) return; if (e.type === "pointerup" && drag && drag.m < 8) { const r = new T.Raycaster(); cam.updateMatrixWorld(); r.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam); const h = r.intersectObjects(mods.map((m) => m.hit), false)[0]; unex(); if (h) focus(h.object.userData.i); else home(); } if (performance.now() - (drag ? drag.t : 0) > 90) C.vaz = 0; if (!pts.size) drag = null; };
   cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
   cv.addEventListener("webglcontextrestored", () => location.reload());          // iPhone міг забрати памʼять, поки застосунок був згорнутий: запечені небо й планету треба намалювати знову
   cv.addEventListener("wheel", (e) => { e.preventDefault(); C.td = clamp(C.td * Math.exp(e.deltaY * 0.0012), 6, base.d * 1.6); wake(); }, { passive: false });
-  $("mods").addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) { const i = +b.dataset.i; if (i === sel) home(); else focus(i); } });
+  $("mods").addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) { const i = +b.dataset.i; unex(); if (i === sel) home(); else focus(i); } });
   addEventListener("keydown", (e) => { if (e.key === "Escape") home(); }); addEventListener("resize", frame);
-  const show = (id, mk) => $(id).addEventListener("click", () => { const on = $(id).getAttribute("aria-pressed") !== "true"; ["hit", "best"].forEach((x) => $(x).setAttribute("aria-pressed", "false")); if (!on) { apply(S); return; } $(id).setAttribute("aria-pressed", "true"); const i = sel < 0 ? S.mods.findIndex((m) => !m.lost) : sel; apply(mk(i)); if (id === "hit") focus(i); else home(); });
+  const show = (id, mk) => $(id).addEventListener("click", () => { const on = $(id).getAttribute("aria-pressed") !== "true"; ["hit", "best"].forEach((x) => $(x).setAttribute("aria-pressed", "false")); if (!on) { apply(S); home(); return; } $(id).setAttribute("aria-pressed", "true"); const i = sel < 0 ? S.mods.findIndex((m) => !m.lost) : sel; apply(mk(i)); if (id === "hit") focus(i); else home(); });
   show("hit", (i) => ({ demo: S.demo, power: 0, mods: S.mods.map((m, j) => (j === i ? Object.assign({}, m, { days: 0, lost: true, ice: false }) : m)) }));
   show("best", () => ({ demo: S.demo, power: 80, mods: S.mods.map((m) => Object.assign({}, m, { days: Math.max(365, m.days), lost: false, ice: false })) }));
+  $("again").addEventListener("click", () => launch()); $("skip").addEventListener("click", () => finish());
   document.querySelector(".back").addEventListener("click", (e) => { if (document.referrer.startsWith(location.origin) && history.length > 1) { e.preventDefault(); history.back(); } });
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.type === "ordo-call") location.href = "./"; });          // тап по вісті, поки відкрито корабель
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (!S.demo && $("hit").getAttribute("aria-pressed") !== "true" && $("best").getAttribute("aria-pressed") !== "true" && base) { load.then((V) => { S = state(V); apply(S); }); } wake(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (L) finish(); if (!S.demo && $("hit").getAttribute("aria-pressed") !== "true" && $("best").getAttribute("aria-pressed") !== "true" && base) { load.then((V) => { S = state(V); put(); apply(S); }); } wake(); } });
 }
 
 /* ---------------------------------------------------------------- рух --- */
 let clock = 0, last = 0, lastIn = 0, raf = 0; const M4 = new T.Matrix4(), QT = new T.Quaternion(), EU = new T.Euler(), P3 = V3();
 function wake() { lastIn = performance.now(); if (!raf && base) { last = 0; raf = requestAnimationFrame(loop); } }
-function loop(t) { raf = 0; if (document.hidden) return; const idle = t - lastIn, gap = idle > 20000 ? 64 : 31; if (calm && idle > 2500) return; raf = requestAnimationFrame(loop); if (last && t - last < gap) return; const dt = last ? Math.min(0.1, (t - last) / 1000) : 0.016; last = t; draw(dt); }
+function loop(t) { raf = 0; if (document.hidden) return; const idle = L ? 0 : t - lastIn, gap = idle > 20000 ? 64 : 31; if (calm && idle > 2500) return; raf = requestAnimationFrame(loop); if (last && t - last < gap) return; const dt = last ? Math.min(0.1, (t - last) / 1000) : 0.016; last = t; draw(dt); }
+/* СТАРТ: раз, коли застосунок уперше каже, що корабель у космосі (далі — «Старт ще раз») */
+let L = null, padP = null;
+function launch() { if (L || calm) return; const go = P; padP = go; sel = -1; P = { st: "pad" }; L = { t: 0, h: 0, on: 0, go }; $("pan").hidden = true; $("skip").hidden = false; frame(); Object.assign(C, { az: -0.62, taz: 0.2, el: -0.02, tel: 0.02, d: base.d * 0.92, td: base.d * 1.02 }); C.p.set(0, base.y - 2, 0); wake(); }
+function fly1(dt) { L.t += dt; const u = Math.max(0, L.t - 4.2); L.on = clamp((L.t - 1.8) / 1.5); L.h = 0.4 * u * u + 0.09 * u * u * u; ship.position.y = L.h; C.tp.y = base.y + L.h * clamp(u / 3.2); C.p.y = C.tp.y; C.taz = 0.2 + u * 0.05;
+  const n = L.t < 3.9 ? 3 - Math.floor(L.t / 1.3) : 0, c = $("count"); if (c.dataset.n !== String(n)) { c.dataset.n = n; c.textContent = n || (u > 0 && u < 2 ? "Поїхали" : ""); c.className = "count"; void c.offsetWidth; c.className = "count in"; } if (u > 2) c.textContent = "";
+  document.body.classList.toggle("is-fade", u > 6.6); if (u > 7.7) finish(); }
+function finish() { if (!L) return; P = L.go; L = null; ship.position.y = 0; $("count").textContent = ""; $("skip").hidden = true; $("pan").hidden = false; try { localStorage.setItem("ordo.k.ship.flown", "1"); } catch (e) {} frame(); C.d = C.td * 1.7; C.az = C.taz - 0.6; C.el = C.tel; C.p.copy(C.tp); document.body.classList.remove("is-fade"); }
+function put() { P = LS("ordo.k.ship", null) || { st: "pad" }; if (S.demo) P = { st: "pad" }; $("again").hidden = !(P.st === "fly" && P.idx === 1) || calm; if (base) frame(); }
 function draw(dt) {
-  clock += dt; const t = clock; power = mix(power, shown.power / 80, 1 - Math.exp(-dt * 1.6)); place(dt); planet.ball.rotation.y = t * 0.0035;
-  engines.forEach((e, i) => { const p = power, f = 0.94 + 0.06 * Math.sin(t * 23 + i * 2); e.disc.material.color.setRGB(0.1 + p * 1.5, 0.3 + p * 1.7, 0.62 + p * 1.7).multiplyScalar(f); e.jet.scale.set(0.7 + p * 6.6 * f, 1, 1); e.jet.material.uniforms.t.value = t; e.jet.material.uniforms.p.value = 0.12 + p; e.halo.scale.setScalar(2.1 + p * 4.6); e.halo.material.opacity = (0.3 + p * 0.6) * f; });
+  clock += dt; const t = clock; power = mix(power, shown.power / 80, 1 - Math.exp(-dt * 1.6)); if (L) fly1(dt); place(dt); world.tick(t, dt, power, L); const thrust = L ? L.on * 1.15 : P.st === "fly" ? power : 0, cold = P.st !== "fly" && !L;
+  engines.forEach((e, i) => { const p = thrust, f = 0.94 + 0.06 * Math.sin(t * 23 + i * 2); e.jet.visible = e.halo.visible = !cold; e.disc.material.color.setRGB(0.1 + p * 1.5, 0.3 + p * 1.7, 0.62 + p * 1.7).multiplyScalar(cold ? 0.03 : f); e.jet.scale.set(0.7 + p * 6.6 * f, 1, 1); e.jet.material.uniforms.t.value = t; e.jet.material.uniforms.p.value = 0.12 + p; e.halo.scale.setScalar(2.1 + p * 4.6); e.halo.material.opacity = (0.3 + p * 0.6) * f; });
   nav.forEach((n) => { const k = (t * 0.55 + n.o) % 1; n.s.material.opacity = k < 0.09 ? 1 : 0.1; });
   mods.forEach((o, i) => { if (!o.m) return; const lost = o.m.lost, on = i === sel; const fl = lost ? 0 : 1; o.halo.forEach((s) => { s.material.opacity = fl * (0.05 + o.h * 0.15) * (on ? 1.7 : 1) * (1 + 0.05 * Math.sin(t * 0.8 + i)); });
     if (lost) { const z = Math.sin(t * 17 + i) * Math.sin(t * 7.3) > 0.55 ? 1 : 0.45; o.crack.forEach((c) => c.material.color.setScalar(z + 0.3)); o.steam.forEach((s) => { const k = (t * 0.22 + s.userData.o) % 1; s.position.set(0.12 + k * 0.9, k * 0.7 * s.userData.s, s.userData.s * (0.95 + k * 1.5)); s.scale.setScalar(0.3 + k * 2.1); s.material.opacity = 0.2 * (1 - k) * Math.min(1, k * 6); }); } });
   lamps.forEach((l, i) => { if (l.i >= 0) l.intensity = 5 + 13 * Math.max(0, Math.sin(t * 17 + l.i) * Math.sin(t * 7.3)); });
   const pa = sparks.geometry.attributes.position, aa = sparks.geometry.attributes.a; let any = false;
   sparks.p.forEach((q, j) => { const i = (j / 26) | 0, lost = mods[i].m && mods[i].m.lost; if (q.l <= 0) { if (lost && rnd() < dt * (Math.sin(t * 1.7 + i * 2) > 0.2 ? 2.6 : 0.3)) { const { x, y } = slot(i), s = rnd() > 0.5 ? 1 : -1; q.l = 1; q.k = rnd(0.7, 1.6); q.p = V3(x + rnd(-0.3, 0.5), y + rnd(-0.3, 0.3), s * 0.95); q.v = V3(rnd(-1.5, 1.8), rnd(-1.6, 1.6), s * rnd(0.6, 2.6)); } else { aa.setX(j, 0); return; } }
-    any = true; q.l -= dt * q.k; q.p.addScaledVector(q.v, dt); pa.setXYZ(j, q.p.x, q.p.y, q.p.z); aa.setX(j, Math.max(0, q.l)); }); if (any || sparks.was) { pa.needsUpdate = aa.needsUpdate = true; } sparks.was = any;
+    any = true; q.l -= dt * q.k; if (P.st !== "fly") q.v.x -= 5 * dt; q.p.addScaledVector(q.v, dt); pa.setXYZ(j, q.p.x, q.p.y, q.p.z); aa.setX(j, Math.max(0, q.l)); }); if (any || sparks.was) { pa.needsUpdate = aa.needsUpdate = true; } sparks.was = any;
   if (rocks.count) { rocks.q.forEach(([i, j], n) => { const d = rocks.d[(i * 9 + j) % 72], { x, y } = slot(i), k = 1 + 0.12 * Math.sin(t * 0.2 + d.r); P3.set(x, y, 0).addScaledVector(d.v, k); QT.setFromEuler(EU.set(d.r + t * d.w, t * d.w * 0.7, d.r)); rocks.setMatrixAt(n, M4.compose(P3, QT, d.s)); }); rocks.instanceMatrix.needsUpdate = true; }
   ren.render(scene, cam);
 }
@@ -298,8 +282,8 @@ const load = vows();
   const es = new T.Scene(), eb = (c, k, x, y, z, w, h) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); es.add(m); };
   es.add(new T.Mesh(new T.SphereGeometry(50, 16, 12), new T.MeshBasicMaterial({ color: 0x05080f, side: T.BackSide }))); eb(0xfff2dd, 16, -14, 22, 18, 9, 9); eb(0x6fa4e0, 0.85, 0, -24, -4, 60, 30); eb(0x9cc4ff, 1.6, 26, 6, -20, 12, 26); eb(0xffffff, 1.1, -26, 4, 4, 3, 30);
   const pm = new T.PMREMGenerator(ren); scene.environment = pm.fromScene(es, 0.03).texture;
-  const sun = new T.DirectionalLight(0xffecd2, 4.2); sun.position.copy(LIGHT); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12, near: 1, far: 50 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; scene.add(sun);
-  scene.add(new T.HemisphereLight(0x2a3444, 0x44688f, 0.6)); const rim = new T.DirectionalLight(0x7db4f0, 1.1); rim.position.set(6, -9, -10); scene.add(rim);
-  sky(); earth(); buildShip(); S = state(V); frame(); C.az = C.taz - 0.7; C.el = C.tel + 0.25; C.d = C.td * 1.5; $("pan").hidden = false; apply(S); wire(); draw(0.016); ren.shadowMap.autoUpdate = false; ren.shadowMap.needsUpdate = true; document.body.classList.add("is-ready"); addEventListener("resize", () => { ren.shadowMap.needsUpdate = true; }); wake();
-  window.SHIP = { C, draw, focus, home, apply, state: () => shown, ren, stop: () => { cancelAnimationFrame(raf); raf = 1; } };          // для перевірок і знімків
+  const sun = new T.DirectionalLight(0xffecd2, 4.2); sun.position.copy(LIGHT); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 15, bottom: -15, near: 1, far: 60 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; scene.add(sun);
+  const hemi = new T.HemisphereLight(0x2a3444, 0x44688f, 0.6); scene.add(hemi); const rim = new T.DirectionalLight(0x7db4f0, 1.1); rim.position.set(6, -9, -10); scene.add(rim);
+  buildShip(); world = makeWorld({ ren, scene, ship, sun, hemi, rim, glow, hullMat, darkMat, B, L8, rnd }); S = state(V); put(); frame(); C.az = C.taz - 0.7; C.el = C.tel + 0.25; C.d = C.td * 1.5; $("pan").hidden = false; apply(S); wire(); draw(0.016); ren.shadowMap.autoUpdate = false; ren.shadowMap.needsUpdate = true; if (P.st === "fly" && P.idx === 1 && !LS("ordo.k.ship.flown", 0)) launch(); document.body.classList.add("is-ready"); wake();
+  window.SHIP = { C, launch, L: () => L, draw, focus, home, apply, state: () => shown, ren, stop: () => { cancelAnimationFrame(raf); raf = 1; } };          // для перевірок і знімків
 })().catch((e) => { $("msg").textContent = "Корабель не зібрався: " + e.message; console.error(e); });

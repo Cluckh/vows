@@ -32,15 +32,25 @@ button:focus-visible,a:focus-visible{outline:2px solid #8fd0ff;outline-offset:2p
 .mods .is-lost{--c:#ff7a5c;background:rgba(255,92,72,.1);box-shadow:inset 0 0 0 1px rgba(255,92,72,.5)}
 .mods .is-gold{--c:#ffd48a}
 .mods .is-on{background:rgba(143,208,255,.28);box-shadow:inset 0 0 0 1.5px #8fd0ff}
-.acts{display:flex;gap:8px;margin-top:10px}
-.acts button{flex:1;min-height:44px;padding:0 10px;border-radius:10px;font-size:14px;color:#c4e6ff;box-shadow:inset 0 0 0 1px rgba(143,208,255,.25)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.acts p{flex:1 0 100%;font-size:13px;color:#93a4bf}
+.who.is-ex b{color:#ffd48a}
+.acts button{flex:1 1 auto;min-height:44px;padding:0 8px;white-space:nowrap;border-radius:10px;font-size:14px;color:#c4e6ff;box-shadow:inset 0 0 0 1px rgba(143,208,255,.25)}
 .acts button[aria-pressed=true]{background:#8fd0ff;color:#04101f;box-shadow:none}
 .msg{position:fixed;inset:0;display:grid;place-items:center;padding:30px;text-align:center;font-size:16px;line-height:1.5;color:#b3c1d8;z-index:1}
 .is-ready .msg{display:none}
+[hidden]{display:none!important}
+.count{position:fixed;left:0;right:0;top:16%;z-index:2;text-align:center;font:800 clamp(72px,16vmin,150px)/1 "Exo 2",sans-serif;color:#eaf7ff;text-shadow:0 0 40px rgba(77,200,255,.6);pointer-events:none}
+.count.in{animation:cnt .5s ease-out}
+@keyframes cnt{from{opacity:0;transform:scale(1.35)}to{opacity:1;transform:none}}
+.skip{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));z-index:3;min-height:44px;padding:0 16px;border-radius:10px;font-size:14px;color:#c4e6ff;background:rgba(2,4,10,.55)}
+.fade{position:fixed;inset:0;z-index:1;background:#02040a;opacity:0;pointer-events:none;transition:opacity .9s}
+.is-fade .fade{opacity:1}
 @media (min-width:900px){
   .back{left:32px;top:22px}
   .pan{left:0;right:auto;top:0;width:340px;display:flex;flex-direction:column;justify-content:center;padding:70px 0 24px 32px;background:none}
   .pan::before{content:"";position:absolute;inset:0 -160px 0 0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,rgba(2,4,10,.96),rgba(2,4,10,.9) 58%,transparent)}
+  .who b{font-size:21px}
   .who{order:2;margin:20px 0 0;min-height:104px;align-content:start}
   .mods{grid-template-columns:1fr;gap:2px}
   .mods button{grid-template-columns:26px 1fr auto;align-items:center;justify-items:start;gap:12px;padding:9px 14px 9px 12px;background:none;box-shadow:none;text-align:left}
@@ -49,6 +59,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #8fd0ff;outline-offset:2p
   .mods span{display:block;font:500 16px "Exo 2",sans-serif}
   .mods i{font-size:16px}
   .acts{order:3}
+  #again{flex:1 0 100%}
 }
 @media (max-height:480px) and (orientation:landscape){.who span,.acts{display:none}.who{min-height:0}}
 </style>
@@ -57,12 +68,15 @@ button:focus-visible,a:focus-visible{outline:2px solid #8fd0ff;outline-offset:2p
 <canvas id="c" aria-label="Корабель «Стала»: вісім відсіків — вісім протоколів"></canvas>
 <a class="back" href="./">‹ Стала</a>
 <div class="msg" id="msg">Вивожу корабель на екран…</div>
+<div class="count" id="count" aria-live="polite"></div>
+<button type="button" class="skip" id="skip" hidden>Пропустити</button>
+<div class="fade"></div>
 <div class="pan" id="pan" hidden>
   <div class="who" id="who" aria-live="polite"></div>
   <div class="mods" id="mods"></div>
-  <div class="acts"><button type="button" id="hit" aria-pressed="false">Показати удар</button><button type="button" id="best" aria-pressed="false">Повна сила</button></div>
+  <div class="acts"><p>Приклад, як виглядав би корабель:</p><button type="button" id="hit" aria-pressed="false">після зриву</button><button type="button" id="best" aria-pressed="false">за рік без зривів</button><button type="button" id="again" hidden>старт ще раз</button></div>
 </div>
 <script src="rules.js?v=3"></script>
-<script type="module" src="ship.js?v=2"></script>
+<script type="module" src="ship.js?v=5"></script>
 </body>
 </html>

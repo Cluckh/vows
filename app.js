@@ -897,7 +897,7 @@ window.ORDO_START = function () {
 
   /* ---- протокол ---- */
   const closeProto = () => { $("protoModal") && $("protoModal").classList.remove("open"); };
-  on("shipBtn", "click", () => { location.href = "ship.html?i=" + Math.round((window.ORDO_DAY && window.ORDO_DAY.valor(todayKey())) || 0); });      // «Стала» у 3D (23.12.2026)
+  on("shipBtn", "click", () => { if (window.ORDO_STORY) window.ORDO_STORY.mark(); location.href = "ship.html"; });      // «Стала» у 3D (23.12.2026)
   on("protoBtn", "click", () => {
     const t = $("protoText"); if (t) { t.textContent = (D.CODEX && D.CODEX.protocol) || ""; t.scrollTop = 0; }
     FX.play("fold", true); FX.buzz("light");

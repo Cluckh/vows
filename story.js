@@ -67,7 +67,25 @@
   /* сюжетні місії етапу: остання спроба, що вже почалась (інакше перша) */
   const gateOf = (p) => { const St = S(); const gs = St ? St.gates.filter((x) => x.period === p.id) : []; const g = gs.filter((x) => x.from <= today()).pop() || gs[0]; return g ? gate(g.id) : null; };
   /* старт відбувся: передстартова умова виконана (з першої спроби — 31.12, з повтору — в останній день його місяця) і настав день старту */
-  function launched() { const St = S(); if (!St) return false; const a = St.gates.filter((x) => x.period === St.gates[0].period).map((x) => gate(x.id)).find((g) => g && g.passed); return !!(a && today() >= a.to); }
+  function launched() { const St = S(); if (!St) return false; const a = St.gates.filter((x) => x.period === St.gates[0].period).map((x) => gate(x.id)).find((g) => g && g.passed); if (!a || today() < a.to) return false;
+    /* 23.12.2026: у сам день старту корабель іще на столі, доки не зіграла сцена старту (повтор умови своєї сцени не має — тоді з 21:00) */
+    const c = DY().cond; return today() > a.to || (a.retry ? new Date().getHours() >= 21 : !!(c && c({ seen: "s2-st-1231-launch" }))); }
+  /* ДЕ КОРАБЕЛЬ (23.12.2026, Андрій: «він же ще на землі в грудні… корегувати згідно розвитку подій все з ним повʼязане») — одне джерело для
+     3D-сторінки (ship.html читає ordo.k.ship) і тла застосунку (body[data-place]): pad — стартовий стіл, fly — точка маршруту, home — сів на Землю */
+  function place() {
+    const St = S(), p = period(); if (!St || !p) return { st: "pad", idx: 0 };
+    const k = today(), i = St.periods.indexOf(p), g = gateOf(p);
+    if (i === 0 && !launched()) return { st: "pad", idx: 0, to: g ? g.to : p.to, retry: g && g.retry || 0, gate: g ? { done: g.done, need: g.need } : null };
+    const last = St.periods.length - 1, q = i === 0 ? St.periods[1] : p, n = St.periods.indexOf(q), st = q.stops;
+    if (n === last && k > g.to && g.passed) return { st: "home", idx: n };
+    const pr = progress(q), j = Math.min(Math.floor(pr), st.length - 1), a = st[j], b = st[j + 1] || (St.periods[n + 1] || { stops: [] }).stops[0] || null;
+    return { st: "fly", idx: n, lib: a.lib || "", t: a.t, next: b ? b.lib || "" : "", nt: b ? b.t : "", nd: b ? b.d : "", f: st[j + 1] ? pr - j : 0 };
+  }
+  function mark() {                  // нічого в дані: ordo.k.* лишається на пристрої
+    if (!S0() || !DY().valor) return; const p = place(); document.body.dataset.place = p.st === "fly" ? "p" + p.idx : p.st;
+    LS.set("ordo.k.ship", Object.assign(p, { power: Math.round(DY().valor(today()) || 0), day: today() }));
+  }
+  setInterval(() => { if (!document.hidden) mark(); }, 30e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) mark(); }); [1500, 6000].forEach((ms) => setTimeout(mark, ms));
 
   /* --- карта маршруту: SVG поверх арту --- */
   function mapSVG(p, anim) {         // координати віх — у відсотках карти (x, y: 0–100), однаково для телефона, ПК і заставки
@@ -139,7 +157,7 @@
     const el = document.createElement("div"); el.className = "sty-view"; el.innerHTML = `<img src="${esc(a.dataset.styArt)}" alt="">`;
     el.addEventListener("click", () => { el.classList.remove("in"); setTimeout(() => el.remove(), 300); }); document.body.appendChild(el); requestAnimationFrame(() => el.classList.add("in")); });
   document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-sty-go]"); if (b) { const t = document.querySelector('[data-tab="goals"]'); if (t) t.click(); } });
-  window.ORDO_STORY = { period, gate, gateOf, story: S, launched, cardHTML, miniHTML, intro, progress };
+  window.ORDO_STORY = { place, mark, period, gate, gateOf, story: S, launched, cardHTML, miniHTML, intro, progress };
 })();
 /* заставка етапу: коли ранковий брифінг і сцени вже позаду (сторінка спокійна) */
 (() => { let n = 0; const t = setInterval(() => { n++; if (n > 300) return clearInterval(t);

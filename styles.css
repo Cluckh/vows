@@ -2980,3 +2980,8 @@ i.act{font-style:italic;color:var(--ash);font-family:var(--f-serif)}
 @media (prefers-reduced-motion:reduce){.hud-hit{animation:none}}
 /* «Стала» у 3D: третя дія внизу Протоколів — на телефоні ряд дій на всю ширину (23.12.2026) */
 @media (max-width:520px){ .board__acts{flex:1 0 100%;justify-content:space-between} .board__end{margin:0 auto} }
+/* тло йде за кораблем (23.12.2026): до старту — космодром, у польоті — етап маршруту (body[data-place], story.js mark) */
+body[data-place="p1"] .scene i{background-image:url(art/s/bg-p1.webp)}
+body[data-place="p2"] .scene i{background-image:url(art/s/bg-p2.webp)}
+body[data-place="p3"] .scene i{background-image:url(art/s/bg-p3.webp)}
+body[data-place="p4"] .scene i{background-image:url(art/s/bg-p4.webp)}

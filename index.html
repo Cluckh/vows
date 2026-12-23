@@ -6,7 +6,7 @@
 <title>Стала</title>
 <meta name="theme-color" content="#0a0b11">
 <meta name="robots" content="noindex,nofollow">
-<meta name="ordo-build" content="395" data-at="2026-12-22">
+<meta name="ordo-build" content="397" data-at="2026-12-23">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,7 +18,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/CormorantSC-700-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/EBGaramond-500i-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=157">
+<link rel="stylesheet" href="styles.css?v=158">
 <link rel="stylesheet" href="desk.css?v=12" media="(min-width:1100px)">
 </head>
 <body>
@@ -202,29 +202,23 @@
   </section>
 
   <section class="stage" id="stQuote">
-    <div class="quote-legend" id="qLegend" hidden>легендарний сувій</div>
-    <div class="candle" aria-hidden="true">
-      <div class="candle__glow"></div>
-      <svg class="candle__svg" viewBox="0 0 60 124">
+    <div class="quote-legend" id="qLegend" hidden>легендарний сигнал</div>
+    <div class="beacon" aria-hidden="true">
+      <div class="beacon__glow"></div>
+      <svg class="beacon__svg" viewBox="-60 -60 120 120">
         <defs>
-          <radialGradient id="flameG" cx="50%" cy="72%" r="60%">
-            <stop offset="0" stop-color="#fffbe8"/><stop offset=".32" stop-color="#ffe6a3"/>
-            <stop offset=".68" stop-color="#f0a948" stop-opacity=".9"/><stop offset="1" stop-color="#c8641e" stop-opacity="0"/>
-          </radialGradient>
+          <radialGradient id="starG"><stop offset="0" stop-color="#fff"/><stop offset=".45" stop-color="#d8eeff"/><stop offset="1" stop-color="#8fd0ff" stop-opacity="0"/></radialGradient>
+          <linearGradient id="beamG" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#e1f2ff" stop-opacity=".85"/><stop offset="1" stop-color="#8fd0ff" stop-opacity="0"/></linearGradient>
         </defs>
-        <g class="candle__flame">
-          <path d="M30 6 C35 16 40 24 40 33 C40 40 35.5 45 30 45 C24.5 45 20 40 20 33 C20 24 25 16 30 6 Z" fill="url(#flameG)"/>
-          <path d="M30 22 C32.5 28 34.5 32 34.5 36 C34.5 39.6 32.4 42 30 42 C27.6 42 25.5 39.6 25.5 36 C25.5 32 27.5 28 30 22 Z" fill="#fffdf2" opacity=".8"/>
+        <g class="beacon__pulse"><circle r="16"/><circle r="16"/><circle r="16"/></g>
+        <g class="beacon__beams"><path d="M-1.6 0 L-7 -58 H7 L1.6 0 Z" fill="url(#beamG)"/><path d="M-1.6 0 L-7 -58 H7 L1.6 0 Z" fill="url(#beamG)" transform="rotate(180)"/></g>
+        <g transform="rotate(-20)">
+          <ellipse class="beacon__orb" rx="46" ry="15"/>
+          <circle class="beacon__planet" r="2.6"><animateMotion dur="9s" repeatCount="indefinite" path="M46 0 A46 15 0 1 1 -46 0 A46 15 0 1 1 46 0 Z"/></circle>
         </g>
-        <path d="M30 44 V50" stroke="#2a2216" stroke-width="1.6" stroke-linecap="round"/>
-        <g fill="none" stroke="var(--gold)" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round">
-          <path d="M21 52 C24 50 27 50.5 30 50 C33 50.5 36 50 39 52 V102 H21 Z" fill="rgba(236,230,216,.07)"/>
-          <path d="M24 52 V62 C24 64 26 64 26 62 V55" opacity=".7"/>
-          <path d="M35 52 V70 C35 72.4 37.4 72.4 37.4 70 V53" opacity=".7"/>
-          <path d="M8 104 C8 99.5 52 99.5 52 104 C52 108.5 8 108.5 8 104 Z"/>
-          <path d="M14 108 C18 112 26 113 30 113 C34 113 42 112 46 108" opacity=".7"/>
-          <path d="M22 113 L18 121 H42 L38 113" opacity=".85"/>
-          <path d="M52 104 C57 104 58 98 54 96" opacity=".7"/>
+        <g class="beacon__star">
+          <circle r="13" fill="url(#starG)"/>
+          <path d="M0 -24 C1.2 -6 6 -1.2 24 0 C6 1.2 1.2 6 0 24 C-1.2 6 -6 1.2 -24 0 C-6 -1.2 -1.2 -6 0 -24 Z" fill="#eaf6ff"/>
         </g>
       </svg>
     </div>
@@ -498,13 +492,13 @@
 
 <script src="sb.js?v=1"></script>
 <script src="cloud.js?v=17"></script>
-<script src="app.js?v=138"></script>
-<script src="hall.js?v=45"></script>
-<script src="day.js?v=192"></script>
-<script src="treasury.js?v=34"></script>
-<script src="gold.js?v=81"></script>
-<script src="arm.js?v=22"></script>
+<script src="app.js?v=139"></script>
+<script src="hall.js?v=46"></script>
+<script src="day.js?v=193"></script>
+<script src="treasury.js?v=35"></script>
+<script src="gold.js?v=82"></script>
+<script src="arm.js?v=23"></script>
 <script src="story.js?v=9"></script>
-<script src="boot.js?v=61"></script>
+<script src="boot.js?v=62"></script>
 </body>
 </html>

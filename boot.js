@@ -1,6 +1,6 @@
 /* ============================================================================
    ORDO — ворота і сховище.
-   1) Вміст корабля (протоколи, Кодекс, цитати, запечатаний сувій) лежить у
+   1) Вміст корабля (протоколи, Кодекс, цитати, капсула річниці) лежить у
       публічному репозиторії лише як шифр — vault.json (AES-256-GCM).
       Ключ вмісту зберігається в приватному репозиторії; телефон отримує його
       один раз за токеном доступу GitHub і далі тримає в себе.
@@ -347,7 +347,7 @@
   function gate(html) {
     let g = $("gate");
     if (!g) { g = document.createElement("div"); g.id = "gate"; g.className = "gate"; document.body.appendChild(g); }
-    g.innerHTML = `<div class="gate__in"><svg class="gate__sigil"><use href="#sigil"/></svg><div class="gate__title">Ворота корабля</div>${html}</div>`;
+    g.innerHTML = `<div class="gate__in"><svg class="gate__sigil"><use href="#sigil"/></svg><div class="gate__title">Шлюз корабля</div>${html}</div>`;
     g.removeAttribute("hidden");
     return g;
   }
@@ -633,7 +633,7 @@
       if (act === "ckey") {                                                          // ключ вмісту — відчинити корабель на іншому пристрої без GitHub
         const v = LS.get(K.content, null); if (!v) return;
         if (!confirm("Це ключ до всього вмісту корабля. Вставляй його лише на своєму пристрої й нікому не пересилай. Скопіювати?")) return;
-        try { await navigator.clipboard.writeText(v); a.textContent = "Ключ скопійовано — встав у «Ворота корабля» на іншому пристрої"; } catch (err) { prompt("Скопіюй ключ вмісту:", v); }
+        try { await navigator.clipboard.writeText(v); a.textContent = "Ключ скопійовано — встав у «Шлюз корабля» на іншому пристрої"; } catch (err) { prompt("Скопіюй ключ вмісту:", v); }
         return;
       }
       if (act === "ingurl" || act === "ingtok") {

@@ -25,6 +25,7 @@
   const START = "2026-12-01";                                  // нова епоха «Сталої» (30.11.2026): кредити, жетони, обладнання й виведення — з нуля від 1 грудня (раніше: 21.11, 8.11)
   const START_T = Date.parse(START + "T00:00:00+02:00") / 1000;
   const RN = { common: "звичайна", rare: "рідкісна", legend: "легендарна", myth: "міфічна", sing: "сингулярна" };
+  const RN_O = (rar) => (RN[rar] || RN.common).replace(/а$/, "е");      // «рідкісне обладнання»
   const DROP = { rare: 0.15, legend: 0.4, myth: 1, sing: 1 };          // шанс обладнання за виконаний квест
   const TOKEN_Q = { rare: 0.2, legend: 0.35, myth: 0.6, sing: 1 };      // шанс жетона (перекидання, відстрочка, друге дихання, пломба) чи еліксиру за виконаний квест
   const BLESS = 0.05;
@@ -74,7 +75,7 @@
           if (g.tk && g.tk["lv:" + L] && (g.tk["lv:" + L].at || 0) < rw) delete g.tk["lv:" + L];
           if (g.proc) delete g.proc["chest:lv:" + L];
           ["inc", "tk"].forEach((b) => { if (g[b] && g[b]["gc:lv:" + L] && (g[b]["gc:lv:" + L].at || 0) < rw) delete g[b]["gc:lv:" + L]; });
-          Object.keys(g.own || {}).forEach((k) => { const o = g.own[k]; if (o.src === "дарована контейнер" && (o.at || 0) < rw && (o.at || 0) > rw - 6 * 3600e3) { delete g.own[k]; if (g.eq) g.eq = g.eq.filter((x) => x !== k); } });
+          Object.keys(g.own || {}).forEach((k) => { const o = g.own[k]; if ((o.src === "дарована контейнер" || o.src === "дарований контейнер") && (o.at || 0) < rw && (o.at || 0) > rw - 6 * 3600e3) { delete g.own[k]; if (g.eq) g.eq = g.eq.filter((x) => x !== k); } });
         }
         g.lv = lv.L; g.ri = lv.ri; n++;
       }
@@ -181,7 +182,7 @@
   const equipped = () => G.eq.map(relic).filter(Boolean);
   /* обладнання (з 8.11): 5 слотів — у кожному один предмет; fx — список ефектів (старі записи — bonus) */
   const effects = (r) => (r && (r.fx || (r.bonus ? [r.bonus] : []))) || [];
-  const SLOTS = () => D().SLOTS || [{ id: "helm", n: "Шолом" }, { id: "armor", n: "Скафандр" }, { id: "sword", n: "Меч" }, { id: "shield", n: "Щит" }, { id: "trinket", n: "Реліквія" }];
+  const SLOTS = () => D().SLOTS || [{ id: "helm", n: "Шолом" }, { id: "armor", n: "Скафандр" }, { id: "sword", n: "Гаджет" }, { id: "shield", n: "Модуль" }, { id: "trinket", n: "Талісман" }];
   const slotOf = (r) => (r && r.slot) || "trinket";
   const inSlot = (s) => equipped().find((r) => slotOf(r) === s) || null;
   const hasCd = (r) => effects(r).some((b) => b.type === "reroll" || b.type === "extend");
@@ -268,7 +269,7 @@
     }
     /* 30.11.2026: нова епоха «Сталої» — рівні з нуля (досвід з 1.12), обладнання знято; старі предмети лишаються в даних, але їх нема серед нових (RELICS) */
     if (!G.s2) { G.s2 = 1; G.lv = 1; G.ri = 0; G.eq = []; G.eqAt = Date.now(); G.starter = 1; ch = true; }
-    if (!G.starter) { G.starter = 1; const r = grant("ring", "посвята"); if (r) reveals.push(Object.assign(r, { why: "Дар Командора Сольвейг — на початок шляху з реліквіями" })); ch = true; }
+    if (!G.starter) { G.starter = 1; const r = grant("ring", "зарахування до екіпажу"); if (r) reveals.push(Object.assign(r, { why: "Дар Командора Сольвейг — на початок польоту" })); ch = true; }
     ledger().forEach((x) => {
       if (G.proc[x.id] || x.id.startsWith("vl:")) return;               // рядок Імпульсу — без бонусів обладнання й благословень (лише відсоток від уже нарахованого)
       G.proc[x.id] = 1; ch = true;
@@ -279,7 +280,7 @@
       }
       if (cat === "quest") {
         const q = Q.list.find((y) => "q:" + y.id === x.id);
-        if (q && q.st === "done" && (q.chest || roll("chest" + x.id) < CHEST_Q)) freeChest("q:" + q.id, `За місію «${q.t}»`, q.chest ? "Контейнер за місію" : "Несподівана контейнер", !!q.chest);
+        if (q && q.st === "done" && (q.chest || roll("chest" + x.id) < CHEST_Q)) freeChest("q:" + q.id, `За місію «${q.t}»`, q.chest ? "Контейнер за місію" : "Несподіваний контейнер", !!q.chest);
         if (q && q.st === "done" && roll("tok" + x.id) < (TOKEN_Q[q.rar] || 0)) {        // зрідка — жетон чи еліксир (той самий на всіх пристроях)
           const y = roll("tokk" + x.id), t = y < 0.3 ? "reroll" : y < 0.6 ? "extend" : y < 0.75 ? "breath" : y < 0.9 ? "rest" : "elixir";
           if (t === "elixir") G.elix = Object.assign({}, G.elix, { [addDay(today(), 1)]: Date.now() }); else G.tk["qt:" + x.id] = { kind: t, d: 1, at: Date.now() };
@@ -323,9 +324,9 @@
       if (chestsWeek() >= CHEST_WEEK) continue;                 // цього тижня контейнерів уже досить — недільна почекає наступного
       G.wk[sk] = Date.now(); ch = true;
       const x = roll("wk" + sk), g = Math.min(CHEST_GOLD, 25 + Math.round(roll("wkg" + sk) * 8) + (n - 5) * 3);
-      G.inc["wk:" + sk] = { at: Date.now(), amt: g, why: `недільна контейнер · ${n} ідеальних днів` };
+      G.inc["wk:" + sk] = { at: Date.now(), amt: g, why: `недільний контейнер · ${n} ідеальних днів` };
       const loot = { weekChest: true, n, g };
-      if (x < 0.4) { const rr = roll("wkr" + sk), id = randomRelic(rr < 0.03 ? "myth" : rr < 0.2 ? "legend" : rr < 0.55 ? "rare" : "common", "wkp" + sk); if (id) { const r = grant(id, "недільна контейнер"); if (r && !r.dup) loot.relic = id; } }
+      if (x < 0.4) { const rr = roll("wkr" + sk), id = randomRelic(rr < 0.03 ? "myth" : rr < 0.2 ? "legend" : rr < 0.55 ? "rare" : "common", "wkp" + sk); if (id) { const r = grant(id, "недільний контейнер"); if (r && !r.dup) loot.relic = id; } }
       else if (x < 0.7) { const t = roll("wkt" + sk) < 0.5 ? "reroll" : "extend"; G.tk["wk:" + sk] = { kind: t, d: 1, at: Date.now() }; loot.token = t; }
       reveals.push(loot);
     }
@@ -430,11 +431,13 @@
 
   /* ------------------------------------------------------------------ вигляд */
   const chip = () => `<span class="gd-chip">${coin()}<b>${fmtN(balance())}</b></span>`;
+  /* 23.12.2026: старі підписи контейнерів у записах («зі контейнери», «недільна контейнер») — виправляємо на показі, дані не чіпаємо */
+  const whyFix = (s) => s && String(s).replace("скарб зі контейнери", "скарб із контейнера").replace("зі контейнери", "з контейнера").replace("дарована контейнер", "дарований контейнер").replace("недільна контейнер", "недільний контейнер");
   const bonusText = (b) => !b ? "" : b.type === "gold" ? `+${Math.round(b.v * 100)}% кредитів ${({ all: "за все", day: "за справи, ідеальні дні й доповіді", body: "за зал, кроки й ранні підйоми", quest: "за місії", vow: "за дні й віхи протоколів", goal: "за цілі місяця й року" })[b.src] || ""}`
     : b.type === "luck" ? `+${Math.round(b.v * 100)}% до шансу квантового стрибка` : b.type === "reroll" ? `перекинути місію ${b.v > 1 ? b.v + " рази" : "раз"} на тиждень` : b.type === "extend" ? `+1 доба до місії ${b.v > 1 ? b.v + " рази" : "раз"} на місяць`
     : b.type === "nightGuard" ? "після тривожної ночі ідеальний день прощає одну справу" : b.type === "chainGuard" ? `пропуск не рве ланцюжок справи — ${b.v > 1 ? b.v + " рази" : "раз"} на тиждень`
-    : b.type === "questUp" ? "раз на тиждень місія — на рідкість вища" : b.type === "lohMul" ? `Тривожний протокол платить ${Math.round((0.5 + b.v) * 100)}% навіть без зцілення`
-    : b.type === "rebirth" ? `Відродження ×${String(1.5 + b.v).replace(".", ",")}` : b.type === "chest" ? "контейнери щедріші: здобич частіше рідкісніша"
+    : b.type === "questUp" ? "раз на тиждень місія — на рідкість вища" : b.type === "lohMul" ? `Тривожний протокол платить ${Math.round((0.5 + b.v) * 100)}% навіть без відновлення`
+    : b.type === "rebirth" ? `Перезапуск ×${String(1.5 + b.v).replace(".", ",")}` : b.type === "chest" ? "контейнери щедріші: здобич частіше рідкісніша"
     : b.type === "valorGuard" ? `Імпульс: неідеальний день не забирає −10 — ${b.v > 1 ? b.v + " рази" : "раз"} на тиждень` : b.type === "valorCap" ? `стеля Імпульсу +${b.v} % (до ×${String((180 + b.v) / 100).replace(".", ",")})`
     : b.type === "stakeWin" ? `виграний Маневр: ще +${Math.round(b.v * 100)} % від застави`
     : b.type === "moveGuard" ? `ще ${b.v > 1 ? b.v + " переноси" : "один перенос"} на тиждень без втрати ідеального дня` : "";
@@ -579,16 +582,16 @@
   const grip = `<div class="sheet__grip"></div>`;
   /* повна історія кредитів: кожен запис книги досвіду з кредитами (з бонусами обладнання й благословення), надходження (рівні, контейнери, медалі,
      переплавлене, недільна контейнер) і витрати (вивід на білу, крамниця). Нічого не групується — щоб без плутанини, звідки кожна монета */
-  const KIND = { pd: "ідеальний день", pw: "ідеальний тиждень", gy: "зал", jr: "доповідь", st: "10 000 кроків", er: "ранній підйом", sl: "сон", nw: "нічна варта", rt: "повернення",
+  const KIND = { pd: "ідеальний день", pw: "ідеальний тиждень", gy: "зал", jr: "доповідь", st: "10 000 кроків", er: "ранній підйом", sl: "сон", nw: "нічна вахта", rt: "повернення",
     t: "справа дня", vl: "імпульс", v: "чистий день протоколу", a: "медаль", mo: "слово офіцера", g: "ціль", gm: "ревю", vm: "віха протоколу", q: "місія" };
   function history() {
     const rows = [];
     ledger().forEach((x) => {
       const p = x.id.split(":")[0], rb = G.bon["rb:" + x.id] || 0, bl = G.bon["bl:" + x.id] || 0, e = ((DAY() && DAY()._state && DAY()._state().X.e) || {})[x.id] || {};
       rows.push({ d: x.d, at: e.at || 0, g: x.g + (typeof rb === "number" ? rb : rb.amt || 0) + (typeof bl === "number" ? bl : bl.amt || 0), k: KIND[p] || "інше", t: x.why || KIND[p] || x.id,
-        x: [e.mul && e.mul !== 1 ? (e.mul < 1 ? `Тривожний протокол ×${e.mul}` : `Відродження ×${e.mul}`) : "", x.id.startsWith("vl:") ? "бонус дня" : "", rb ? "обладнання" : "", bl ? "благословення" : ""].filter(Boolean).join(" · ") });
+        x: [e.mul && e.mul !== 1 ? (e.mul < 1 ? `Тривожний протокол ×${e.mul}` : `Перезапуск ×${e.mul}`) : "", x.id.startsWith("vl:") ? "бонус дня" : "", rb ? "обладнання" : "", bl ? "квантовий стрибок" : ""].filter(Boolean).join(" · ") });
     });
-    Object.entries(G.inc).filter(([, v]) => fresh(v)).forEach(([k, v]) => rows.push({ d: new Date(v.at).toLocaleDateString("sv-SE"), at: v.at, g: v.amt || 0, k: (k.startsWith("lv:") || k.startsWith("s2lv:")) ? "рівень" : k.startsWith("stake:") ? "маневр" : k.startsWith("dup:") ? "переплавлено" : k.startsWith("wk:") ? "недільна контейнер" : "контейнер", t: v.why || k, x: "" }));
+    Object.entries(G.inc).filter(([, v]) => fresh(v)).forEach(([k, v]) => rows.push({ d: new Date(v.at).toLocaleDateString("sv-SE"), at: v.at, g: v.amt || 0, k: (k.startsWith("lv:") || k.startsWith("s2lv:")) ? "рівень" : k.startsWith("stake:") ? "маневр" : k.startsWith("dup:") ? "переплавлено" : k.startsWith("wk:") ? "недільний контейнер" : "контейнер", t: whyFix(v.why) || k, x: "" }));
     Object.values(G.out).filter((o) => live(o) && fresh(o)).forEach((o) => rows.push({ d: new Date(o.at).toLocaleDateString("sv-SE"), at: o.at, g: -o.amt, k: o.kind === "white" ? "вивід" : o.kind === "stake" ? (o.st === "lost" ? "застава згоріла" : o.st === "won" ? "застава" : "застава · чекає") : "крамниця",
       t: o.kind === "white" ? (o.st === "pending" ? "на білу картку · чекаю виписку" : "на білу картку") : (o.item || "покупка"), x: "" }));
     return rows.filter((r) => r.g).sort((a, c) => (c.d > a.d ? 1 : c.d < a.d ? -1 : (c.at || 0) - (a.at || 0)));
@@ -641,24 +644,24 @@
         <button type="button" class="btn btn--ghost" data-gd="close">Закрити</button>`;
     } else if (m === "locked") {
       const r = relic(arg);
-      el.innerHTML = `${grip}<div class="gs-kicker rl-k--${r.rar}">${RN[r.rar]} реліквія</div><div class="rl-big is-locked rl--${r.rar}"><span>?</span></div>
-        <div class="sheet__title dy-sht">${r.secret ? "Таємна реліквія" : "Ще не знайдена"}</div><p class="dy-note dy-note--t">${r.secret ? esc(r.hint) : "Випадає за місії або з контейнерів інтенданта."}</p>
+      el.innerHTML = `${grip}<div class="gs-kicker rl-k--${r.rar}">${RN_O(r.rar)} обладнання</div><div class="rl-big is-locked rl--${r.rar}"><span>?</span></div>
+        <div class="sheet__title dy-sht">${r.secret ? "Засекречене обладнання" : "Ще не знайдене"}</div><p class="dy-note dy-note--t">${r.secret ? esc(r.hint) : "Випадає за місії або з контейнерів інтенданта."}</p>
         <button type="button" class="btn btn--ghost" data-gd="close">Закрити</button>`;
     } else if (m === "reveal") {
       if (arg.level) { el.innerHTML = `${grip}<div class="gs-kicker">Церемонія корабля</div>${scene("levelup") ? `<img class="gd-scene gd-scene--tall" src="${scene("levelup")}" alt="">` : ""}
         <div class="lv-big">${arg.level}</div><div class="sheet__title dy-sht">${arg.newRank ? `Нове звання — «${esc(arg.rank)}»` : `Рівень ${arg.level}`}</div>
         <p class="dy-note dy-note--t">${arg.newRank ? "Рада екіпажу вписує нове звання в книгу корабля. Слово тримав — і слово тримає тебе." : "Корабель відзначає ще одну сходинку."}</p>
-        ${arg.g ? `<div class="gd-big">${coin("gd-coin--big")}<b>+${fmtN(arg.g)}</b></div>` : ""}${arg.relic ? `<p class="rl-bonus">${arg.g ? "і " : ""}реліквія — <span class="rw rw--${relic(arg.relic).rar}">«${esc(relic(arg.relic).n)}»</span></p>` : ""}
+        ${arg.g ? `<div class="gd-big">${coin("gd-coin--big")}<b>+${fmtN(arg.g)}</b></div>` : ""}${arg.relic ? `<p class="rl-bonus">${arg.g ? "і " : ""}обладнання — <span class="rw rw--${relic(arg.relic).rar}">«${esc(relic(arg.relic).n)}»</span></p>` : ""}
         ${arg.token ? `<p class="rl-bonus">${arg.g || arg.relic ? "і " : ""}${tkIc(arg.token)} жетон ${arg.token === "reroll" ? "перекидання" : "відстрочки"}</p>` : arg.lvChest ? `<p class="rl-bonus">${arg.g || arg.relic ? "і " : ""}${tkIc("chest")} контейнер — відкриється слідом</p>` : ""}
         ${arg.newRank ? perkLine(rankIdx()) : ""}
         ${arg.page ? `<button type="button" class="btn btn--line" data-gd="chron" data-l="${arg.page}">Нова сторінка хроніки корабля</button>` : ""}
-        <button type="button" class="btn btn--gold" data-gd="close">${arg.relic ? "Подивитися реліквію" : "Прийняти"}</button>`;
+        <button type="button" class="btn btn--gold" data-gd="close">${arg.relic ? "Подивитися обладнання" : "Прийняти"}</button>`;
         if (arg.relic) reveals.unshift({ id: arg.relic, why: `За звання «${arg.rank}»` });
         return; }
-      if (arg.weekChest) { el.innerHTML = `${grip}<div class="gs-kicker">Недільна контейнер</div>${scene("weekchest") ? `<img class="gd-scene gd-scene--tall" src="${scene("weekchest")}" alt="">` : ""}
+      if (arg.weekChest) { el.innerHTML = `${grip}<div class="gs-kicker">Недільний контейнер</div>${scene("weekchest") ? `<img class="gd-scene gd-scene--tall" src="${scene("weekchest")}" alt="">` : ""}
         <div class="sheet__title dy-sht">${arg.n} ідеальних днів за тиждень</div><p class="dy-note dy-note--t">Інтендант сам приносить контейнер: «За такий тиждень — заслужено».</p>
-        <div class="gd-big">${coin("gd-coin--big")}<b>+${fmtN(arg.g)}</b></div>${arg.relic ? `<p class="rl-bonus">і реліквія — <span class="rw rw--${relic(arg.relic).rar}">«${esc(relic(arg.relic).n)}»</span></p>` : arg.token ? `<p class="rl-bonus">і ${tkIc(arg.token)} жетон ${arg.token === "reroll" ? "перекидання" : "відстрочки"}</p>` : ""}
-        <button type="button" class="btn btn--gold" data-gd="close">${arg.relic ? "Подивитися реліквію" : "Забрати"}</button>`;
+        <div class="gd-big">${coin("gd-coin--big")}<b>+${fmtN(arg.g)}</b></div>${arg.relic ? `<p class="rl-bonus">і обладнання — <span class="rw rw--${relic(arg.relic).rar}">«${esc(relic(arg.relic).n)}»</span></p>` : arg.token ? `<p class="rl-bonus">і ${tkIc(arg.token)} жетон ${arg.token === "reroll" ? "перекидання" : "відстрочки"}</p>` : ""}
+        <button type="button" class="btn btn--gold" data-gd="close">${arg.relic ? "Подивитися обладнання" : "Забрати"}</button>`;
         if (arg.relic) reveals.unshift({ id: arg.relic, why: "З недільної контейнери" });
         return; }
       if (arg.bless && arg.demo) el.innerHTML = `${grip}<div class="gs-kicker">Квантовий стрибок · показ</div>${leapHTML()}<div class="sheet__title dy-sht">Кредити ×2</div><p class="dy-note dy-note--t">Так виглядатиме квантовий стрибок, коли він випаде (шанс 5 % на місію чи ідеальну добу). Це лише показ — кредити не нараховано.</p><button type="button" class="btn btn--gold" data-gd="close">Ясно</button>`;
@@ -666,7 +669,7 @@
       else if (arg.dup) el.innerHTML = `${grip}<div class="gs-kicker">Обладнання</div><div class="sheet__title dy-sht">${esc(relic(arg.id).n)} — уже є</div><p class="dy-note dy-note--t">Інтендант переплавив дублікат: <b>+${fmtN(arg.g)}</b> кредитів.</p><button type="button" class="btn btn--gold" data-gd="close">Добре</button>`;
       else { const r = relic(arg.id); el.innerHTML = `${grip}<div class="gs-kicker rl-k--${r.rar}">нове обладнання · ${RN[r.rar]}</div><div class="rl-big rl--${r.rar} is-new">${face(r, "rl-face")}</div>
         <div class="sheet__title dy-sht">${esc(r.n)}</div>${effects(r).map((b) => `<p class="rl-bonus">${esc(bonusText(b))}</p>`).join("")}<p class="dy-note dy-note--t rl-lore">${esc(r.lore)}</p>${arg.why ? `<p class="tr-at">${esc(arg.why)}</p>` : ""}
-        <p class="dy-note">${G.eq.includes(r.id) ? "Слот був порожній — уже на тобі." : `Слот «${esc(((SLOTS().find((x) => x.id === slotOf(r)) || {}).n || "").toLowerCase())}» зайнятий — замінити можна у Трюму.`}</p><button type="button" class="btn btn--gold" data-gd="close">Прийняти</button>`; }
+        <p class="dy-note">${G.eq.includes(r.id) ? "Слот був порожній — уже на тобі." : `Слот «${esc(((SLOTS().find((x) => x.id === slotOf(r)) || {}).n || "").toLowerCase())}» зайнятий — замінити можна у Трюмі.`}</p><button type="button" class="btn btn--gold" data-gd="close">Прийняти</button>`; }
     }
   }
   /* квантовий стрибок (7.12.2026): замість ромбика — сцена. Корабель «мерехтить» у варп-лініях, спалах — і кредит розщеплюється на два
@@ -688,9 +691,9 @@
     if (L.kind === "relic") { const r = relic(L.id); return `<div class="rl-big rl--${r.rar} is-new">${face(r, "rl-face")}</div><div class="sheet__title dy-sht">${esc(r.n)}</div><p class="rl-bonus">${MK(RN[r.rar])} · ${esc(((SLOTS().find((x) => x.id === slotOf(r)) || {}).n || "").toLowerCase())} · ${esc(fxText(r))}</p><p class="dy-note dy-note--t rl-lore">${esc(r.lore)}</p>`; }
     if (L.kind === "token") { const TK = { reroll: ["Жетон перекидання", "Наступну непотрібну місію можна буде замінити."], extend: ["Жетон відстрочки", "Будь-яка активна місія — на добу довше."],
         breath: ["Жетон «Друге дихання»", "Провалена місія — друга спроба: ще 2 доби, 85% мети."], rest: ["Пломба відпочинку", "Вчорашній пропуск повторюваної справи не порве ланцюжка."],
-        elixir: ["Еліксир Відродження", "Уже діє: завтрашній ідеальний день — ×1,5 до нагороди."] }[L.t] || ["Жетон", ""];
+        elixir: ["Капсула перезапуску", "Уже діє: завтрашній ідеальний день — ×1,5 до нагороди."] }[L.t] || ["Жетон", ""];
       return `<div class="gd-tkbig">${tkIc(L.t, "gd-tk--big")}</div><div class="sheet__title dy-sht">${TK[0]}</div><p class="dy-note dy-note--t">${TK[1]}</p>`; }
-    return `<div class="gd-big">${coin("gd-coin--big")}<b>+${fmtN(L.g)}</b></div><div class="sheet__title dy-sht">${L.jack ? "СКАРБ!" : L.g >= 250 ? "Щедра контейнер" : "Кредити"}</div><p class="dy-note dy-note--t">${L.jack ? "Інтендант мовчки дивиться на контейнер. Таке трапляється раз на сотню." : "Інтендант перелічує монети й киває."}</p>`;
+    return `<div class="gd-big">${coin("gd-coin--big")}<b>+${fmtN(L.g)}</b></div><div class="sheet__title dy-sht">${L.jack ? "СКАРБ!" : L.g >= 250 ? "Щедра контейнер" : "Кредити"}</div><p class="dy-note dy-note--t">${L.jack ? "Інтендант мовчки дивиться на контейнер. Таке трапляється раз на сотню." : "Інтендант перелічує кредити й киває."}</p>`;
   }
   /* контейнер: звичайний випадок (Math.random) — здобич записується в синхронізовану книгу */
   /* seed — для дарованих контейнерів (квест, сцена): та сама здобич на всіх пристроях; куплена — звичайний випадок */
@@ -710,9 +713,9 @@
     let L = null;
     if (x < (kind === "cmd" ? 1 : kind === "paid" ? 0.85 : 0.6)) { const rid = pickItem(R, rnd, "p"); if (rid) L = { kind: "relic", id: rid }; }
     if (!L) { const y = rnd("y"); L = kind === "gift" && y < 0.35 ? { kind: "gold", g: 15 + Math.floor(rnd("g") * (CHEST_GOLD - 14)) } : { kind: "token", t: y < 0.55 ? "reroll" : y < 0.85 ? "extend" : "breath" }; }
-    if (L.kind === "gold") G.inc[id] = { at: Date.now(), amt: L.g, why: L.jack ? "скарб зі контейнери" : seed ? "дарована контейнер" : "зі контейнери Інтенданта" };
+    if (L.kind === "gold") G.inc[id] = { at: Date.now(), amt: L.g, why: L.jack ? "скарб із контейнера" : seed ? "дарований контейнер" : "з контейнера Інтенданта" };
     if (L.kind === "token") G.tk[id] = { kind: L.t, d: 1, at: Date.now() };
-    if (L.kind === "relic") { const r = grant(L.id, seed ? "дарована контейнер" : "контейнер Інтенданта", CHEST_GOLD); if (r && r.dup) L = { kind: "gold", g: r.g }; }
+    if (L.kind === "relic") { const r = grant(L.id, seed ? "дарований контейнер" : "контейнер Інтенданта", CHEST_GOLD); if (r && r.dup) L = { kind: "gold", g: r.g }; }
     save(); return L;
   }
   /* анімація контейнери: світиться білим і «розгоряється» до кольору здобичі (білий → жовтий → помаранчевий → фіолетовий) */
@@ -753,13 +756,13 @@
     }
     G.proc["chest:" + key] = Date.now();
     const L = openChest("chest:" + key, "gc:" + key);
-    reveals.push({ chest: L, why, kicker: kicker || "Дарована контейнер" }); setTimeout(nextReveal, 900);
+    reveals.push({ chest: L, why, kicker: kicker || "Дарований контейнер" }); setTimeout(nextReveal, 900);
     return true;
   }
   /* що відкрило звання: місце для реліквії, товар у крамниці */
   function perkLine(ri) {
     const P = D().PERKS || {}, sl = (P.slots || []).find((x) => x.rank === ri), sh = (P.shop || []).filter((x) => x.rank === ri);
-    const bits = [].concat(sl ? [`${sl.n}-те місце для реліквії`] : []).concat(sh.map((x) => `у крамниці — «${x.n}»`));
+    const bits = [].concat(sl ? [`${sl.n}-те місце для обладнання`] : []).concat(sh.map((x) => `у крамниці — «${x.n}»`));
     return bits.length ? `<p class="rl-bonus">Звання відкрило: ${bits.map(esc).join(" · ")}</p>` : "";
   }
   function onSheet(e) {
@@ -774,7 +777,7 @@
       if (armId !== it.id) { armId = it.id; render("shop"); armT = setTimeout(() => { armId = null; if (el && el.classList.contains("open") && mode === "shop") render("shop"); }, 4000); return; }
       armId = null; boughtAt = Date.now(); boughtId = it.id;
       G.out["s" + Date.now().toString(36)] = { at: Date.now(), amt: it.p, kind: "shop", st: "done", item: it.n };
-      if (it.id === "chest" || it.id === "cmdchest") { boughtId = null; save(); const cmd = it.id === "cmdchest", L = openChest(null, null, cmd); render("chest", cmd ? { kicker: "Контейнер Командора", why: "Матеус знімає пломбу з короною…" } : null); fx("open"); chestPlay(L, cmd ? { kicker: "Контейнер Командора" } : null); return; }
+      if (it.id === "chest" || it.id === "cmdchest") { boughtId = null; save(); const cmd = it.id === "cmdchest", L = openChest(null, null, cmd); render("chest", cmd ? { kicker: "Контейнер Командора", why: "Матеус знімає пломбу Командора…" } : null); fx("open"); chestPlay(L, cmd ? { kicker: "Контейнер Командора" } : null); return; }
       if (it.id === "elixir") { G.elix = Object.assign({}, G.elix, { [addDay(today(), 1)]: Date.now() }); save(); fx("yes"); render("shop"); toast(`${tkIc("elixir")} Завтра ідеальний день — ×1,5`); setTimeout(() => { boughtId = null; if (el && el.classList.contains("open") && mode === "shop") render("shop"); }, 1500); return; }
       if (it.id === "scroll") { G.scroll = weekKey(today()); save(); fx("yes"); render("shop"); const Dy = DAY(); if (Dy && Dy.trigger) Dy.trigger("legend", null, "scroll" + weekKey(today())); toast(`${tkIc("scroll")} Командор уже несе легендарну місію — у «Добі»`); setTimeout(() => { boughtId = null; if (el && el.classList.contains("open") && mode === "shop") render("shop"); }, 1500); return; }
       G.tk["t" + Date.now().toString(36)] = { kind: it.id, d: 1, at: Date.now() }; save(); fx("yes"); render("shop");

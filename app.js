@@ -1078,7 +1078,7 @@ window.ORDO_START = function () {
       ["Імпульс", "Ідеальні доби поспіль без зривів підсилюють кредити дня: +1 % за кожну, до +80 %. Неідеальна доба забирає 10 %, зрив — обнуляє."],
       ["Квантовий стрибок", "Флуктуація на користь корабля: 5 % шансу, що кредити за місію чи ідеальну добу подвояться. Талісмани додають шанс."],
       ["Переноси", "Два ручні переноси на тиждень — без наслідків; далі доба, з якої переніс, не буде ідеальною. Галочка «причина не від мене» — перенос не рахується."],
-      ["Тривожний протокол", "Червона кнопка на «Добі»: навантаження справ удвічі менше, нагороди дня — половина, доки не виконаєш місію відновлення. Повна доба одразу після — Відродження, кредити ×1,5."],
+      ["Тривожний протокол", "Червона кнопка на «Добі»: навантаження справ удвічі менше, нагороди дня — половина, доки не виконаєш місію відновлення. Повна доба одразу після — Перезапуск, кредити ×1,5."],
       ["Вікна (Фільтр, Раціон)", "4 на місяць: доба заморожена — стрік не росте й не згорає. П'яте — зрив. Фільтр — не частіше ніж раз на 7 діб."],
       ["Місії", "Пропонують офіцери (уранці, за подіями) і Каллі вночі. Рідкісні, легендарні, міфічні, сингулярні. Виконана — кредити, інколи жетон, контейнер чи обладнання."],
       ["Маневр", "Ризикова місія із заставою кредитів: виконав — застава вертається подвоєною; ні — згорає."],
@@ -1109,7 +1109,7 @@ window.ORDO_START = function () {
     const wins = D.VOWS.filter((v) => v.window).reduce((a, v) => a + windowsUsed(v, mk), 0);
     const brs = LOG.filter((e) => e.k === "breach" && e.d.slice(0, 7) === mk).length;
     let h = `<div class="st-sum">
-      <div><b>${honor}</b><span>днів честі зараз</span></div>
+      <div><b>${honor}</b><span>діб на курсі зараз</span></div>
       <div><b>${winN(wins)}</b><span>вікон у ${loc}</span></div>
       <div class="${brs ? "is-bad" : ""}"><b>${brs}</b><span>${brWord(brs)} у ${loc}</span></div>
     </div>
@@ -1128,7 +1128,7 @@ window.ORDO_START = function () {
         <div class="st-vow__head"><svg><use href="#i-${v.icon}"/></svg><span class="st-vow__name">${v.name}</span>
           <span class="st-vow__nums"><b>${s}</b> <em>рекорд ${b}</em></span></div>
         <div class="st-cal" style="grid-template-columns:repeat(${N},1fr)">${cells}</div>
-        <div class="st-vow__meta">${winTxt}${faithN} ${pluralUk(faithN, ["вірний день", "вірні дні", "вірних днів"])} · ${mBr} ${brWord(mBr)} у ${loc}</div>
+        <div class="st-vow__meta">${winTxt}${faithN} ${pluralUk(faithN, ["доба на курсі", "доби на курсі", "діб на курсі"])} · ${mBr} ${brWord(mBr)} у ${loc}</div>
       </div>`;
     });
     return h + `<div class="st-legend"><span><i class="c-c"></i>чистий</span><span><i class="c-w"></i>вікно</span><span><i class="c-b"></i>зрив</span><span><i class="c-x"></i>без запису</span></div>` +
@@ -1394,7 +1394,7 @@ window.ORDO_START = function () {
   }
   /* звідки місячна чи річна ціль бере число: вручну, з привʼязаних денних цілей, зі «Здоровʼя» (кроки, медитації, вага) чи з HM3.
      Старі цілі без поля src — за назвою */
-  const SRCG = { count: { "": "вручну", link: "денні цілі", steps: "кроки", poker: "роздачі", mind: "медитації", faith: "дні вірності", allvows: "дні всіх протоколів", journal: "доповіді", pages: "сторінки", gym: "зали", cardio: "кардіо", books: "дочитані книжки", games: "пройдені ігри" },
+  const SRCG = { count: { "": "вручну", link: "денні цілі", steps: "кроки", poker: "роздачі", mind: "медитації", faith: "доби на курсі", allvows: "дні всіх протоколів", journal: "доповіді", pages: "сторінки", gym: "зали", cardio: "кардіо", books: "дочитані книжки", games: "пройдені ігри" },
                  measure: { "": "вручну", steps: "кроки (середнє)", poker: "роздачі (середнє)", weight: "вага", jar: "скарбничка" } };
   function goalSrc(it) {
     if (it.src != null) return it.src;
@@ -1435,7 +1435,7 @@ window.ORDO_START = function () {
      «Дочитати 2 томи Темні віки» — закривається, коли дочитано стільки книжок цієї серії */
   /* етапи з даними: числова частина бере джерело з назви, як ціль-лічильник («300 сторінок» — полиця, «100к кроків», «20к роздач»,
      «10 медитацій», «20 доповідей», «25 днів вірності»); сторінки до привʼязки — база. «Дочитати 2 томи Темні віки» — з полиці книжок */
-  const PSRC = { pages: "сторінки з полиці", steps: "кроки", poker: "роздачі", mind: "медитації", journal: "доповіді", faith: "дні вірності", gym: "зали", cardio: "кардіо" };
+  const PSRC = { pages: "сторінки з полиці", steps: "кроки", poker: "роздачі", mind: "медитації", journal: "доповіді", faith: "доби на курсі", gym: "зали", cardio: "кардіо" };
   const partSrc = (p) => !p.target ? "" : p.src != null ? p.src : /сторін/i.test(p.t || "") ? "pages" : /крок/i.test(p.t || "") ? "steps" : /роздач/i.test(p.t || "") ? "poker"
     : /медит|calm/i.test(p.t || "") ? "mind" : /сповід|доповід/i.test(p.t || "") ? "journal" : /вірн/i.test(p.t || "") ? "faith" : /кардіо/i.test(p.t || "") ? "cardio" : /(^|[^а-яіїєґ])зал|тренуван/i.test(p.t || "") ? "gym" : "";
   const pagesPart = (p) => partSrc(p) === "pages", bookPart = (p) => !p.target && /дочит|прочит/i.test(p.t || "");
@@ -2151,26 +2151,26 @@ window.ORDO_START = function () {
     }
   }
 
-  /* ---- запечатаний сувій: не розпечатувати до строку ---- */
+  /* ---- запечатана капсула річниці: не відкривати до строку ---- */
   const SEALED = D.SEALED || "";
   const unseal = () => { try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(SEALED), (c) => c.charCodeAt(0)))); } catch (e) { return null; } };
   const PRIMARY = (D.APP_CONFIG && D.APP_CONFIG.primaryVow) || "";
   const yearVow = () => D.VOWS.find((v) => v.id === PRIMARY && streak(v) === 365) || D.VOWS.find((v) => streak(v) === 365) || null;
 
-  /* ---- вітраж-розетка за ритуалом: генерується кодом, 12 пелюсток ---- */
-  (function rosette() {
+  /* ---- зоряна карта за брифінгом: генерується кодом — лімб із поділками, орбіти, сузірʼя (до 23.12.2026 — вітраж-розетка Ордену) ---- */
+  (function starChart() {
     const intro = $("intro"); if (!intro) return;
+    const r1 = (n) => Math.round(n * 10) / 10, at = (deg, r) => { const a = deg * Math.PI / 180; return `${r1(Math.cos(a) * r)} ${r1(Math.sin(a) * r)}`; };
     const P = (d, k) => `<path pathLength="1" d="${d}"${k ? ` class="${k}"` : ""}/>`, C = (x, y, r, k) => `<circle pathLength="1" cx="${x}" cy="${y}" r="${r}"${k ? ` class="${k}"` : ""}/>`;
-    const petal = P("M-7.5 -34 V-60 C-7.5 -76 -3 -84 0 -90 C3 -84 7.5 -76 7.5 -60 V-34 C5 -37 -5 -37 -7.5 -34 Z") +
-      C(0, -72, 3.6) + P("M-4 -54 C-4 -60 -2 -63 0 -66 C2 -63 4 -60 4 -54", "r-in") + P("M0 -30 L0 -34", "r-in");
-    const spoke = P("M0 -31 V-94", "r-thin") + C(0, -86, 2.6) + C(0, -63, 1.6, "r-in");
-    const lobe = C(0, -20.5, 7.5) + C(0, -20.5, 3, "r-in");
-    let g = "";
-    for (let i = 0; i < 12; i++) g += `<g transform="rotate(${i * 30})">${petal}</g><g transform="rotate(${i * 30 + 15})">${spoke}</g>`;
-    for (let i = 0; i < 6; i++) g += `<g transform="rotate(${i * 60})">${lobe}</g>`;
-    const svg = `<svg class="rosette" viewBox="-100 -100 200 200" aria-hidden="true">${C(0, 0, 98)}${C(0, 0, 94.5, "r-thin")}${C(0, 0, 31)}${C(0, 0, 12.5)}${g}` +
-      `${C(0, 0, 5.2)}${P("M0 -5.2 V5.2 M-5.2 0 H5.2", "r-in")}</svg>`;
-    intro.insertAdjacentHTML("afterbegin", `<div class="rose-wrap" aria-hidden="true">${svg}</div><div class="godrays" aria-hidden="true"></div>`);
+    let ticks = "", marks = "";
+    for (let i = 0; i < 120; i++) { if (i % 10) ticks += `M${at(i * 3, 94)} L${at(i * 3, i % 5 ? 96 : 97.5)} `; else marks += `M${at(i * 3, 90)} L${at(i * 3, 98)} `; }
+    const orbit = (rx, ry, deg) => `<ellipse pathLength="1" rx="${rx}" ry="${ry}" transform="rotate(${deg})"/>`;
+    /* сузірʼя: ланцюжки зірок [кут, радіус] */
+    const CON = [[[200, 70], [212, 58], [226, 62], [238, 50], [252, 60]], [[20, 78], [32, 66], [44, 72], [40, 54]], [[95, 60], [108, 74], [122, 66], [134, 78], [146, 64]], [[300, 76], [312, 62], [330, 70]]];
+    const con = CON.map((c) => P("M" + c.map(([a, r]) => at(a, r)).join(" L"), "r-in") + c.map(([a, r], i) => { const [x, y] = at(a, r).split(" "); return `<circle class="r-star" cx="${x}" cy="${y}" r="${i % 3 ? .55 : .9}"/>`; }).join("")).join("");
+    const svg = `<svg class="starchart" viewBox="-100 -100 200 200" aria-hidden="true">${C(0, 0, 98)}${C(0, 0, 94, "r-thin")}${C(0, 0, 84, "r-thin")}${P(ticks.trim(), "r-thin")}${P(marks.trim())}` +
+      `${orbit(80, 30, -24)}${orbit(66, 25, 38)}${orbit(48, 18, 98)}${C(0, 0, 14, "r-thin")}${con}</svg>`;
+    intro.insertAdjacentHTML("afterbegin", `<div class="chart-wrap" aria-hidden="true">${svg}</div><div class="starfield" aria-hidden="true"></div>`);
   })();
 
   /* ================================================================ РИТУАЛ == */
@@ -2224,13 +2224,13 @@ window.ORDO_START = function () {
     }
     playMain(0, null);
   }
-  /* хто говорить зранку: ~30% — свічка з цитатою; решта — офіцери протоколів
+  /* хто говорить зранку: ~30% — зоря з цитатою; решта — офіцери протоколів
      (ближчі до віхи чи щойно після зриву — частіше); рідко — легендарна поява Командора з діалогом */
   function morningVoice(legendary) {
     const H = window.ORDO_HALL;
-    if (legendary || !H || !D.KEEPERS) return { mode: "candle" };
+    if (legendary || !H || !D.KEEPERS) return { mode: "quote" };
     const r = Math.random();
-    if (r < 0.30) return { mode: "candle" };
+    if (r < 0.30) return { mode: "quote" };
     if (r < 0.36 && D.SUPREME_MORNING) return { mode: "supreme" };
     const since2 = keyOf(new Date(Date.now() - 2 * 86400000));
     const pool = D.VOWS.filter((v) => D.KEEPERS[v.id]).map((v) => {
@@ -2241,7 +2241,7 @@ window.ORDO_START = function () {
     });
     let x = Math.random() * pool.reduce((a, q) => a + q.w, 0);
     for (const q of pool) { x -= q.w; if (x <= 0) return { mode: "keeper", v: q.v }; }
-    return { mode: "candle" };
+    return { mode: "quote" };
   }
   /* 16.12.2026 (Каллі, ядро; побажання з доповіді 15.12): зранку офіцер не просто «каже фразу», а дає пораду чи коментар —
      пул K.brief із вмісту (рядок — порада; { t, if } — коментар до стану: сон, тривожна ніч, учорашній раціон, недавній збій; умова як у моментів).
@@ -2273,7 +2273,7 @@ window.ORDO_START = function () {
     const voice = morningVoice(legendary);
     const ql = $("qLegend"); if (ql) ql.hidden = !legendary;
     const sq0 = $("stQuote"); if (sq0) sq0.classList.toggle("legendary", legendary);
-    if (voice.mode === "candle") { const qt = $("qText"); if (qt) qt.textContent = legendary ? LQ[h % LQ.length] : nextQuote(); }
+    if (voice.mode === "quote") { const qt = $("qText"); if (qt) qt.textContent = legendary ? LQ[h % LQ.length] : nextQuote(); }
     if (voice.mode === "keeper") {
       const K = D.KEEPERS[voice.v.id];
       const f = $("kpFig"); if (f) { f.innerHTML = K.art ? `<img src="${esc(K.art)}" alt="">` : window.ORDO_HALL.figure({ icon: voice.v.icon, look: K.look }); f.classList.toggle("kp-fig--art", !!K.art); f.classList.remove("drawn"); if (K.art) f.dataset.card = voice.v.id; else delete f.dataset.card; }
@@ -2283,7 +2283,7 @@ window.ORDO_START = function () {
       const gn = K.gains && Math.random() < 0.35 ? window.ORDO_HALL.gainAt(K, streak(voice.v)).now : null;
       const kl = $("kpLine"); if (kl) kl.textContent = gn ? `День ${streak(voice.v)}. ${gn.t}` : briefLine(voice.v.id, K);
     }
-    const first = voice.mode === "keeper" ? "stKeeper" : voice.mode === "candle" ? "stQuote" : null;
+    const first = voice.mode === "keeper" ? "stKeeper" : voice.mode === "quote" ? "stQuote" : null;
 
     const ms = [];
     D.VOWS.forEach((v) => {

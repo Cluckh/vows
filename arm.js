@@ -315,7 +315,7 @@
     });
     h += `</section>
       <section class="ar-info"><div class="st-h st-h--sub">Кардіо</div><p class="dy-note">${esc(A.cardio || "")}</p>
-      <div class="st-h st-h--sub">Правила плацу</div><ul class="ar-rules">${(A.rules || []).map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+      <div class="st-h st-h--sub">Правила спортвідсіку</div><ul class="ar-rules">${(A.rules || []).map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
       ${A.progress ? `<p class="tr-at">${esc(A.progress)}</p>` : ""}</section>`;
     box.innerHTML = h;
   }

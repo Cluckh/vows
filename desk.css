@@ -115,3 +115,7 @@
 /* 7.12.2026: Командор у ядрі атома — на ПК більший */
 .crest__btn{width:108px;height:108px}
 .crest__btn .rel{right:22px;bottom:19px;width:18px;height:18px}
+/* 23.12.2026: Медалі — окремий екран: останні й найближчі поруч, групи — у дві колонки */
+#medalsBody{column-count:2;column-gap:44px}
+.md-sec{break-inside:avoid}
+.md-more{margin-left:0;padding-left:0}

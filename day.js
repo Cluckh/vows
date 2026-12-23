@@ -3184,7 +3184,6 @@
     const last14 = []; for (let i = 13; i >= 0; i--) { const k = add(today(), -i); last14.push({ k, xp: Object.values(X.e).filter((e) => e.d === k).reduce((a, e) => a + e.xp, 0) }); }
     const mx = Math.max(50, ...last14.map((x) => x.xp));
     const qn = (r) => Q.list.filter((q) => q.st === "done" && q.rar === r && (q.from || q.offerOn || "9999") >= "2026-11-30").length;
-    const vowMedals = (D().VOWS || []).map((v) => { const s = API().streak ? API().streak(v) : 0; const tiers = [30, 90, 180, 365].filter((n) => s >= n); return tiers.length ? { v, n: tiers[tiers.length - 1] } : null; }).filter(Boolean);
     let h = `<section class="st-sec dy-glory"><div class="st-h">Імпульс</div>
       <div class="dy-g__top">${emblem(lv.ri, "em--big")}<div><b class="dy-g__rank">${esc(lv.rank.name)}</b><span class="dy-g__lv">рівень ${lv.L} · ${fmtN(lv.xp)} досвіду</span>
         <div class="dy-rank__bar"><i style="width:${Math.round(p * 100)}%"></i></div>
@@ -3192,22 +3191,53 @@
       <div class="dy-g__bars" aria-label="Досвід за 14 днів">${last14.map((x) => `<i style="height:${Math.round(4 + 40 * x.xp / mx)}px" title="${human(x.k)}: ${x.xp}"></i>`).join("")}</div>
       <div class="dy-g__qs"><span class="dy-q--rare"><b>${qn("rare")}</b>рідкісних</span><span class="dy-q--legend"><b>${qn("legend")}</b>легендарних</span><span class="dy-q--myth"><b>${qn("myth")}</b>міфічних</span></div>
       ${(() => { const f = faith(); return `<div class="dy-g__qs dy-g__faith"><span><b>${f.total}</b>діб на курсі</span><span><b>${f.d30}/${f.n30}</b>за 30 днів</span><span><b>${f.best}</b>найдовше поспіль</span></div>`; })()}
-      <div class="st-h st-h--sub">Нагороди</div><div class="dy-ach">`;
-    if (window.ORDO_GOLD && window.ORDO_GOLD.wantAch) { window.ORDO_GOLD.wantAch(ACHS.map((a) => a.id)); if (window.ORDO_GOLD.want) window.ORDO_GOLD.want(RANKS.map((r, i) => "rank:" + i)); }
-    const seenA = LS.get("ordo.k.achSeen", {}) || {};
-    /* «нове» — 2 доби або поки не торкнувся; отримане до 1.12.2026 — Feats of Strength сезону Ордену (стара назва, приглушено) */
-    const medal = (a) => { const at = ACH[a.id], past = at && at < S2, isNew = at && !past && at >= add(today(), -1) && !seenA[a.id];
-      return `<div class="dy-a${at ? " is-on" : ""}${isNew ? " is-new" : ""}${past ? " is-past" : ""} tier-${at ? a.tier || "gold" : "ash"}" data-ach="${a.id}" role="button" tabindex="0">${achFace(a)}<b>${esc(past ? FEATS_N[a.id] || a.n : a.n)}</b><span>${at ? (past ? "сезон Ордену · " : "") + human(at) : esc(a.h)}</span></div>`; };
-    h += ACH_G.map(([g, name]) => { const L = ACHS.filter((a) => achG(a) === g), n = L.filter((a) => ACH[a.id]).length;
-      return `<div class="dy-ach__g"><span>${esc(name)}</span><em>${n}/${L.length}</em></div>` + L.map(medal).join(""); }).join("");
-    if (vowMedals.length) h += `<div class="dy-ach__g"><span>Пломби протоколів</span><em>${vowMedals.length}</em></div>`;
-    h += vowMedals.map((m) => `<div class="dy-a is-on dy-a--vow"><svg><use href="#i-${m.v.icon}"/></svg><b>${esc(m.v.name)} · ${m.n}</b><span>пломба протоколу</span></div>`).join("");
-    h += `</div><div class="st-h st-h--sub">Шлях звань</div><ol class="dy-ranks">${RANKS.map((r, i) => `<li class="${i < lv.ri ? "is-past" : i === lv.ri ? "is-on" : ""}" data-rank="${i}" role="button">${rankFace(i)}<b>${esc(r.name)}</b><span>з ${r.lv}-го</span></li>`).join("")}</ol>`;
+      ${medalsLink()}`;
     const done = Q.list.filter((q) => q.st === "done" && (q.from || q.offerOn || "9999") >= "2026-11-30").slice(-6).reverse();
     if (done.length) h += `<div class="st-h st-h--sub">Хроніка місій</div><ul class="dy-qlog">${done.map((q) => `<li class="dy-q--${q.rar}"><b><i class="dy-qlog__ok">✓</i>${esc(q.t)}</b><span>${human(q.end)} · ${qRew(q)}</span></li>`).join("")}</ul>`;
     return h + `</section>`;
   }
-  function renderStatsIfOpen() { const A = API(); if (A.tab && A.tab() === "stats" && A.renderStats) A.renderStats(); if (A.tab && A.tab() === "treasury" && A.renderTreasury) A.renderTreasury(); }
+
+  /* ============================================================ МЕДАЛІ =====
+     23.12.2026: окремий екран (Журнал із ними був на 13 екранів). У Журналі — картка з трьома останніми; тут — останні здобутки,
+     найближчі три, групи (розгортаються тапом: здобуті видно завжди, решта — після «показати») і шлях звань */
+  const achGot = () => ACHS.filter((a) => ACH[a.id]).sort((a, b) => (ACH[a.id] < ACH[b.id] ? 1 : ACH[a.id] > ACH[b.id] ? -1 : 0));
+  const achPast = (a) => ACH[a.id] && ACH[a.id] < S2;
+  const achName = (a) => (achPast(a) ? FEATS_N[a.id] || a.n : a.n);
+  const achNew = (a) => ACH[a.id] && !achPast(a) && ACH[a.id] >= add(today(), -1) && !(LS.get("ordo.k.achSeen", {}) || {})[a.id];
+  function medalsLink() {
+    const got = achGot(); if (window.ORDO_GOLD && window.ORDO_GOLD.wantAch) window.ORDO_GOLD.wantAch(got.slice(0, 3).map((a) => a.id));
+    return `<button type="button" class="md-open" data-medals><span class="md-open__f">${got.slice(0, 3).map((a) => `<span class="dy-a is-on tier-${a.tier || "gold"}">${achFace(a)}</span>`).join("")}</span>
+      <span class="md-open__t"><b>Медалі <span class="md-n">${got.length}<i>/${ACHS.length}</i></span></b><em>${got.length ? `${achNew(got[0]) ? "нова" : "остання"}: ${esc(achName(got[0]))}` : "перша ще попереду"}</em></span><i class="md-open__go">›</i></button>`;
+  }
+  let mdOpen = {};                                                        // які групи розгорнуто повністю (до закриття застосунку)
+  function medalsHTML() {
+    const GD = window.ORDO_GOLD, lv = levelOf(totalXP()), c = ctx(), got = achGot();
+    if (GD && GD.wantAch) { GD.wantAch(ACHS.map((a) => a.id)); if (GD.want) GD.want(RANKS.map((r, i) => "rank:" + i)); }
+    const medal = (a, big) => { const at = ACH[a.id], past = achPast(a), pr = at ? null : progOf(a, c), show = pr && pr[1] > 1 && pr[0] > 0;
+      return `<div class="dy-a${at ? " is-on" : ""}${achNew(a) ? " is-new" : ""}${past ? " is-past" : ""} tier-${at ? a.tier || "gold" : "ash"}" data-ach="${a.id}" role="button" tabindex="0">${achFace(a)}<b>${esc(achName(a))}</b><span>${at ? (big && past ? "сезон Ордену · " : "") + human(at) : esc(a.h)}</span>${show ? `<span class="dy-a__p"><i style="width:${Math.max(4, Math.round(100 * pr[0] / pr[1]))}%"></i></span>` : ""}</div>`; };
+    let h = "";
+    if (got.length) h += `<section class="md-sec"><div class="st-h">Останні</div><div class="md-top">${got.slice(0, 3).map((a) => medal(a, 1)).join("")}</div></section>`;
+    const near = ACHS.filter((a) => !ACH[a.id]).map((a) => ({ a, p: progOf(a, c) })).filter((x) => x.p && x.p[1] > 1 && x.p[0] > 0 && x.p[0] < x.p[1]).sort((x, y) => y.p[0] / y.p[1] - x.p[0] / x.p[1]).slice(0, 3);
+    if (near.length) h += `<section class="md-sec"><div class="st-h">Найближчі</div><ul class="md-near">${near.map(({ a, p }) => `<li data-ach="${a.id}" role="button" tabindex="0"><span class="tier-ash dy-a">${achFace(a)}</span><span class="md-near__b"><b>${esc(a.n)}</b><em>${esc(a.h)}</em><span class="dy-a__p"><i style="width:${Math.round(100 * p[0] / p[1])}%"></i></span></span><span class="md-near__n">${fmtN(p[0])}<i>/${fmtN(p[1])}</i></span></li>`).join("")}</ul></section>`;
+    const vows = (D().VOWS || []).map((v) => { const s = API().streak ? API().streak(v) : 0, t = [30, 90, 180, 365].filter((n) => s >= n); return t.length ? { v, n: t[t.length - 1] } : null; }).filter(Boolean);
+    if (vows.length) h += `<section class="md-sec"><div class="st-h">Пломби протоколів <em class="md-c">${vows.length}</em></div><div class="dy-ach">${vows.map((m) => `<div class="dy-a is-on dy-a--vow"><svg><use href="#i-${m.v.icon}"/></svg><b>${esc(m.v.name)} · ${m.n}</b><span>пломба протоколу</span></div>`).join("")}</div></section>`;
+    h += ACH_G.map(([g, name]) => { const L = ACHS.filter((a) => achG(a) === g); if (!L.length) return "";
+      const n = L.filter((a) => ACH[a.id]).length, on = L.filter((a) => ACH[a.id] && !achPast(a)), off = L.filter((a) => !ACH[a.id]), all = !!mdOpen[g];
+      return `<section class="md-sec md-g"><div class="st-h">${esc(name)} <em class="md-c">${n}/${L.length}</em></div><span class="md-bar"><i style="width:${Math.round(100 * n / L.length)}%"></i></span>
+        ${on.length || (all && off.length) ? `<div class="dy-ach">${on.concat(all ? off : []).map((a) => medal(a)).join("")}</div>` : ""}
+        ${off.length ? `<button type="button" class="md-more" data-mdg="${g}">${all ? "згорнути" : `ще ${off.length} ›`}</button>` : ""}</section>`; }).join("");
+    const old = got.filter(achPast);                                        // здобуте до 1.12 — окремою згорнутою полицею, щоб не заступало нове
+    if (old.length) h += `<section class="md-sec"><div class="st-h">Архів Ордену <em class="md-c">${old.length}</em></div>${mdOpen.past ? `<div class="dy-ach">${old.map((a) => medal(a)).join("")}</div>` : ""}<button type="button" class="md-more" data-mdg="past">${mdOpen.past ? "сховати" : `${old.length} медалей до 1 грудня ›`}</button></section>`;
+    h += `<section class="md-sec"><div class="st-h">Шлях звань</div><ol class="dy-ranks">${RANKS.map((r, i) => `<li class="${i < lv.ri ? "is-past" : i === lv.ri ? "is-on" : ""}" data-rank="${i}" role="button">${rankFace(i)}<b>${esc(r.name)}</b><span>з ${r.lv}-го</span></li>`).join("")}</ol></section>`;
+    return h;
+  }
+  function renderMedals() {
+    const box = $("medalsBody"); if (!box) return;
+    const sub = $("mdSub"), n = ACHS.filter((a) => ACH[a.id]).length; if (sub) sub.textContent = `${n} з ${ACHS.length} здобуто`;
+    box.innerHTML = medalsHTML();
+    box.onclick = (e) => { const b = e.target.closest("[data-mdg]"); if (!b) return; const g = b.dataset.mdg; mdOpen[g] = !mdOpen[g]; buzz("light"); renderMedals(); };
+  }
+  function renderStatsIfOpen() { const A = API(); if (A.tab && A.tab() === "medals") renderMedals(); if (A.tab && A.tab() === "stats" && A.renderStats) A.renderStats(); if (A.tab && A.tab() === "treasury" && A.renderTreasury) A.renderTreasury(); }
 
   /* ============================================================ ПИСАР ====== */
   /* зведення для нічного писаря: що відбувається в житті корабля (шифрується ключем сховища) */
@@ -3503,7 +3533,7 @@
   }
   function shown() { settle(); render(); setTimeout(scenes, 700); }
 
-  window.ORDO_DAY = { init, rarAt: (id, k) => { const t = S.tasks[id]; return t ? effRar(ver(t, k), k) : null; }, health: () => HL, hFix: (k, m) => hFixOf(k, m), arcs, cond: (c) => momentIf(c), writerState: () => writerState(), orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, holdOf, holdHTML, moveInfo: () => moveIdx(), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, openJournal, periodSteps, periodHands, periodMind, pokerDays: () => (PK && PK.days) || {}, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, boardSig, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
+  window.ORDO_DAY = { init, rarAt: (id, k) => { const t = S.tasks[id]; return t ? effRar(ver(t, k), k) : null; }, health: () => HL, hFix: (k, m) => hFixOf(k, m), arcs, cond: (c) => momentIf(c), writerState: () => writerState(), orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, renderMedals, holdOf, holdHTML, moveInfo: () => moveIdx(), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, openJournal, periodSteps, periodHands, periodMind, pokerDays: () => (PK && PK.days) || {}, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, boardSig, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
     nextGym: (from) => nextMarked(from, (t) => isGym(t) && !CARDIO_RE.test(t.t || "")), nextCardio: (from) => nextMarked(from, (t) => CARDIO_RE.test(t.t || "")),
     rwAt: () => (X && X.rw && X.rw[RW_DAY]) || 0, rwAt2: () => (X && X.rw && X.rw[RW_DAY + ":2"]) || 0, purge, sleepMin: (k) => { const h = hDay(k) || {}; return h.sleepMin || (S.sleep[k] && S.sleep[k].min) || null; }, ranks: () => RANKS, openChron: (L) => { const c = chapterOf(L) || (D().CHRONICLE || [])[0]; if (c) openSheet("chron", c.n); }, trainDays, gymOpen, sessions, roughNight, nightKind: (k) => (S.night[k] || {}).kind || null, isFullDay: (k) => perfect(k),
     books: () => BK, bookStart: (t, pages, art) => { const nid = "b" + uid(); BK.list[nid] = { id: nid, t, pages: pages || null, from: 0, start: today(), mt: Date.now(), art: art || null }; BK.cur = nid; BK.curAt = Date.now(); saveBK(); render(); return nid; },

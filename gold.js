@@ -483,7 +483,7 @@
     if (!want.length) return;
     artBusy = true; let ch = false;
     const notify = () => {
-      const A = API(); if (want.some(([k]) => k !== "relic" && k !== "scene") && A.tab && A.tab() === "stats" && A.renderStats) A.renderStats(); try { window.dispatchEvent(new Event("ordo-art")); } catch (e) {}
+      const A = API(); if (want.some(([k]) => k !== "relic" && k !== "scene") && A.tab && A.tab() === "stats" && A.renderStats) A.renderStats(); if (A.tab && A.tab() === "medals" && DAY() && DAY().renderMedals) DAY().renderMedals(); try { window.dispatchEvent(new Event("ordo-art")); } catch (e) {}
       if (el && el.classList.contains("open") && mode === "shop") render("shop");
       { const lp = el && el.classList.contains("open") && el.querySelector(".gd-leap:not(.has-art)"); if (lp && scene("leap")) { lp.classList.add("has-art"); lp.insertAdjacentHTML("afterbegin", `<img src="${scene("leap")}" alt="">`); } }
       swapFaces(); refreshViews(); if (el && el.classList.contains("open") && mode === "relic") { const t = el.querySelector("[data-rleq]"); if (t) render("relic", t.dataset.rleq); }

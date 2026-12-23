@@ -819,6 +819,7 @@ window.ORDO_START = function () {
     b.addEventListener("contextmenu", (e) => e.preventDefault());
     b.addEventListener("click", (e) => { if (e.detail === 0 && window.ORDO_HALL) window.ORDO_HALL.panic(); });   // клавіатура
   })();
+  document.addEventListener("click", (e) => { const m = e.target.closest && e.target.closest("[data-medals]"); if (m) showTab(m.dataset.medals || "medals"); });
   document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-hold]")) { FX.buzz("light"); showTab("day"); } });
   document.addEventListener("click", (e) => { const t = e.target.closest && e.target.closest("[data-tz]"); if (!t || !window.ORDO_DAY || !window.ORDO_DAY.playTeaser) return; FX.buzz("light"); window.ORDO_DAY.playTeaser(t.dataset.tz); });
 
@@ -923,15 +924,16 @@ window.ORDO_START = function () {
   document.addEventListener("focusout", () => setTimeout(() => { const a = document.activeElement; if (!a || !/^(INPUT|TEXTAREA)$/.test(a.tagName)) document.body.classList.remove("kb-open"); }, 150));
 
   /* ================================================================ ВКЛАДКИ = */
-  let TAB = "board";
+  let TAB = "board", statsAt = 0;
   function showTab(name) {
     /* тап (чи подвійний тап) по іконці вкладки, на якій уже є, — плавно нагору до самого початку (День довгий: закрив унизу — відкрив унизу) */
     if (name === TAB) {
       if (window.scrollY > 0) { const rm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches; window.scrollTo({ top: 0, behavior: rm ? "auto" : "smooth" }); FX.buzz("light"); }
       return;
     }
+    const back = TAB === "medals" && name === "stats" ? statsAt : 0; if (name === "medals") statsAt = window.scrollY;      // з Медалей — туди ж у Журналі, звідки прийшов
     TAB = name;
-    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("is-on", t.dataset.tab === name));
+    document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("is-on", t.dataset.tab === (name === "medals" ? "stats" : name)));
     document.querySelectorAll(".view").forEach((v) => v.classList.toggle("is-on", v.dataset.view === name));
     renderPledges();
     if (name === "stats") renderStats();
@@ -939,7 +941,8 @@ window.ORDO_START = function () {
     if (name === "goals") renderGoals();
     if (name === "day" && window.ORDO_DAY) window.ORDO_DAY.shown();
     if (name === "armory" && window.ORDO_ARM) window.ORDO_ARM.renderArmory();
-    window.scrollTo(0, 0);
+    if (name === "medals" && window.ORDO_DAY) window.ORDO_DAY.renderMedals();
+    window.scrollTo(0, back);
     FX.play("tab", true); FX.buzz("light");
   }
   on("tabs", "click", (e) => { const t = e.target.closest(".tab"); if (t) showTab(t.dataset.tab); });

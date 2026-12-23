@@ -236,7 +236,7 @@ function wire() {
   cv.addEventListener("wheel", (e) => { e.preventDefault(); C.td = clamp(C.td * Math.exp(e.deltaY * 0.0012), 6, base.d * 1.6); wake(); }, { passive: false });
   $("mods").addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (b) { const i = +b.dataset.i; unex(); if (i === sel) home(); else focus(i); } });
   addEventListener("keydown", (e) => { if (e.key === "Escape") home(); }); addEventListener("resize", frame);
-  const show = (id, mk) => $(id).addEventListener("click", () => { const on = $(id).getAttribute("aria-pressed") !== "true"; ["hit", "best"].forEach((x) => $(x).setAttribute("aria-pressed", "false")); if (!on) { apply(S); home(); return; } $(id).setAttribute("aria-pressed", "true"); const i = sel < 0 ? S.mods.findIndex((m) => !m.lost) : sel; apply(mk(i)); if (id === "hit") focus(i); else home(); });
+  const show = (id, mk) => $(id).addEventListener("click", () => { const on = $(id).getAttribute("aria-pressed") !== "true"; ["hit", "best"].forEach((x) => $(x).setAttribute("aria-pressed", "false")); if (!on) { apply(S); home(); return; } $(id).setAttribute("aria-pressed", "true"); const i = sel < 0 ? Math.max(0, S.mods.findIndex((m) => !m.lost && m.days < 365)) : sel; apply(mk(i)); if (id === "hit") focus(i); else home(); });
   show("hit", (i) => ({ demo: S.demo, power: 0, mods: S.mods.map((m, j) => (j === i ? Object.assign({}, m, { days: 0, lost: true, ice: false }) : m)) }));
   show("best", () => ({ demo: S.demo, power: 80, mods: S.mods.map((m) => Object.assign({}, m, { days: Math.max(365, m.days), lost: false, ice: false })) }));
   $("again").addEventListener("click", () => launch()); $("skip").addEventListener("click", () => finish());

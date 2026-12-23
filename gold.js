@@ -144,7 +144,7 @@
     if (p === "q") { const q = Q.list.find((x) => "q:" + x.id === id), b = (E.quest[q && q.rar] || E.quest.rare)[1]; return q && q.st === "part" ? Math.round(b * Math.min(1, (q.cur || 0) / (q.target || 1)) * 0.6) : b; }     // частково — як і досвід: частка прогресу × 0.6
     return 0;
   }
-  const CAT = { mo: "day", pd: "day", jr: "day", t: "day", gy: "body", st: "body", er: "body", q: "quest", vm: "vow", v: "vow", g: "goal", gm: "goal" };
+  const CAT = { hl: "vow", mo: "day", pd: "day", jr: "day", t: "day", gy: "body", st: "body", er: "body", q: "quest", vm: "vow", v: "vow", g: "goal", gm: "goal" };
   function ledger() {
     const Dy = DAY(); if (!Dy || !Dy._state) return [];
     const { X, Q, S } = Dy._state();
@@ -582,7 +582,7 @@
   const grip = `<div class="sheet__grip"></div>`;
   /* повна історія кредитів: кожен запис книги досвіду з кредитами (з бонусами обладнання й благословення), надходження (рівні, контейнери, медалі,
      переплавлене, недільна контейнер) і витрати (вивід на білу, крамниця). Нічого не групується — щоб без плутанини, звідки кожна монета */
-  const KIND = { pd: "ідеальний день", pw: "ідеальний тиждень", gy: "зал", jr: "доповідь", st: "10 000 кроків", er: "ранній підйом", sl: "сон", nw: "нічна вахта", rt: "повернення",
+  const KIND = { pd: "ідеальний день", pw: "ідеальний тиждень", gy: "зал", jr: "доповідь", st: "10 000 кроків", er: "ранній підйом", sl: "сон", nw: "нічна вахта", rt: "повернення", hl: "перебірки",
     t: "справа дня", vl: "імпульс", v: "чистий день протоколу", a: "медаль", mo: "слово офіцера", g: "ціль", gm: "ревю", vm: "віха протоколу", q: "місія" };
   function history() {
     const rows = [];

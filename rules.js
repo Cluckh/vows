@@ -31,6 +31,7 @@
     year: { common: [200, 250], rare: [400, 500], legend: [800, 1000], myth: [1600, 2000], sing: [4000, 5000] },   // ціль року; сингулярна — одна на рік
     quest: { rare: [150, 50], legend: [400, 125], myth: [1200, 300], sing: [3000, 750] },                         // місія; сингулярні — до 5 на рік, лише від Каллі
     day: { pd: [25, 20], pw: [100, 80], gy: [20, 8], jr: [10, 4], st: [10, 4], er: [5, 3], sl: [10, 0], nw: [5, 0], rt: [3, 0] },   // ідеальний день, тиждень, зал, доповідь, кроки, підйом, сон, варта, повернення
+    hold: [[15, 10], [10, 6], [5, 3]],                                                        // «перебірки»: решту дня втримано після першого зриву, другого, третього
     vowDay: [4, 1],                                                                           // день протоколу: досвід 4–10 (росте зі стріком), кредити 1
     milestone: { 10: [60, 15], 25: [120, 40], 75: [250, 100], 180: [500, 225], 365: [1000, 500], 500: [1300, 625], 730: [1800, 875], 1000: [2500, 1250] },
     ach: [0, 0], achGold: () => 0, review: { m: [2, 1], y: [6, 3] },                           // медалі й рівні — без кредитів
@@ -216,6 +217,27 @@
   const foodZone = (n) => n == null ? null : n >= 80 ? "g" : n >= 30 ? "y" : "r";
   const mealCost = (n) => n == null || n >= 80 ? 0 : r2(n >= 30 ? (80 - n) / 100 : 0.5 + (30 - n) / 60);
 
+  /* ПЕРЕБІРКИ — аварійний режим дня (з 24.12.2026; дані 20.11–22.12: у 13 з 18 діб зі зривом того ж дня падав ще хоч один протокол,
+     а Імпульс уже на нулі — решта дня нічого не важила). Зрив записано того ж дня до HOLD_LATE — корабель зачиняє перебірки:
+     закрий HOLD_TASKS справи після удару і дотягни до півночі без нового — нагорода ECON.hold. Новий зрив не вимикає режим: ціна менша,
+     справи рахуються від нього; після третього чи пізно ввечері — нагороди нема. Зриви за HOLD_GAP хв один від одного — один удар
+     (доповідь одразу за кілька протоколів). clock(ts) → { d: "РРРР-ММ-ДД", min } — місцевий час запису.
+     Повертає null або { hits, lost: [id], at, need, done, pay: [досвід, кредити], st: "on" | "won" | "lost" } */
+  const HOLD_FROM = "2026-12-24", HOLD_TASKS = 2, HOLD_LATE = 21 * 60, HOLD_GAP = 30 * 60e3;
+  function holdOf(S, LOG, k, today, clock) {
+    if (k < HOLD_FROM || k > today) return null;
+    const all = LOG.filter((e) => e.k === "breach" && e.d === k && e.ts), live = all.filter((e) => clock(e.ts).d === k).sort((a, b) => a.ts - b.ts);
+    if (!live.length) return null;
+    let hits = 1; live.forEach((e, i) => { if (i && e.ts - live[i - 1].ts > HOLD_GAP) hits++; });
+    const at = live[live.length - 1].ts, lost = [...new Set(all.map((e) => e.v))];
+    const its = items(S, k).map(({ t, r }) => ({ r, s: stOf(S, t, r, k, today) })).filter((x) => x.s !== "moved" && x.s !== "cancel");
+    const full = its.filter((x) => x.s === "done"), before = full.filter((x) => ((x.r && x.r.at) || 0) <= at).length;
+    const need = Math.min(HOLD_TASKS, its.length - before), done = full.length - before, pay = ECON.hold[hits - 1];
+    const late = clock(at).min >= HOLD_LATE, back = all.length > live.length;             // back — зрив цього дня дописано пізніше: до півночі не втримано
+    const st = !pay || late || back ? "lost" : k === today ? "on" : done >= need ? "won" : "lost";
+    return { hits, lost, at, need, done, pay: pay || [0, 0], st };
+  }
+
   /* ========================================================= ЦІЛІ ===== */
   /* звідки ціль бере число; старі цілі без поля src — за назвою */
   function goalSrc(it) {
@@ -234,5 +256,5 @@
 
   root.ORDO_RULES = { p2, dt, add, diff, wd, dim, endOfMonth, wkKey, WD, MG, human, many, ECON, RK, rarOf, effRar, XP_START_DAY, RANKS, need, levelOf,
     VKEYS, ver, lohHalf, lohCut, occurs, repText, rec, items, stOf, carryPlan, chainBefore, MOVE_FROM, MOVE_FREE, moveIdx, srcOf, isGym, qAuto,
-    r2, streak, streakAt, winOf, windowsUsed, overWin, logOn, usedToday, sinceMark, markPlan, MEAL_FROM, foodZone, mealCost, goalSrc };
+    r2, streak, streakAt, winOf, windowsUsed, overWin, logOn, usedToday, sinceMark, markPlan, MEAL_FROM, foodZone, mealCost, HOLD_FROM, HOLD_TASKS, HOLD_LATE, holdOf, goalSrc };
 })(globalThis);

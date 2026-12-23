@@ -797,6 +797,25 @@
     return null;
   }
 
+  /* перебірки — аварійний режим дня після зриву (правила — rules.js holdOf) */
+  const wallAt = (ts) => { const d = new Date(ts); return { d: keyOf(d), min: d.getHours() * 60 + d.getMinutes() }; };
+  const holdOf = (k) => R.holdOf(S, LS.get("ordo.log", []), k, today(), wallAt);
+  const PROT = (n) => (n % 10 === 1 && n % 100 !== 11 ? "протокол" : n % 10 > 1 && n % 10 < 5 && !(n % 100 > 11 && n % 100 < 15) ? "протоколи" : "протоколів");
+  function holdHTML(k, place) {
+    const o = holdOf(k); if (!o || (place && o.st !== "on")) return "";
+    const V = D().VOWS || [], left = V.length - o.lost.length, nm = o.lost.map((id) => (V.find((v) => v.id === id) || {}).name).filter(Boolean).map((n) => `«${n}»`).join(", ");
+    const map = `<span class="hd-map" aria-hidden="true">${V.map((v) => `<i class="${o.lost.includes(v.id) ? "is-lost" : ""}"><svg><use href="#i-${v.icon}"/></svg></i>`).join("")}</span>`;
+    const pay = `+${o.pay[0]} досвіду · +${o.pay[1]} кредитів`;
+    if (k < today()) return o.st !== "won" ? "" : `<div class="dy-hold is-won">${map}<b class="hd-t">Решту втримано</b><span class="hd-s">Після ${nm} корабель дотягнув до півночі: ${pay}</span></div>`;
+    if (o.st === "lost") return `<div class="dy-hold is-dim">${map}<b class="hd-t">Перебірки зачинено</b><span class="hd-s">Сьогодні вже без нагороди. ${left} ${PROT(left)} досі стоять, і їхні серії цілі: доведи їх до півночі.</span></div>`;
+    const n = new Date(), m = 1440 - n.getHours() * 60 - n.getMinutes(), ok = o.done >= o.need, tm = m >= 60 ? `${Math.floor(m / 60)} год` : `${m} хв`;
+    if (place) return `<button type="button" class="dy-hold is-line" data-hold="1">${map}<span><b class="hd-t">Перебірки зачинено</b><em>${o.need && !ok ? `справи ${o.done}/${o.need}` : "справи закрито"} · до півночі ${tm}</em></span></button>`;
+    return `<div class="dy-hold">${map}<b class="hd-t">Перебірки зачинено</b>
+      <span class="hd-s">${nm} пробито, ${left} ${PROT(left)} тримаються. Імпульс уже впав, але решта дня важить: втримай її до півночі.</span>
+      <span class="hd-g"><span class="${ok ? "is-ok" : ""}"><i></i>${o.need ? `${o.need} ${o.need === 1 ? "справа" : "справи"} після удару <b>${Math.min(o.done, o.need)}/${o.need}</b>` : "справи вже закрито"}</span><span><i></i>без нового зриву <b>ще ${tm}</b></span></span>
+      <span class="hd-p">${pay}</span></div>`;
+  }
+
   /* ===== ЕКОНОМІКА КОРАБЛЯ: одна таблиця досвіду й кредитів за все (її ж знає писар — WRITER.md) =====
      рідкість: common — звичайна, rare — рідкісна (жовта), legend — легендарна (помаранчева), myth — міфічна (фіолетова) */
   const ECON = window.ORDO_ECON = R.ECON;                      // таблиця — rules.js
@@ -859,7 +878,7 @@
   const MS_XP = Object.fromEntries(Object.entries(ECON.milestone).map(([m, v]) => [m, v[0]]));
   function settleDerived() {
     const A = API(), t0 = today();
-    Object.keys(X.e).forEach((id) => { if (/^(v|vm|g|gm|pd|pw|sl|st|gy|er|rt|nw|jr):/.test(id)) delete X.e[id]; });
+    Object.keys(X.e).forEach((id) => { if (/^(v|vm|g|gm|pd|pw|sl|st|gy|er|rt|nw|jr|hl):/.test(id)) delete X.e[id]; });
     const vows = D().VOWS || [], starts = LS.get("ordo.starts", {}), BRX = LS.get("ordo.log", []).filter((e) => e.k === "breach" && e.prev > 0 && e.d);
     if (A.dayState) for (let k = XP_START_DAY; k < t0; k = add(k, 1)) vows.forEach((v) => {
       /* день стріку важить більше, що довше серія йде підряд: +1 за кожні 30 днів (до +6); дні до зриву досвіду не дають */
@@ -912,6 +931,9 @@
     for (let k = XP_START_DAY; k < t0; k = add(k, 1)) {
       if (!faithful(F, k)) continue;
       for (let i = 1; i <= 7; i++) if (F.all.has(add(k, -i))) { X.e[`rt:${k}`] = { d: k, xp: 3, src: "vow", why: `повернення на курс, доба ${i}` }; break; }
+    }
+    for (let k = R.HOLD_FROM; k < t0; k = add(k, 1)) {        // перебірки: решту дня після зриву втримано
+      const o = F.all.has(k) && holdOf(k); if (o && o.st === "won") X.e[`hl:${k}`] = { d: k, xp: o.pay[0], gold: o.pay[1], src: "vow", why: "решту дня втримано після зриву" };
     }
   }
   /* ПЕРЕНОСИ (з 23.11.2026, власник: «3 переноси зривають ідеальність»): ручні переноси справ рахуються за тижнем дня, З ЯКОГО перенесли,
@@ -990,7 +1012,7 @@
       Object.assign(fresh, { s2pd: n, s2pdBest: best, s2j: Object.keys(S.journal).filter((k) => k >= "2026-12-01" && S.journal[k].sent).length,
         s2gym: (() => { try { const td = trainDays("2026-12-01", today()); return new Set(td.gym.concat(td.cardio)).size; } catch (e) { return 0; } })(),
         s2crew: new Set(ar2.map((e) => ({ temperance: "sobriety", purity: "nicotine", silence: "dignity", seneschal: "treasury" })[e.who] || e.who).filter((w) => w && w !== "narrator")).size,
-        s2narr: ar.filter((e) => e.who === "narrator").length, s2launch: STY && STY.launched ? (STY.launched() ? 1 : 0) : 0 }); }
+        s2hold: Object.keys(X.e).filter((i) => i.startsWith("hl:")).length, s2narr: ar.filter((e) => e.who === "narrator").length, s2launch: STY && STY.launched ? (STY.launched() ? 1 : 0) : 0 }); }
     /* покер, екран, розум, тіло, цілі — все, що трекаємо */
     const HD = (HL && HL.days) || {}, PD = (PK && PK.days) || {};
     const pkHands = Math.max(Object.values(PD).reduce((a, d) => a + (d.hands || 0), 0), Object.keys((PK && PK.years) || {}).reduce((a, y) => a + ((PK.years[y] || {}).hands || 0), 0));
@@ -1124,7 +1146,7 @@
     { id: "gw10", g: "o", ic: "coin", tier: "silver", n: "Скарбник", h: "10 виведень на білу картку", ok: (c) => c.whiteN >= 10, xp: 150 }
   ];
   /* прогрес до нагороди: [скільки є, скільки треба] — для картки нагороди */
-  const PROG = { s2dawn: ["s2dawn", 5], s2quiet: ["s2quiet", 7], fr3: ["frRun", 3], fr6: ["frOne", 6], fr12: ["frRun", 12], frhodl: ["frHold", 180], frov6: ["frOv", 6], brmclean: ["frClean", 20], s2dosall: ["s2dos", 7], first: ["done", 1], t50: ["done", 50], t200: ["done", 200], t500: ["done", 500], pd1: ["pdN", 1], pd7: ["pdBest", 7], pd30: ["pdBest", 30], early: ["early", 1],
+  const PROG = { s2hold7: ["s2hold", 7], s2dawn: ["s2dawn", 5], s2quiet: ["s2quiet", 7], fr3: ["frRun", 3], fr6: ["frOne", 6], fr12: ["frRun", 12], frhodl: ["frHold", 180], frov6: ["frOv", 6], brmclean: ["frClean", 20], s2dosall: ["s2dos", 7], first: ["done", 1], t50: ["done", 50], t200: ["done", 200], t500: ["done", 500], pd1: ["pdN", 1], pd7: ["pdBest", 7], pd30: ["pdBest", 30], early: ["early", 1],
     ch14: ["chainBest", 14], ch30: ["chainBest", 30], qr: [(c) => c.qd("rare"), 1], ql: [(c) => c.qd("legend"), 1], qm: [(c) => c.qd("myth"), 1], q10: [(c) => c.qd(), 10],
     f10: [(c) => c.f.total, 10], f50: [(c) => c.f.total, 50], f100: [(c) => c.f.total, 100], f365: [(c) => c.f.total, 365], rise: [(c) => (c.f.rise ? 1 : 0), 1], fmon: [(c) => c.f.months, 1],
     j1: ["jn", 1], j30: ["jn", 30], j100: ["jn", 100], gym10: ["gym", 10], gym50: ["gym", 50], lv10: ["lv", 10], lv16: ["lv", 16],
@@ -1176,6 +1198,8 @@
     { id: "s2close", g: "x", ic: "medal", tier: "gold", n: "Свій на борту", h: "Стосунки з кимось з екіпажу — «близький»", ok: (c) => c.s2close >= 1, xp: 200 },
     { id: "s2leap", g: "x", ic: "bolt", tier: "silver", n: "Квантова заплутаність", h: "Спіймати квантовий стрибок (кредити ×2) від 1 грудня", ok: (c) => c.s2leap >= 1, xp: 80 },
     { id: "s2dawn", g: "x", ic: "medal", tier: "gold", n: "Вахта світанку", h: "5 підйомів до 08:00 за 7 діб", ok: (c) => c.s2dawn >= 5, xp: 200 },
+    { id: "s2hold1", g: "x", ic: "shield", tier: "silver", n: "Перебірки витримали", h: "Після зриву втримати решту дня", ok: (c) => c.s2hold >= 1, xp: 80 },
+    { id: "s2hold7", g: "x", ic: "shield", tier: "gold", n: "Живучість корабля", h: "Сім разів втримати решту дня після зриву", ok: (c) => c.s2hold >= 7, xp: 250 },
     { id: "s2st25", g: "x", ic: "medal", tier: "gold", n: "Марафон Кофі", h: "25 000 кроків за одну добу", ok: (c) => c.s2st25 >= 1, xp: 250 },
     { id: "s2quiet", g: "x", ic: "eye", tier: "gold", n: "Тиша в ефірі", h: "7 діб поспіль стрічки (YouTube + Reddit) не більше 15 хв", ok: (c) => c.s2quiet >= 7, xp: 250 },
     /* 11.12.2026 — фінансова свобода (правила Андрія: облігації, DCA у біткоїн, BRM). Числа правил — у зашифрованому вмісті */
@@ -2320,8 +2344,10 @@
         ${nightOpen ? `<ul class="dy-tips dy-tips--night">${tips.map((x) => `<li>${x}</li>`).join("")}</ul>` : ""}`;
     }
     const cb = k === today() ? comeback() : null;
-    if (cb) h += `<div class="dy-ret"><span class="dy-ret__t">Повернення на курс</span><span class="dy-ret__pips">${[1, 2, 3, 4, 5, 6, 7].map((i) => `<i class="${i <= cb.n ? "is-on" : ""}"></i>`).join("")}</span>
-      <span class="dy-ret__s">${cb.today ? "після зриву: 7 чистих діб — і корабель знову на курсі. Перша доба — завтра" : `доба ${cb.n + 1} з 7 без зривів · +3 досвіду щодня · на 7-й — медаль «Друге дихання»`}</span></div>`;
+    const hd1 = k <= today() ? holdHTML(k) : "";
+    h += hd1;
+    if (cb && !(cb.today && hd1)) h += `<div class="dy-ret"><span class="dy-ret__t">Повернення на курс</span><span class="dy-ret__pips">${[1, 2, 3, 4, 5, 6, 7].map((i) => `<i class="${i <= cb.n ? "is-on" : ""}"></i>`).join("")}</span>
+      <span class="dy-ret__s">${cb.today ? "після зриву: 7 чистих діб — і корабель знову на курсі. Перша доба — завтра" : `${(() => { const y = holdOf(add(k, -1)); return y && y.st === "won" ? `Учора решту втримано: +${y.pay[0]} досвіду · +${y.pay[1]} кредитів. Д` : "д"; })()}оба ${cb.n + 1} з 7 без зривів · +3 досвіду щодня · на 7-й — медаль «Друге дихання»`}</span></div>`;
     /* справа «зал» на цей день; якщо відкрита лише кардіо — картка каже про кардіо, а не про план силового дня (і кнопка веде туди ж) */
     const gymLeft = ({ t, r }) => isGym(t) && !isWin(stOf(t, r, k)) && stOf(t, r, k) !== "moved" && stOf(t, r, k) !== "cancel";
     const gymT = its.find((x) => gymLeft(x) && !CARDIO_RE.test(x.t.t || "")) || its.find(gymLeft);
@@ -2656,7 +2682,7 @@
       }
     } else if (sh.mode === "xp") {                    // розшифровка: за що нараховано досвід (і кредити) того дня
       const k = sh.k, GD = window.ORDO_GOLD, coin = GD ? GD.coin() : "";
-      const CAT = [["t", "Справи дня"], ["q", "Місії"], ["g", "Цілі"], ["gm", "Цілі"], ["v", "Протоколи"], ["vm", "Віхи протоколів"], ["rt", "Шлях повернення"], ["pd", "Ідеальний день"], ["gy", "Тіло й дух"], ["st", "Тіло й дух"], ["sl", "Тіло й дух"], ["er", "Тіло й дух"], ["nw", "Тіло й дух"], ["jr", "Тіло й дух"], ["a", "Нагороди"], ["mo", "Слова офіцерів"]];
+      const CAT = [["t", "Справи дня"], ["q", "Місії"], ["g", "Цілі"], ["gm", "Цілі"], ["v", "Протоколи"], ["vm", "Віхи протоколів"], ["rt", "Шлях повернення"], ["hl", "Перебірки"], ["pd", "Ідеальний день"], ["gy", "Тіло й дух"], ["st", "Тіло й дух"], ["sl", "Тіло й дух"], ["er", "Тіло й дух"], ["nw", "Тіло й дух"], ["jr", "Тіло й дух"], ["a", "Нагороди"], ["mo", "Слова офіцерів"]];
       const cat = (id) => (CAT.find(([p]) => id.split(":")[0] === p) || [0, "Інше"])[1];
       const lbl = (id, e) => id.startsWith("v:") ? `${e.why} — чистий день` : id.startsWith("pd:") ? "усі справи дня виконано" : e.why || id;
       const rows = Object.entries(X.e).filter(([, e]) => e.d === k).map(([id, e]) => ({ id, e, c: cat(id), g: GD && GD.goldFor ? GD.goldFor(id) : 0 })).sort((a, b) => b.e.xp - a.e.xp);
@@ -3327,6 +3353,7 @@
       xp7: days14.slice(-7).map((k) => ({ d: k, xp: Object.values(X.e).filter((e) => e.d === k).reduce((a, e) => a + e.xp, 0) })),
       vows: vows.map((v) => ({ id: v.id, name: v.name, streak: A.streak ? A.streak(v) : null, start: (LS.get("ordo.starts", {})[v.id]) || v.start, best: Math.max((LS.get("ordo.best", {})[v.id]) || 0, v.best || 0) || null, win: A.winInfo ? A.winInfo(v) || undefined : undefined })),
       breaches30: LOG.filter((e) => e.k === "breach" && e.d >= since(30)).map((e) => ({ v: e.v, d: e.d, why: e.why || "" })),
+      holds30: [...Array(30)].map((_, i) => add(t0, -i)).map((k) => { const o = holdOf(k); return o && { d: k, st: o.st, hits: o.hits, lost: o.lost }; }).filter(Boolean),      // «перебірки»: дні зі зривом, де він тримав решту
       calls30: LOG.filter((e) => e.k === "call" && e.d >= since(30)).map((e) => ({ v: e.v, d: e.d, st: e.st })),
       tasks: Object.values(S.tasks).filter((t) => !t.del && (!t.end || t.end >= t0)).map((t) => ({ t: t.t, type: t.type, target: t.target, unit: t.unit, rep: repText(t) || "раз", time: t.time || "", gym: isGym(t), rate14: rate(t),
         auto: srcOf(t) ? SRC[srcOf(t)] + (srcOf(t) === "app" ? ` ${appOf(t).n} ${appOf(t).lim ? "≤" : "≥"} ${appOf(t).min} хв` : "") : null })),
@@ -3476,7 +3503,7 @@
   }
   function shown() { settle(); render(); setTimeout(scenes, 700); }
 
-  window.ORDO_DAY = { init, rarAt: (id, k) => { const t = S.tasks[id]; return t ? effRar(ver(t, k), k) : null; }, health: () => HL, hFix: (k, m) => hFixOf(k, m), arcs, cond: (c) => momentIf(c), writerState: () => writerState(), orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, moveInfo: () => moveIdx(), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, openJournal, periodSteps, periodHands, periodMind, pokerDays: () => (PK && PK.days) || {}, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, boardSig, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
+  window.ORDO_DAY = { init, rarAt: (id, k) => { const t = S.tasks[id]; return t ? effRar(ver(t, k), k) : null; }, health: () => HL, hFix: (k, m) => hFixOf(k, m), arcs, cond: (c) => momentIf(c), writerState: () => writerState(), orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, holdOf, holdHTML, moveInfo: () => moveIdx(), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, openJournal, periodSteps, periodHands, periodMind, pokerDays: () => (PK && PK.days) || {}, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, boardSig, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
     nextGym: (from) => nextMarked(from, (t) => isGym(t) && !CARDIO_RE.test(t.t || "")), nextCardio: (from) => nextMarked(from, (t) => CARDIO_RE.test(t.t || "")),
     rwAt: () => (X && X.rw && X.rw[RW_DAY]) || 0, rwAt2: () => (X && X.rw && X.rw[RW_DAY + ":2"]) || 0, purge, sleepMin: (k) => { const h = hDay(k) || {}; return h.sleepMin || (S.sleep[k] && S.sleep[k].min) || null; }, ranks: () => RANKS, openChron: (L) => { const c = chapterOf(L) || (D().CHRONICLE || [])[0]; if (c) openSheet("chron", c.n); }, trainDays, gymOpen, sessions, roughNight, nightKind: (k) => (S.night[k] || {}).kind || null, isFullDay: (k) => perfect(k),
     books: () => BK, bookStart: (t, pages, art) => { const nid = "b" + uid(); BK.list[nid] = { id: nid, t, pages: pages || null, from: 0, start: today(), mt: Date.now(), art: art || null }; BK.cur = nid; BK.curAt = Date.now(); saveBK(); render(); return nid; },

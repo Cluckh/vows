@@ -612,7 +612,7 @@ window.ORDO_START = function () {
     const DY = window.ORDO_DAY, nf = (id) => (DY && DY.newsFor ? DY.newsFor(id) : null);
     const cb = $("crestBtn"); if (cb) { const n = nf("supreme"); cb.className = "crest__btn" + (n ? ` has-news rar-${n.rar}` : "") + (DY && DY.lohOn && DY.lohOn() ? " is-loh" : "") + relCls("supreme"); crestFace(cb); }
     let tz = $("teaser"); if (!tz) { tz = document.createElement("div"); tz.id = "teaser"; ul.parentNode.insertBefore(tz, ul); }
-    tz.innerHTML = DY && DY.teaserHTML ? DY.teaserHTML("board") : ""; if (DY && DY.boardSig) ul.dataset.news = DY.boardSig(); if (DY && DY.teaserDots) DY.teaserDots();
+    tz.innerHTML = (DY && DY.teaserHTML ? DY.teaserHTML("board") : "") + (DY && DY.holdHTML ? DY.holdHTML(todayKey(), "board") : ""); if (DY && DY.boardSig) ul.dataset.news = DY.boardSig(); if (DY && DY.teaserDots) DY.teaserDots();
     D.VOWS.forEach((v) => {
       const s = streak(v), nm = nextMilestone(s);
       const prog = nm ? Math.min(100, (s / nm) * 100) : 100;
@@ -819,6 +819,7 @@ window.ORDO_START = function () {
     b.addEventListener("contextmenu", (e) => e.preventDefault());
     b.addEventListener("click", (e) => { if (e.detail === 0 && window.ORDO_HALL) window.ORDO_HALL.panic(); });   // клавіатура
   })();
+  document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-hold]")) { FX.buzz("light"); showTab("day"); } });
   document.addEventListener("click", (e) => { const t = e.target.closest && e.target.closest("[data-tz]"); if (!t || !window.ORDO_DAY || !window.ORDO_DAY.playTeaser) return; FX.buzz("light"); window.ORDO_DAY.playTeaser(t.dataset.tz); });
 
   /* ======================================================= ВІДМІТКА ВІКНА === */

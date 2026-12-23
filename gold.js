@@ -552,8 +552,9 @@
       <p class="tr-at">кредити — за ідеальні доби, місії, віхи протоколів, цілі, зал. 1 кредит = 1 ₴ на білій картці</p></section>`;
     if (relics().length) {
       const own = relics().filter((r) => G.own[r.id]);
-      h += `<section class="st-sec rl"><div class="st-h">Обладнання <em class="rl-n">${own.length} / ${relics().length}</em></div>
+      h += `<section class="st-sec rl"><div class="st-h">Обладнання</div>
         <div class="rl-slots rl-slots--5">${SLOTS().map((s) => { const r = inSlot(s.id); return r ? `<button type="button" class="rl-slot is-on rl--${r.rar}" data-rl="${r.id}"><em class="rl-sn">${esc(s.n)}</em>${face(r)}<b>${esc(r.n)}</b><span>${esc(fxText(r))}${cdText(r)}</span></button>` : `<div class="rl-slot"><em class="rl-sn">${esc(s.n)}</em><i>порожньо</i></div>`; }).join("")}</div>
+        <div class="st-h st-h--sub">Колекція <em>${own.length} / ${relics().length}</em></div>
         ${SLOTS().map((s) => { const L = relics().filter((r) => slotOf(r) === s.id); return `<div class="rl-gh">${esc(s.n)}</div><div class="rl-grid">${L.map((r) => G.own[r.id] ? `<button type="button" class="rl-cell rl--${r.rar}${G.eq.includes(r.id) ? " is-eq" : ""}" data-rl="${r.id}" title="${esc(r.n)}">${face(r)}</button>`
           : `<button type="button" class="rl-cell is-locked rl--${r.rar}" data-rlx="${r.id}" title="${r.secret ? "таємне" : "ще не знайдене"}"><span>${r.secret ? "?" : ""}</span></button>`).join("")}</div>`; }).join("")}
         <p class="tr-at">обладнання випадає за місії, з контейнерів і за таємні подвиги. По одному предмету в кожному слоті</p></section>`;
@@ -862,5 +863,5 @@
   /* показ сцени квантового стрибка без нарахування (7.12.2026): відкрий застосунок з #leap у кінці адреси */
   if (location.hash === "#leap") { try { window.history.replaceState(null, "", location.pathname + location.search); } catch (e) {} reveals.unshift({ bless: true, demo: true }); setTimeout(nextReveal, 2500); }
   document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-leapdemo]")) { e.stopPropagation(); show("reveal", { bless: true, demo: true }); fx("date"); } }, true);   // кнопка «Показати» в довіднику Трюму
-  window.ORDO_GOLD = { _hist: history, want, stake, whiteOuts, artRetry, html, chip, tick, gear: (type) => bonusOf(type), elixir: (d) => !!(G.elix && G.elix[d]), balance, earned, reconcile, coin, can, use, tokens, unsealed, setUnsealed, srcLabel, srcShort, artName, artFor, gift, scene, goldFor, freeChest, chestUsed: (key) => !!G.proc["chest:" + key], chestOk, purge, tkIc, achArt, wantAch, whiteDone: () => Object.values(G.out).filter((o) => o.kind === "white" && o.st === "done" && live(o)).length, art: artKey };
+  window.ORDO_GOLD = { gearCount: () => ({ own: relics().filter((r) => G.own[r.id]).length, all: relics().length }), _hist: history, want, stake, whiteOuts, artRetry, html, chip, tick, gear: (type) => bonusOf(type), elixir: (d) => !!(G.elix && G.elix[d]), balance, earned, reconcile, coin, can, use, tokens, unsealed, setUnsealed, srcLabel, srcShort, artName, artFor, gift, scene, goldFor, freeChest, chestUsed: (key) => !!G.proc["chest:" + key], chestOk, purge, tkIc, achArt, wantAch, whiteDone: () => Object.values(G.out).filter((o) => o.kind === "white" && o.st === "done" && live(o)).length, art: artKey };
 })();

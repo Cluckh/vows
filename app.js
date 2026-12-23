@@ -942,6 +942,7 @@ window.ORDO_START = function () {
     if (name === "day" && window.ORDO_DAY) window.ORDO_DAY.shown();
     if (name === "armory" && window.ORDO_ARM) window.ORDO_ARM.renderArmory();
     if (name === "medals" && window.ORDO_DAY) window.ORDO_DAY.renderMedals();
+    if (window.ORDO_PANEL) window.ORDO_PANEL.draw();          // показники вгорі — одразу, без стрибка верстки
     window.scrollTo(0, back);
     FX.play("tab", true); FX.buzz("light");
   }
@@ -2536,11 +2537,32 @@ window.ORDO_START = function () {
     const RULES = [
       { tab: "armory", box: "#armoryBody > section", mode: "sec", sub: ":scope > .st-h--sub" },
       { tab: "treasury", box: "#treasuryBody > section", mode: "sec", sub: ":scope > .st-h--sub" },
+      { tab: "treasury", box: "#treasuryBody .tr-jar", mode: "sec" },
+      { tab: "goals", box: "#goalsBody .sty-arcs", mode: "sec" },
       { tab: "stats", box: "#statsBody > .dy-glory", mode: "run", head: ":scope > .st-h" },
       { tab: "stats", box: "#statsBody", mode: "run", head: ":scope > .st-h, :scope > .st-month", stop: "section, .md, .lb-open, .st-seg" },
       { tab: "day", box: "#dayBody section.dy-sec:not(.dy-qsec)", mode: "sec" }      // квести згортаються своєю кнопкою (ordo.k.qOpen)
     ];
     const ST = () => LS.get("ordo.k.fold", {}) || {};
+    /* 23.12.2026: компактні вкладки — другорядне згорнуте, поки власник сам не відкрив (його вибір у ordo.k.fold завжди сильніший).
+       1 — всюди, "m" — лише на телефоні. TMP — відкрито тапом по показнику вгорі: до перезапуску, у вибір не пишеться */
+    const DEF = { "treasury:mx": 1, "armory:ar-table": 1, "armory:ar-info": 1, "goals:sty-arcs": 1, "armory:ar-sp": "m", "armory:ar-month": "m",
+      "stats:хроніка місій": 1, "stats:цілі місяця": 1, "stats:цілі місяця з": 1, "stats:записи": 1,
+      "treasury:нещодавно": "m", "treasury:виведено й витрачено": 1, "treasury:колекція": "m", "treasury:найбільші витрати": 1, "treasury:збережено протоколами": 1, "treasury:сторожа": 1,
+      "treasury:tr-bn": 1, "treasury:tr-roll": 1, "treasury:tr-free": 1, "treasury:tr-box": 1 };
+    const wide = window.matchMedia ? matchMedia("(min-width:1100px)") : { matches: false }, TMP = new Set();
+    const defShut = (id) => { const d = DEF[id.replace(/#\d+$/, "")]; return d === 1 || (d === "m" && !wide.matches); };
+    const isShut = (S, id) => TMP.has(id) ? false : id in S ? !!S[id] : defShut(id);
+    /* підсумок згорнутого блока — праворуч у його заголовку, щоб не розгортати заради одного числа */
+    const txt = (el) => (el ? el.textContent.replace(/\s+/g, " ").trim() : ""), q1 = (all, s) => { for (const x of all) { const m = x.matches(s) ? x : x.querySelector(s); if (m) return m; } return null; };
+    const cnt = (all, s) => all.reduce((a, x) => a + (x.matches(s) ? 1 : 0) + x.querySelectorAll(s).length, 0);
+    const GIST = {
+      "goals:sty-arcs": (a) => { const t = a.filter((x) => !x.classList.contains("is-done")).length; return t ? `${a.length}, триває ${t}` : String(a.length); },
+      "armory:ar-sp": (a) => `${cnt(a, "li")} ${pluralUk(cnt(a, "li"), ["день", "дні", "днів"])}`, "armory:ar-month": (a) => `зали ${txt(q1(a, ".ar-bars b"))}`,
+      "armory:ar-table": (a) => `${cnt(a, "li")} ${pluralUk(cnt(a, "li"), ["вправа", "вправи", "вправ"])}`,
+      "stats:хроніка місій": (a) => `${txt(q1(a, ".dy-qlog li span")).split(" · ")[0]}`, "stats:записи": (a) => txt(q1(a, ".lg-d")),
+      "treasury:нещодавно": (a) => txt(q1(a, "li b")), "treasury:виведено й витрачено": (a) => txt(q1(a, "li b")), "treasury:найбільші витрати": (a) => txt(q1(a, "li b")),
+      "treasury:збережено протоколами": (a) => txt(q1(a, ".tr-save__all b")), "treasury:сторожа": (a) => txt(q1(a, "li span")).split(" · ")[0] };
     const norm = (t) => (t || "").toLowerCase().replace(/[^a-zа-яіїєґ']+/g, " ").trim().split(" ").slice(0, 3).join(" ");
     const isHead = (el, r) => el.matches(r.head);
     function runOf(h, r) {                                     // сусіди після заголовка до наступного заголовка / стопу
@@ -2555,10 +2577,10 @@ window.ORDO_START = function () {
       const uniq = (id) => { let u = id; for (let i = 2; used.has(u); i++) u = id + "#" + i; used.add(u); return u; };
       RULES.forEach((r) => document.querySelectorAll(r.box).forEach((box) => {
         const heads = [];
-        if (r.mode === "sec") { const h = box.firstElementChild; if (h) heads.push({ h, id: uniq(r.tab + ":" + ([...box.classList].find((c) => !/^(st-sec|dy-sec|is-)/.test(c)) || norm(h.textContent))), all: [...box.children].slice(1) });
+        if (r.mode === "sec") { const h = box.firstElementChild; if (h) heads.push({ h, id: uniq(r.tab + ":" + ([...box.classList].find((c) => !/^(st-sec|dy-sec|is-|tr-jar$)/.test(c)) || norm(h.textContent))), all: [...box.children].slice(1) });
           if (r.sub) box.querySelectorAll(r.sub).forEach((h) => { if (h !== box.firstElementChild) heads.push({ h, id: uniq(r.tab + ":" + norm(h.textContent)), all: runOf(h, r) }); }); }
         else box.querySelectorAll(r.head).forEach((h) => heads.push({ h, id: uniq(r.tab + ":" + (h.classList.contains("st-month") ? "протоколи періоду" : norm(h.textContent))), all: runOf(h, r) }));
-        heads.forEach(({ h, id, all }) => { if (!all.length) return; const sh = id in S ? !!S[id] : id === "treasury:mx"; h.classList.add("fold-h"); h.classList.toggle("is-shut", sh); h.dataset.foldId = id; h._fold = all; });
+        heads.forEach(({ h, id, all }) => { if (!all.length) return; const sh = isShut(S, id), gs = sh && GIST[id] ? GIST[id](all) : ""; if (gs) h.dataset.gist = gs; else delete h.dataset.gist; h.classList.add("fold-h"); h.classList.toggle("is-shut", sh); h.dataset.foldId = id; h._fold = all; });
         /* сховане — об'єднання всіх згорнутих (секція й підвідрізки) */
         const hid = new Set(); heads.forEach(({ h }) => { if (h.classList.contains("is-shut") && h._fold) h._fold.forEach((x) => hid.add(x)); });
         heads.forEach(({ h }) => (h._fold || []).forEach((x) => { if (!hid.has(x)) x.classList.remove("fold-hid"); })); hid.forEach((x) => x.classList.add("fold-hid"));
@@ -2567,10 +2589,12 @@ window.ORDO_START = function () {
     document.addEventListener("click", (e) => {
       const h = e.target.closest(".fold-h"); if (!h || !h.dataset.foldId) return;
       if (e.target.closest("button, a, input, select, [role=button]") && !e.target.closest("button.fold-h")) return;
-      const S = ST(); S[h.dataset.foldId] = !h.classList.contains("is-shut"); LS.set("ordo.k.fold", S); FX.buzz("light"); apply();
+      const S = ST(); TMP.delete(h.dataset.foldId); S[h.dataset.foldId] = !h.classList.contains("is-shut"); LS.set("ordo.k.fold", S); FX.buzz("light"); apply();
     });
+    window.ORDO_FOLD = { open: (id) => { TMP.add(id); apply(); return document.querySelector(`[data-fold-id="${id}"]`); } };
+    if (wide.addEventListener) wide.addEventListener("change", apply);
     let q = 0; const mo = new MutationObserver(() => { if (!q) q = requestAnimationFrame(() => { q = 0; apply(); }); });
-    ["armoryBody", "treasuryBody", "statsBody", "dayBody"].forEach((id) => { const el = $(id); if (el) mo.observe(el, { childList: true, subtree: true }); });
+    ["armoryBody", "treasuryBody", "statsBody", "dayBody", "goalsBody"].forEach((id) => { const el = $(id); if (el) mo.observe(el, { childList: true, subtree: true }); });
     apply();
   })();
   renderSound();
@@ -2680,7 +2704,12 @@ window.ORDO_START = function () {
   /* 30.11.2026: живі цифри протоколу — для «мій протокол» в офіцера */
   const protoStats = (id) => { const v = vowById(id); if (!v) return null; const s = streak(v), nm = nextMilestone(s), f = faith30(v);
     return { streak: s, best: bestOf(v), next: nm, left: nm ? nm - s : 0, clean30: f.n, all30: f.all, fell30: f.fell, breaks: oversIn(v), win: v.window ? { used: windowsUsed(v), limit: v.window.limit } : null }; };
-  window.ORDO_API = { pendingCall, D, FX, streak, nextMilestone, todayKey, daysWord, protoStats, logPush: (e) => { logPush(e); if (TAB === "stats") renderStats(); },
+  /* 23.12.2026: зведення для ряду показників і меню вкладок (panel.js) — лише читання */
+  const glance = () => { const t = todayKey(), M = monthKey(new Date()), Y = t.slice(0, 4);
+    const st = (kind, key) => { const P = peek(kind, key), I = P ? P.items : []; return { all: I.length, done: I.filter((it) => P.res ? P.res[it.id] : complete(it)).length }; };
+    const BR = LOG.filter((e) => e.k === "breach"), held = D.VOWS.filter((v) => !BR.some((e) => e.v === v.id && e.d === t)).length;
+    return { m: st("m", M), y: st("y", Y), Y, breaches: BR.filter((e) => e.d.slice(0, 7) === M).length, mon: MONTHS_LOC[+M.slice(5) - 1], vows: D.VOWS.length, held, honor: D.VOWS.reduce((a, v) => a + streak(v), 0) }; };
+  window.ORDO_API = { glance, pendingCall, D, FX, streak, nextMilestone, todayKey, daysWord, protoStats, logPush: (e) => { logPush(e); if (TAB === "stats") renderStats(); },
     dayState, tab: () => TAB, renderTreasury, showTab, renderStats, dragDismiss, scrimFollow, queueBusy: () => queueBusy,
     openVow: (id) => { if (vowById(id)) openSheet(id); },
     /* 11.12.2026: жорсткі порушення BRM — зрив без питання (treasury.js frScenes); того дня вже є зрив — нічого не додає */

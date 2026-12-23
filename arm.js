@@ -295,7 +295,7 @@
         <ul class="ar-plan">${P.ex.map((x) => `<li class="${x.prog ? "is-prog" : ""}" data-arex="${x.id}"><span class="ar-plan__n">${esc(x.n)}</span>
           <span class="ar-plan__l">${x.last ? esc(setsTxt(x.last, x.e)) : "—"}</span><span class="ar-plan__t">${x.prog ? "↑ " : "→ "}${esc(setsTxt({ w: x.w, reps: x.reps }, x.e))}</span></li>`).join("")}</ul>
         <p class="ar-why">${P.reasons.map(esc).join(" · ")}</p>
-        <div class="ar-alt"><button type="button" class="btn btn--line" data-ar="cardio">Кардіо — інтервали й режими</button><button type="button" class="btn btn--ghost" data-ar="custom">Довільне тренування</button></div>
+        <div class="ar-alt"><button type="button" class="btn btn--line" data-ar="cardio">Кардіо</button><button type="button" class="btn btn--ghost" data-ar="custom">Довільне</button></div>
         ${P.cardio ? `<p class="ar-cardio">Кардіо — ${P.cardio.k === today() ? "сьогодні" : diff(today(), P.cardio.k) === 1 ? "завтра" : `${WDN[wd(P.cardio.k)]}, ${human(P.cardio.k)}`} <em>(${esc(P.cardio.t)})</em></p>` : ""}
         ${P.today && !P.doneToday ? `<button type="button" class="btn btn--gold" data-ar="start">Почати тренування — таблиця вже заповнена</button>` : P.doneToday ? `<p class="ar-done">Сьогодні зал уже є. Відпочивай — наступний ${human(P.k)}.</p>` : `<button type="button" class="btn btn--line" data-ar="start">Відкрити таблицю на сьогодні</button>`}
       </section>
@@ -314,7 +314,7 @@
       h += L.map((e) => { const s = stats(e); return `<li data-arex="${e.id}"><span class="ar-ex__n">${esc(e.n)}</span><span class="ar-ex__l">${esc(setsTxt(s.last, e))}</span><span class="ar-ex__b">${s.best && s.last && s.best.k === s.last.k && !s.best.seed ? "★ " : ""}${esc(setsTxt(s.best, e))}</span></li>`; }).join("") + `</ul>`;
     });
     h += `</section>
-      <section class="ar-info"><div class="st-h st-h--sub">Кардіо</div><p class="dy-note">${esc(A.cardio || "")}</p>
+      <section class="ar-info"><div class="st-h st-h--sub">Кардіо й правила</div><p class="dy-note">${esc(A.cardio || "")}</p>
       <div class="st-h st-h--sub">Правила спортвідсіку</div><ul class="ar-rules">${(A.rules || []).map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
       ${A.progress ? `<p class="tr-at">${esc(A.progress)}</p>` : ""}</section>`;
     box.innerHTML = h;
@@ -491,5 +491,6 @@
   }
   const setStrong = (on) => { ARM.strong = ARM.strong || {}; if (on) ARM.strong[today()] = Date.now(); else delete ARM.strong[today()]; ARM.mt = Date.now(); saveA(); };
   const strongOn = (k) => !!(ARM.strong && ARM.strong[k]);
-  window.ORDO_ARM = { renderArmory, plan, planTable, setStrong, strongOn, achWhy, months, stats, catalog, counts, count, liftHit, gameDoneFor, libBooks, libGames, openLib: () => show("lib"), writer, reload };
+  window.ORDO_ARM = { renderArmory, glance: () => { const P = plan(), c = monthCount(today().slice(0, 7)), G = AR().goal || {};
+    return { gym: c.gym, gymN: G.gym || 8, cardio: c.cardio, cardioN: G.cardio || 4, type: P ? P.type : "", today: !!(P && P.today), when: P ? (P.today ? "сьогодні" : diff(today(), P.k) === 1 ? "завтра" : human(P.k)) : "" }; }, plan, planTable, setStrong, strongOn, achWhy, months, stats, catalog, counts, count, liftHit, gameDoneFor, libBooks, libGames, openLib: () => show("lib"), writer, reload };
 })();

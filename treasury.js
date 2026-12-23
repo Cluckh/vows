@@ -472,7 +472,7 @@
     return { who, text: fill(pick(L[sit]) || pick(L.steady) || "Трюм під наглядом.", o) };
   }
   function statsHTML() {
-    if (!B || !B.months) return `<section class="st-sec tr"><div class="st-h">Трюм</div><p class="gl-empty">Книга трюму відкриється після першої виписки з банку.</p></section>`;
+    if (!B || !B.months) return `<section class="st-sec tr"><div class="st-h">Гроші</div><p class="gl-empty">Книга трюму відкриється після першої виписки з банку.</p></section>`;
     const ms = Object.keys(B.months).sort(), cur = today().slice(0, 7);
     const idx = Math.max(0, Math.min(ms.length - 1, (ms.includes(cur) ? ms.indexOf(cur) : ms.length - 1) + view));
     const mk = ms[idx], M = B.months[mk], P = B.months[ms[idx - 1]];
@@ -480,7 +480,7 @@
     const mx = cats.length ? cats[0][1] : 1;
     const c = comment(M, P, mk);
     const K = c.who === "supreme" ? (D().KEEPERS || {}).supreme : (D().KEEPERS || {})[c.who];
-    let h = `<section class="st-sec tr"><div class="st-h">Трюм</div>${(() => { try { return nwHTML(); } catch (e) { return ""; } })()}
+    let h = `<section class="st-sec tr"><div class="st-h">Гроші</div>${(() => { try { return nwHTML(); } catch (e) { return ""; } })()}
       <div class="tr-nav"><button type="button" data-tr="-1" ${idx <= 0 ? "disabled" : ""} aria-label="Попередній місяць">‹</button>
         <b>${MN[+mk.slice(5) - 1]} ${mk.slice(0, 4)}</b><button type="button" data-tr="1" ${idx >= ms.length - 1 ? "disabled" : ""} aria-label="Наступний місяць">›</button></div>
       <div class="tr-big"><span>витрачено</span><b>${money(M.spent)}</b>${P && P.spent ? `<em>у ${ML[+ms[idx - 1].slice(5) - 1]} — ${money(P.spent)}</em>` : ""}</div>
@@ -491,7 +491,7 @@
       accs.filter((a) => a.kind === "jar").forEach((a) => {
         const J = (B.jars || {})[a.label] || { months: {}, recent: [] }, JM = J.months[mk] || { in: 0, out: 0 };
         const p = a.goal ? Math.min(1, a.bal / a.goal) : 0;
-        h += `<div class="tr-jar"><div class="tr-jar__h"><span>скарбничка</span><b>${esc(a.label)}</b><strong>${money(a.bal, a.cur)}</strong></div>
+        h += `<div class="tr-jar tr-box"><div class="tr-jar__h"><span>скарбничка</span><b>${esc(a.label)}</b><strong>${money(a.bal, a.cur)}</strong></div>
           ${a.goal ? `<div class="gl-bar"><i style="width:${Math.round(p * 100)}%"></i></div><em class="tr-jar__g">${Math.round(p * 100)}% від мети ${money(a.goal, a.cur)}</em>` : ""}
           <div class="tr-row"><span>цього місяця покладено <b>${money(JM.in, a.cur)}</b></span>${JM.out ? `<span>знято <b>${money(JM.out, a.cur)}</b></span>` : ""}</div>
           ${J.recent.length ? `<ul class="tr-top">${J.recent.slice(0, 4).map((t) => { const d = new Date(t.t * 1000); return `<li><span>${d.getDate()} ${MG[d.getMonth()]} · ${esc(t.d)}</span><b>${t.a > 0 ? "+" : "−"}${money(t.a, a.cur)}</b></li>`; }).join("")}</ul>` : ""}</div>`;
@@ -687,5 +687,5 @@
     const h = H(); if (h && h.isOpen()) h.close();
   }
 
-  window.ORDO_TREASURY = { refresh, load, statsHTML, scenes, xfer, spentIn, avgWeek, savings, ready: () => !!(B && B.days), at: () => B && B.at ? B.at.slice(0, 10) : "", money, cats: () => (B && B.cats) || {}, accs: () => ((B && B.accs) || []).concat(BN && BN.at ? [{ label: "Binance", kind: "bn", cur: 980, bal: (BN.uah || 0) * 100, goal: null }] : []), bn: () => BN, bnFlows, freedom: () => { try { finSnap(); return freedom(); } catch (e) { return null; } }, frItems: () => { try { return frItems(); } catch (e) { return null; } }, roll: () => rollNow(), worth: () => { try { return worth(); } catch (e) { return null; } }, white: () => (B && B.white) || null };
+  window.ORDO_TREASURY = { spentNow: () => { const M = B && B.months && B.months[today().slice(0, 7)]; return M ? M.spent : null; }, refresh, load, statsHTML, scenes, xfer, spentIn, avgWeek, savings, ready: () => !!(B && B.days), at: () => B && B.at ? B.at.slice(0, 10) : "", money, cats: () => (B && B.cats) || {}, accs: () => ((B && B.accs) || []).concat(BN && BN.at ? [{ label: "Binance", kind: "bn", cur: 980, bal: (BN.uah || 0) * 100, goal: null }] : []), bn: () => BN, bnFlows, freedom: () => { try { finSnap(); return freedom(); } catch (e) { return null; } }, frItems: () => { try { return frItems(); } catch (e) { return null; } }, roll: () => rollNow(), worth: () => { try { return worth(); } catch (e) { return null; } }, white: () => (B && B.white) || null };
 })();

@@ -2838,3 +2838,143 @@ i.act{font-style:italic;color:var(--ash);font-family:var(--f-serif)}
 .md-g>*{grid-column:1/-1}
 .md-g>.st-h{grid-column:1;grid-row:1}
 .md-g>.md-more{grid-column:2;grid-row:1;margin:-12px 0 -2px;padding:0 0 0 20px}
+
+/* =================== КОМПАКТНІ ВКЛАДКИ (23.12.2026, Андрій: «щоб чітко було на кожній вкладці видно, що там») ===================
+   Шапка — один рядок і ряд показників (panel.js); другорядні блоки згорнуті з підсумком (app.js folds DEF/GIST); меню — живе.
+   Спільне — тут; телефон — у media нижче; ПК — desk.css */
+.hud{display:flex;gap:6px}
+.hud:empty{display:none}
+.hud__i{position:relative;flex:1 1 auto;min-width:0;display:grid;justify-items:center;align-content:center;gap:1px;height:50px;padding:0 6px;border-radius:12px;border:1px solid var(--edge-soft);background:rgba(10,18,38,.45);overflow:hidden;touch-action:manipulation;cursor:pointer}
+.hud__i b{max-width:100%;font-family:var(--f-display);font-weight:600;font-size:17px;line-height:1.15;color:var(--bone);white-space:nowrap;font-variant-numeric:tabular-nums}
+.hud__i span{max-width:100%;font-size:11px;line-height:1.25;color:var(--ash);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud__i>i{position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(143,208,255,.1)}
+.hud__i>i u{display:block;height:100%;background:var(--gold)}
+.hud__i.is-ok b{color:#7fe3ae}.hud__i.is-ok>i u{background:#7fe3ae}
+.hud__i.is-bad b{color:#ff9f8a}
+.hud__i.is-hot b,.hud__i.is-sty b{color:var(--gold-2)}
+.hud__i:active{background:rgba(77,163,255,.16)}
+.hud__i:focus-visible{outline:2px solid var(--gold-2);outline-offset:2px}
+.hud-hit{animation:hudHit 1.3s ease-out}
+@keyframes hudHit{0%,35%{background-color:rgba(77,163,255,.16);box-shadow:0 0 0 6px rgba(77,163,255,.16)}100%{background-color:transparent;box-shadow:0 0 0 6px transparent}}
+#armoryBody>*,#statsBody>*,#goalsBody>*,#treasuryBody>*,.st-h,.tr-jar,.dy-sec,.sty-gate,.tr-big{scroll-margin-top:14px}
+
+/* підсумок згорнутого блока — праворуч у заголовку */
+.fold-h.is-shut[data-gist]{display:flex;align-items:baseline;gap:8px}
+.fold-h.is-shut[data-gist]::before{content:attr(data-gist);order:9;margin-left:auto;font-family:var(--f-ui);font-size:13px;letter-spacing:0;text-transform:none;color:var(--ash);white-space:nowrap}
+.st-h.fold-h.is-shut{margin:0;padding:11px 0;border-bottom:1px solid var(--edge-soft)}
+.tr-jar__h.fold-h.is-shut{margin-bottom:0}
+.tr-jar:has(>.tr-jar__h.is-shut){padding:9px 14px;margin-bottom:8px}
+.tr-jar__h.fold-h{padding-right:26px!important}
+.st-sec>.st-h:first-child.is-shut{margin-bottom:6px}
+
+/* Доба: доповідь і Тривожний протокол — один ряд */
+.day-acts{display:flex;gap:8px;margin:0 0 10px}
+.day-acts>*{flex:1 1 0;min-width:0;margin:0!important}
+.day-acts [hidden]{display:none!important}
+.day-acts .confess{padding:9px 12px;column-gap:10px;border-radius:12px}
+.day-acts .confess__t{font-size:14px;letter-spacing:.04em}
+.day-acts .confess__s{font-size:12.5px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.day-acts .dy-red{padding:9px 12px;gap:12px;border-radius:12px}
+.day-acts .dy-red__k{width:22px;height:22px}
+.day-acts .dy-red b{font-size:14px;line-height:1.2;letter-spacing:.04em}
+.day-acts .dy-red em{display:none}
+.dy-hrow{display:flex;justify-content:center;align-items:center;gap:18px;margin:-6px 0 12px}
+.dy-hrow>*{margin:0}
+.dy-hrow .dy-hsync button{border:0;padding:4px 0;font-size:13px}
+.dy-hrow .dy-more-t{font-size:13px;padding:4px 0}
+.dy-qs1__r u{text-decoration:none}
+.dy-ret{grid-template-columns:auto 1fr;justify-items:start;align-items:center;gap:4px 12px;padding:9px 12px;margin-bottom:12px;border-radius:12px}
+.dy-ret__t{letter-spacing:.06em;text-transform:none;font-size:14px}
+.dy-ret__pips{justify-self:end;gap:4px}
+.dy-ret__pips i{width:14px;height:5px}
+.dy-ret__s{grid-column:1/-1;font-size:13px;line-height:1.35;text-align:left}
+
+/* Курс: маршрут — остання точка й наступна; решта — одним тапом */
+#vGoals:not(.is-tl) .sty-tl li.is-past:has(+li.is-past),#vGoals:not(.is-tl) .sty-tl li.is-past:has(+li.is-on),#vGoals:not(.is-tl) .sty-tl li:not(.is-past) ~ li:not(.is-past){display:none}
+.sty-tl__all{margin:6px 0 0;padding:4px 0;font-size:13px}
+.sty-tl__all::after{content:"увесь маршрут ›"}
+#vGoals.is-tl .sty-tl__all::after{content:"лише найближче ‹"}
+
+/* Спорт: дві другорядні кнопки — поруч */
+.ar-alt{flex-direction:row;margin-bottom:14px}
+.ar-alt>*{flex:1 1 0;min-width:0;margin:0;padding-left:8px;padding-right:8px;letter-spacing:.06em}
+
+@media (max-width:1099px){
+  /* шапка: іконка й назва ліворуч, пояснення — поруч */
+  .vhead{display:flex;flex-wrap:wrap;align-items:center;gap:0 9px;text-align:left;padding:2px 0 12px}
+  .vhead__ic{width:22px;height:22px;margin:0}
+  .vhead__title{font-size:19px;letter-spacing:.06em}
+  .vhead__sub{flex:1;min-width:0;margin:2px 44px 0 0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vhead__pl{top:0}
+  .hud{flex:0 0 100%;margin-top:10px}
+  .pl-strip{margin:0 0 10px}
+  /* меню: кільце навколо іконки — стан вкладки */
+  .tab{gap:6px;padding-top:7px}
+  .tab svg{width:20px;height:20px}
+  .tab__v{display:none}
+  .tab.has-ring::after{content:"";position:absolute;top:0;left:50%;width:34px;height:34px;margin-left:-17px;border-radius:50%;pointer-events:none;
+    background:conic-gradient(var(--gold) calc(var(--p,0)*1%),rgba(143,208,255,.13) 0);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px));mask:radial-gradient(closest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px))}
+  .tab.is-full::after{background:#7fe3ae}
+  /* голос офіцера — рядок, а не банер */
+  .view .md{padding:7px 10px;gap:10px;margin-bottom:12px;border-radius:12px}
+  .view .md__fig{width:38px;height:38px}
+  .view .md__who{font-size:11px;letter-spacing:.04em;text-transform:none}
+  .view .md__say,.view .md--voice .md__say{font-size:14.5px;line-height:1.35;margin-top:0}
+  .st-sec{margin-bottom:12px}
+  /* Доба */
+  .dy-nav{margin-bottom:8px}
+  .dy-nav button{width:40px;height:40px;font-size:22px}
+  .dy-nav__c{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:0 8px}
+  .dy-nav__c b{font-size:16.5px;letter-spacing:.03em}
+  .dy-strip{margin-bottom:10px}
+  .dy-strip button{padding:4px 0 5px;gap:0;border-radius:10px;min-height:44px;align-content:center}
+  .dy-strip b{font-size:16.5px}
+  .dy-watch{padding:7px 12px;margin-bottom:10px;font-size:14px;border-radius:12px}
+  .dy-watch svg{width:17px;height:17px}
+  .dy-body-line{gap:4px 14px;font-size:14px;margin-bottom:10px}
+  .dy-body-line svg{width:14px;height:14px}
+  .dy-qs1{flex-wrap:nowrap;gap:12px;padding:9px 12px;margin-bottom:8px;white-space:nowrap}
+  .dy-qs1__r u{display:none}
+  .dy-it{padding:8px 0;gap:10px}
+  /* Спорт */
+  .ar-plan li{padding:6px 0}
+  .ar-voice{display:none}
+  .ar-next{margin-bottom:10px}
+  .ar-sp,.ar-month,.ar-table{margin-bottom:0}
+  /* Журнал */
+  .st-vow{padding:8px 0 9px}
+  .st-cal{margin:6px 0 5px;height:12px}
+  .st-sum{margin-bottom:10px}
+  .st-sum>div{padding:8px 4px}
+  .st-sum b{font-size:20px}
+  .st-seg{margin-bottom:10px}
+  .dy-g__qs span{padding:5px 4px 6px;font-size:12px}
+  .dy-g__qs b{font-size:17px;line-height:1.2}
+  /* Курс */
+  .sty-map{height:230px}
+  .sty-card .sty-map__cap{display:none}
+  .sty-gate{padding:12px}
+  .sty-gate__sub{margin:6px 0 8px}
+  .sty-gate__list{gap:5px}
+  .sty-gate__list li{padding:6px 9px}
+  .sty-gate__list img{width:30px;height:30px}
+  .sty-gate__list span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .gl-sec{margin-bottom:16px}
+  .gl-sec__name{font-size:15.5px;white-space:nowrap}
+  .gl-sec__meta{font-size:13px;white-space:nowrap}
+  .gl-it{padding:7px 0;grid-template-columns:18px 1fr}
+  .gl-it>.gl-ty{display:none}
+  .sty-arcs{margin-top:12px;gap:6px}
+  /* Трюм: обладнання — рядками */
+  .rl-slots.rl-slots--5{display:grid;grid-template-columns:1fr;gap:6px}
+  .rl-slots--5>.rl-slot:nth-child(n){grid-column:auto;min-height:0}
+  .view .btn{letter-spacing:.04em;padding:12px 10px}
+  .ar-next__h>b{font-size:17px;letter-spacing:0}
+  .rl-slots--5 .rl-slot{grid-template-columns:40px 1fr auto;grid-template-areas:"f b n" "f s s";justify-items:start;align-items:center;gap:0 10px;min-height:0;width:100%;padding:7px 12px;border-radius:12px;text-align:left}
+  .rl-slots--5 .rl-slot .rl-gem,.rl-slots--5 .rl-slot .rl-img{grid-area:f;width:38px;height:38px}
+  .rl-slots--5 .rl-slot b{grid-area:b;font-size:14px}
+  .rl-slots--5 .rl-slot span{grid-area:s;font-size:12.5px}
+  .rl-slots--5 .rl-slot .rl-sn{grid-area:n;letter-spacing:.02em;text-transform:none;font-size:11.5px;margin:0}
+  .rl-slots--5 .rl-slot i{grid-area:b;margin:0}
+}
+@media (prefers-reduced-motion:reduce){.hud-hit{animation:none}}

@@ -53,7 +53,7 @@
   grid-template-rows:auto auto auto 1fr;grid-template-areas:"head head head" "pl pl pl" "conf tasks quests" "day tasks quests"}
 #vDay>.pl-strip{grid-area:pl;margin:-10px 0 16px}
 #vDay>.vhead{grid-area:head}
-#vDay>.confess{grid-area:conf;margin-top:0}
+#vDay>.day-acts{grid-area:conf}
 #dayBody{display:contents}
 #dayBody>div:nth-child(1){display:none}
 #dayBody>div:nth-child(2){grid-area:day;min-width:0}
@@ -119,3 +119,40 @@
 #medalsBody{column-count:2;column-gap:44px}
 .md-sec{break-inside:avoid}
 .md-more{margin-left:0;padding-left:0}
+
+/* ---------- 23.12.2026: компактні вкладки (див. кінець styles.css) ---------- */
+.frame{padding-top:22px}
+/* шапка: назва ліворуч, показники праворуч, пломба присяг — крайня */
+.vhead{align-items:center;padding:0 58px 14px 0;margin-bottom:18px}
+.vhead__sub{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vhead__pl{bottom:auto;top:8px}
+.hud{flex:none;gap:8px;margin-left:auto}
+.hud__i{flex:0 0 auto;min-width:112px;height:48px;padding:0 14px}
+.hud__i:hover{border-color:var(--edge);background:rgba(77,163,255,.12)}
+.hud__i span{font-size:12px}
+/* меню: число стану праворуч */
+.tab__v{margin-left:auto;white-space:nowrap;font-style:normal;font-family:var(--f-ui);font-size:13px;color:var(--ash);font-variant-numeric:tabular-nums}
+.tab.is-on .tab__v{color:var(--gold-2)}
+.tab.is-full .tab__v{color:#7fe3ae}
+/* Курс: карта нижча — цілі місяця на першому екрані */
+#goalsBody>.sty-card .sty-map{height:340px}
+/* Трюм: кредити й обладнання ліворуч, гроші праворуч */
+#treasuryBody>.gd,#treasuryBody>.rl{grid-column:1;grid-row:auto}
+#treasuryBody>.tr{grid-column:2;grid-row:1 / span 6}
+#treasuryBody>.mx{grid-column:1}
+#goalsBody>.sty-card .sty-gate{grid-row:2/span 4}
+#goalsBody>.sty-card .sty-tl__all{grid-column:1;grid-row:4;justify-self:start}
+#goalsBody>.sty-card .sty-arcs{grid-column:1;grid-row:5}
+/* цілі — на всю ширину у дві колонки: дванадцять цілей місяця видно без прокрутки */
+#goalsBody>.gl-sec:nth-of-type(n){grid-column:1/-1}
+.gl-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:34px;align-items:start}
+.gl-it{padding:8px 0;height:100%}
+/* Журнал: протокол — один рядок (назва, місяць, стрік), усі вісім видно разом; рядок підпису — під смугою */
+.st-seg{width:240px}
+.st-vow:not(.st-vow--y){display:grid;grid-template-columns:20px 150px minmax(0,1fr) auto;gap:3px 12px;align-items:center;padding:8px 2px 9px}
+.st-vow:not(.st-vow--y)>.st-vow__head{display:contents}
+.st-vow:not(.st-vow--y) .st-vow__head svg{grid-area:1/1}
+.st-vow:not(.st-vow--y) .st-vow__name{grid-area:1/2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st-vow:not(.st-vow--y) .st-vow__nums{grid-area:1/4;min-width:104px;text-align:right}
+.st-vow:not(.st-vow--y)>.st-cal,.st-vow:not(.st-vow--y)>.gl-bar,.st-vow:not(.st-vow--y)>.st-year{grid-area:1/3;margin:0}
+.st-vow:not(.st-vow--y)>.st-vow__meta{grid-area:2/3/3/5}

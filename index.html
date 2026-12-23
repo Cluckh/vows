@@ -6,7 +6,7 @@
 <title>Стала</title>
 <meta name="theme-color" content="#0a0b11">
 <meta name="robots" content="noindex,nofollow">
-<meta name="ordo-build" content="400" data-at="2026-12-23">
+<meta name="ordo-build" content="401" data-at="2026-12-23">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,8 +18,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/CormorantSC-700-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/EBGaramond-500i-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=160">
-<link rel="stylesheet" href="desk.css?v=13" media="(min-width:1100px)">
+<link rel="stylesheet" href="styles.css?v=161">
+<link rel="stylesheet" href="desk.css?v=14" media="(min-width:1100px)">
 </head>
 <body>
 <div class="scene" aria-hidden="true"><i class="scene__dusk"></i><i class="scene__night"></i></div>
@@ -372,22 +372,22 @@
 
   <!-- — День — -->
   <div class="view" id="vDay" data-view="day">
-    <header class="vhead"><svg class="vhead__ic"><use href="#i-sun"/></svg><div class="vhead__title">Доба</div><div class="vhead__sub" id="daySub"></div><button class="vhead__pl" type="button" data-plopen="day" aria-label="Присяги"><svg><use href="#i-wax"/></svg><i data-pln="day"></i></button></header>
+    <header class="vhead"><svg class="vhead__ic"><use href="#i-sun"/></svg><div class="vhead__title">Доба</div><div class="vhead__sub" id="daySub"></div><button class="vhead__pl" type="button" data-plopen="day" aria-label="Присяги"><svg><use href="#i-wax"/></svg><i data-pln="day"></i></button><div class="hud" data-hud="day"></div></header>
     <div class="pl-strip" data-pltab="day"></div>
-      <button class="confess confess--day" id="confessBtn" type="button"><svg><use href="#i-scroll"/></svg><span class="confess__t">Доповідь дня</span><span class="confess__s" id="confessSt">як минув день?</span></button>
+      <div class="day-acts"><button class="confess confess--day" id="confessBtn" type="button"><svg><use href="#i-scroll"/></svg><span class="confess__t">Доповідь дня</span><span class="confess__s" id="confessSt">як минув день?</span></button><button type="button" class="dy-loh-btn dy-red" id="lohBtn" data-dloh="1" hidden><span class="dy-red__k"><i></i></span><b>Тривожний протокол</b><em>важка доба? — половина навантаження</em></button></div>
     <div id="dayBody"></div>
   </div>
 
   <!-- — Спортвідсік: тренування, робочі ваги, план від брата Кофі — -->
   <div class="view" id="vArmory" data-view="armory">
-    <header class="vhead"><svg class="vhead__ic"><use href="#i-swords"/></svg><div class="vhead__title">Спортвідсік</div><div class="vhead__sub" id="arSub">зал, ваги й наступне тренування</div><button class="vhead__pl" type="button" data-plopen="armory" aria-label="Присяги"><svg><use href="#i-wax"/></svg><i data-pln="armory"></i></button></header>
+    <header class="vhead"><svg class="vhead__ic"><use href="#i-swords"/></svg><div class="vhead__title">Спортвідсік</div><div class="vhead__sub" id="arSub">зал, ваги й наступне тренування</div><button class="vhead__pl" type="button" data-plopen="armory" aria-label="Присяги"><svg><use href="#i-wax"/></svg><i data-pln="armory"></i></button><div class="hud" data-hud="armory"></div></header>
     <div class="pl-strip" data-pltab="armory"></div>
     <div id="armoryBody"></div>
   </div>
 
   <!-- — Журнал — -->
   <div class="view" id="vStats" data-view="stats">
-    <header class="vhead"><svg class="vhead__ic"><use href="#i-scroll"/></svg><div class="vhead__title">Журнал</div><div class="vhead__sub" id="stSub"></div><button class="vhead__pl" type="button" data-plopen="stats" aria-label="Присяги"><svg><use href="#i-wax"/></svg><i data-pln="stats"></i></button></header>
+    <header class="vhead"><svg class="vhead__ic"><use href="#i-scroll"/></svg><div class="vhead__title">Журнал</div><div class="vhead__sub" id="stSub"></div><button class="vhead__pl" type="button" data-plopen="stats" aria-label="Присяги"><svg><use href="#i-wax"/></svg><i data-pln="stats"></i></button><div class="hud" data-hud="stats"></div></header>
     <div class="pl-strip" data-pltab="stats"></div>
     <div id="statsBody"></div>
   </div>
@@ -401,14 +401,14 @@
 
   <!-- — Трюм: кредити, реліквії, крамниця Інтенданта, книга банку — -->
   <div class="view" id="vTreasury" data-view="treasury">
-    <header class="vhead"><svg class="vhead__ic"><use href="#i-coin"/></svg><div class="vhead__title">Трюм</div><div class="vhead__sub" id="trSub">кредити, обладнання й гроші корабля</div><button class="vhead__pl" type="button" data-plopen="treasury" aria-label="Присяги"><svg><use href="#i-wax"/></svg><i data-pln="treasury"></i></button></header>
+    <header class="vhead"><svg class="vhead__ic"><use href="#i-coin"/></svg><div class="vhead__title">Трюм</div><div class="vhead__sub" id="trSub">кредити, обладнання й гроші корабля</div><button class="vhead__pl" type="button" data-plopen="treasury" aria-label="Присяги"><svg><use href="#i-wax"/></svg><i data-pln="treasury"></i></button><div class="hud" data-hud="treasury"></div></header>
     <div class="pl-strip" data-pltab="treasury"></div>
     <div id="treasuryBody"></div>
   </div>
 
   <!-- — Цілі — -->
   <div class="view" id="vGoals" data-view="goals">
-    <header class="vhead"><svg class="vhead__ic"><use href="#i-medal"/></svg><div class="vhead__title">Курс</div><div class="vhead__sub" id="glSub"></div><button class="vhead__pl" type="button" data-plopen="goals" aria-label="Присяги"><svg><use href="#i-wax"/></svg><i data-pln="goals"></i></button></header>
+    <header class="vhead"><svg class="vhead__ic"><use href="#i-medal"/></svg><div class="vhead__title">Курс</div><div class="vhead__sub" id="glSub"></div><button class="vhead__pl" type="button" data-plopen="goals" aria-label="Присяги"><svg><use href="#i-wax"/></svg><i data-pln="goals"></i></button><div class="hud" data-hud="goals"></div></header>
     <div class="pl-strip" data-pltab="goals"></div>
     <div id="goalsBody"></div>
   </div>
@@ -500,13 +500,14 @@
 <script src="sb.js?v=1"></script>
 <script src="cloud.js?v=18"></script>
 <script src="rules.js?v=2"></script>
-<script src="app.js?v=142"></script>
+<script src="app.js?v=143"></script>
 <script src="hall.js?v=47"></script>
-<script src="day.js?v=196"></script>
-<script src="treasury.js?v=35"></script>
-<script src="gold.js?v=85"></script>
-<script src="arm.js?v=23"></script>
-<script src="story.js?v=9"></script>
+<script src="day.js?v=197"></script>
+<script src="treasury.js?v=36"></script>
+<script src="gold.js?v=86"></script>
+<script src="arm.js?v=24"></script>
+<script src="story.js?v=10"></script>
+<script src="panel.js?v=1"></script>
 <script src="boot.js?v=63"></script>
 </body>
 </html>

@@ -2307,10 +2307,10 @@
     const t0d = today(), strip = []; for (let i = -1; i <= 5; i++) strip.push(add(t0d, i));
     if (!strip.includes(k)) strip.push(k);
     h += `<div class="dy-strip">${strip.map((d) => `<button type="button" data-dday="${d}" class="${d === k ? "is-on" : ""}${d === t0d ? " is-today" : ""}"><span>${WD[wd(d)]}</span><b>${dt(d).getDate()}</b></button>`).join("")}</div>`;
-    { const vn = valor(k); if (vn > 0 && k <= today()) h += `<div class="dy-valor"><svg><use href="#i-swords"/></svg><span><b>Імпульс ${vn}</b> ${API().daysWord ? API().daysWord(vn) : "днів"} · кредити дня ×${(1 + vn / 100).toFixed(2).replace(".", ",")}</span><em>зрив — з нуля, неідеальний день — −10</em></div>`; }
+    { const vn = valor(k); if (vn > 0 && k < today()) h += `<div class="dy-valor"><svg><use href="#i-swords"/></svg><span><b>Імпульс ${vn}</b> ${API().daysWord ? API().daysWord(vn) : "днів"} · кредити дня ×${(1 + vn / 100).toFixed(2).replace(".", ",")}</span><em>зрив — з нуля, неідеальний день — −10</em></div>`; }
     if (k !== today()) h += `<button class="dy-today" type="button" data-dnav="0">до сьогодні</button>`;
-    if (k === today() && window.ORDO_STORY) h += window.ORDO_STORY.miniHTML();
-    if (k === today() && !(S.loh && S.loh[k])) h += `<button type="button" class="dy-loh-btn dy-red" data-dloh="1"><span class="dy-red__k"><i></i></span><b>Тривожний протокол</b><em>важка доба? — половина навантаження</em></button>`;
+    /* 23.12.2026: сюжет дня й Імпульс — у ряді показників угорі (panel.js), Тривожний протокол — поруч із доповіддю (index.html #lohBtn) */
+    { const lb = $("lohBtn"); if (lb) lb.hidden = !(k === today() && !(S.loh && S.loh[k])); }
     if (S.loh && S.loh[k]) h += `<div class="dy-loh dy-loh--red"><b>⚠ Тривожний протокол</b><span>навантаження доби — наполовину · ${lohHealed(k) ? "відновлення виконано — нагорода сповна" : "нагороди ×0,5, відновлення поверне сповна"}</span></div>`;
     else if (S.loh && S.loh[add(k, -1)] && k <= today()) h += `<div class="dy-loh dy-loh--re"><b>Перезапуск</b><span>повний день сьогодні — нагорода за нього ×1,5</span></div>`;
     h += letterCard(k);
@@ -2333,10 +2333,10 @@
       if (pm && pm.vpip != null) more += `<div class="dy-body-line dy-body-line--sub pk-stats"><span>покер, ${MN[+k.slice(5, 7) - 1]}: <b>${fmtN(pm.hands)}</b> роздач · <b class="${pm.net >= 0 ? "pk-up" : "pk-down"}">${usd(pm.net)}</b></span><span>VPIP ${fmtN(pm.vpip)} / PFR ${fmtN(pm.pfr)} · 3-bet ${fmtN(pm.tbet)} · вскриття ${fmtN(pm.wtsd)}%, виграно ${fmtN(pm.wsd)}%</span></div>`; }
     /* з 20.11.2026 скрипт HM3 шле й гру: VPIP/PFR, вскриття, ліміт і кожну сесію (тривалість, bb) */
     if (pk && pk.hands && pk.vpip != null) more = `<div class="dy-body-line dy-body-line--sub pk-stats"><span>${pk.stakes ? `${esc(pk.stakes)} · ` : ""}VPIP ${fmtN(pk.vpip)} / PFR ${fmtN(pk.pfr || 0)}${pk.wtsd ? ` · вскриття ${fmtN(pk.wtsd)}%, виграно ${fmtN(pk.wsd || 0)}%` : ""}</span>${(pk.sess || []).length ? `<span class="pk-sess">${pk.sess.map((x) => `<em>${x.s} · ${x.m} хв · <i class="${x.bb >= 0 ? "pk-up" : "pk-down"}">${x.bb >= 0 ? "+" : "−"}${fmtN(Math.abs(x.bb))}</i></em>`).join("")}</span>` : ""}</div>` + more;
-    if (k === today()) h += `<div class="dy-hsync"><button type="button" data-hsync>${Date.now() - hSyncAt < 2 * 60e3 ? "оновлюю… (до хвилини)" : IOS ? "↻ оновити з телефона" : "↻ оновити дані"}</button></div>`;
+    const sync = k !== today() ? "" : `<div class="dy-hsync"><button type="button" data-hsync>${Date.now() - hSyncAt < 2 * 60e3 ? "оновлюю… (до хвилини)" : IOS ? "↻ оновити з телефона" : "↻ оновити дані"}</button></div>`;
     const pm = periodSteps(k.slice(0, 7)), py = periodSteps(k.slice(0, 4));
     if (pm || py) more += `<div class="dy-body-line dy-body-line--sub">${pm ? `<span>${MN[+k.slice(5, 7) - 1]} <b>${fmtN(pm.steps)}</b> · ~${fmtN(pm.avg)}/день</span>` : ""}${py ? `<span>${k.slice(0, 4)} <b>${fmtN(py.steps)}</b> · ~${fmtN(py.avg)}/день</span>` : ""}</div>`;
-    if (more) h += dayMore ? `<div class="dy-more">${more}</div><button type="button" class="dy-more-t" data-dmore>менше ‹</button>` : `<button type="button" class="dy-more-t" data-dmore>детальніше ›</button>`;
+    if (sync || more) h += `<div class="dy-hrow">${sync}${more ? `<button type="button" class="dy-more-t" data-dmore>${dayMore ? "менше ‹" : "детальніше ›"}</button>` : ""}</div>${more && dayMore ? `<div class="dy-more">${more}</div>` : ""}`;
     if (k === today() && roughNight(k) && !isNight()) {                 // день після тривоги — один рядок, поради — тапом
       const N = S.night[k], gymToday = its.some(({ t }) => isGym(t)), sm = (hDay(k) || {}).sleepMin || (S.sleep[k] && S.sleep[k].min);
       const tips = ["кава — до 12:00", "денний сон — до 20 хв і до 15:00", "за годину до сну — без екранів", "лягти до 23:00"].concat(gymToday ? ["у залі — легкий день, без рекордів"] : []);
@@ -2366,7 +2366,7 @@
     const segN = k === today() ? newsHTML() : "";
     /* квести згортаються: у згорнутому — одна смуга з рідкостями («рідкісні 2 · легендарний 1»), розгорнув — звичні банери */
     const qOpen = qOpenNow(), RQ = ["sing", "myth", "legend", "rare"], RQN = { sing: "сингулярн", myth: "міфічн", legend: "легендарн", rare: "рідкісн" };
-    const qSum = RQ.map((r) => [r, live.filter((q) => q.rar === r && q.st === "active").length]).filter(([, n]) => n).map(([r, n]) => `<span class="dy-qs1__r rar-${r}"><i></i>${RQN[r]}${n > 1 ? "і" : r === "rare" ? "ий" : "ий"} ${n}</span>`).join("");
+    const qSum = RQ.map((r) => [r, live.filter((q) => q.rar === r && q.st === "active").length]).filter(([, n]) => n).map(([r, n]) => `<span class="dy-qs1__r rar-${r}"><i></i><u>${RQN[r]}${n > 1 ? "і" : "ий"}</u> ${n}</span>`).join("");
     const qDoneN = live.filter((q) => q.st === "done").length, qFail = live.filter((q) => q.st === "fail").length;
     const segQ = (k === today() ? teaserHTML("day") : "") + (live.length ? `<section class="dy-sec dy-qsec${qOpen ? " is-open" : ""}"><button type="button" class="dy-qs1" data-dqtog><span class="gl-sec__kind">Місії</span>${qSum}${qDoneN ? `<span class="dy-qs1__r">✓ ${qDoneN}</span>` : ""}${qFail ? `<span class="dy-qs1__r">друге дихання ${qFail}</span>` : ""}<i>${qOpen ? "‹" : "›"}</i></button>${qOpen ? `<ul class="dy-qs">${live.map(questHTML).join("")}</ul>` : ""}</section>` : "");
     h += `<section class="dy-sec dy-tasks"><div class="gl-sec__head"><span class="gl-sec__kind">${k === today() ? "Справи дня" : k < today() ? "Того дня" : "Заплановано"}</span><span class="gl-sec__meta">${its.length ? `${doneN}/${its.length}` : ""}</span></div>`;
@@ -3179,6 +3179,12 @@
   }
 
   /* ============================================ ЖУРНАЛ: імпульс й нагороди === */
+  /* 23.12.2026: зведення «на один погляд» для ряду показників і меню вкладок (panel.js) — лише читання */
+  function glance() {
+    const k = today(), L = items(k), f = faith(), lv = levelOf(totalXP());
+    return { done: L.filter(({ t, r }) => isWin(stOf(t, r, k))).length, all: L.length, quests: Q.list.filter((q) => q.st === "active" && (q.from || q.offerOn || "9999") >= "2026-11-30").length,
+      valor: valor(k), d30: f.d30, n30: f.n30, lv: lv.L, rank: lv.rank.name, lvp: Math.max(0, Math.min(1, (lv.xp - lv.from) / (lv.to - lv.from))) };
+  }
   function gloryHTML() {
     const lv = levelOf(totalXP()), p = Math.min(1, (lv.xp - lv.from) / (lv.to - lv.from));
     const last14 = []; for (let i = 13; i >= 0; i--) { const k = add(today(), -i); last14.push({ k, xp: Object.values(X.e).filter((e) => e.d === k).reduce((a, e) => a + e.xp, 0) }); }
@@ -3504,6 +3510,7 @@
     lastLevel = levelOf(totalXP());
     carryOver(); applyHealth(); applyPoker(); applyBank(); applyJournal(); settle(); lastLevel = levelOf(totalXP());
     if (window.ORDO_GOLD) window.ORDO_GOLD.tick();
+    const lb2 = $("lohBtn"); if (lb2) lb2.addEventListener("click", () => { buzz("medium"); lohConfirm(); });
     const cb2 = $("confessBtn"); if (cb2) cb2.addEventListener("click", () => openJournal(today())); confessStatus();
     render(); loadHealth(true); afterPhoneSync(); loadPoker(true); applyDrop(); loadDrop(); setTimeout(writerSync, 8000); setTimeout(stamp, 1200);
     let day = today();
@@ -3533,7 +3540,7 @@
   }
   function shown() { settle(); render(); setTimeout(scenes, 700); }
 
-  window.ORDO_DAY = { init, rarAt: (id, k) => { const t = S.tasks[id]; return t ? effRar(ver(t, k), k) : null; }, health: () => HL, hFix: (k, m) => hFixOf(k, m), arcs, cond: (c) => momentIf(c), writerState: () => writerState(), orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, renderMedals, holdOf, holdHTML, moveInfo: () => moveIdx(), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, openJournal, periodSteps, periodHands, periodMind, pokerDays: () => (PK && PK.days) || {}, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, boardSig, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
+  window.ORDO_DAY = { init, glance, rarAt: (id, k) => { const t = S.tasks[id]; return t ? effRar(ver(t, k), k) : null; }, health: () => HL, hFix: (k, m) => hFixOf(k, m), arcs, cond: (c) => momentIf(c), writerState: () => writerState(), orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, renderMedals, holdOf, holdHTML, moveInfo: () => moveIdx(), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, openJournal, periodSteps, periodHands, periodMind, pokerDays: () => (PK && PK.days) || {}, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, boardSig, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
     nextGym: (from) => nextMarked(from, (t) => isGym(t) && !CARDIO_RE.test(t.t || "")), nextCardio: (from) => nextMarked(from, (t) => CARDIO_RE.test(t.t || "")),
     rwAt: () => (X && X.rw && X.rw[RW_DAY]) || 0, rwAt2: () => (X && X.rw && X.rw[RW_DAY + ":2"]) || 0, purge, sleepMin: (k) => { const h = hDay(k) || {}; return h.sleepMin || (S.sleep[k] && S.sleep[k].min) || null; }, ranks: () => RANKS, openChron: (L) => { const c = chapterOf(L) || (D().CHRONICLE || [])[0]; if (c) openSheet("chron", c.n); }, trainDays, gymOpen, sessions, roughNight, nightKind: (k) => (S.night[k] || {}).kind || null, isFullDay: (k) => perfect(k),
     books: () => BK, bookStart: (t, pages, art) => { const nid = "b" + uid(); BK.list[nid] = { id: nid, t, pages: pages || null, from: 0, start: today(), mt: Date.now(), art: art || null }; BK.cur = nid; BK.curAt = Date.now(); saveBK(); render(); return nid; },

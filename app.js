@@ -37,6 +37,7 @@ window.ORDO_START = function () {
   const keyOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const todayKey = () => keyOf(new Date());
   const monthKey = (d) => { d = d || new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+  const R = window.ORDO_RULES;                               // правила — rules.js (спільні з конектором Claude)
   const dayDiff = (a, b) => Math.round((startOfDay(a) - startOfDay(b)) / 86400000);
   const streakOf = (s) => Math.max(0, dayDiff(new Date(), parseLocal(s)));
   const daysIn = (mk) => { const [y, m] = mk.split("-").map(Number); return new Date(y, m, 0).getDate(); };
@@ -470,13 +471,7 @@ window.ORDO_START = function () {
   const vowById = (id) => D.VOWS.find((v) => v.id === id);
 
   /* стрік: дні від старту мінус заморожені вікнами дні (до сьогодні) */
-  function streak(v) {
-    const s = STARTS[v.id], base = streakOf(s);
-    if (!v.window) return base;
-    const t = todayKey();
-    const frozen = new Set(LOG.filter((e) => e.k === "mark" && e.v === v.id && e.d >= s && e.d < t).map((e) => e.d)).size;
-    return Math.max(0, base - frozen);
-  }
+  const streak = (v) => R.streak(LOG, v, STARTS[v.id], todayKey());
   function bestOf(v) {
     const fromLog = LOG.reduce((m, e) => (e.k === "breach" && e.v === v.id && e.prev > m ? e.prev : m), 0);
     const b = Math.max(streak(v), fromLog, BEST[v.id] || 0, v.best || 0);     // v.best — рекорд іще до корабля
@@ -485,11 +480,9 @@ window.ORDO_START = function () {
   }
   const monthEvents = (v, mk, k) => LOG.filter((e) => e.v === v.id && e.k === k && e.d.slice(0, 7) === mk);
   /* скільки вікна знімає запис: відмітка — ціле або частка f; k: "part" (жовта зона їжі, з 22.12.2026) — частка, день при цьому чистий */
-  const r2 = (x) => Math.round(x * 100) / 100, winN = (x) => String(r2(x)).replace(".", ",");
-  const winOf = (e) => e.k === "mark" ? (e.f != null ? e.f : 1) : e.k === "part" ? e.f || 0 : 0;
+  const { r2, winOf, overWin, MEAL_FROM, mealCost } = R, winN = (x) => String(r2(x)).replace(".", ",");
   /* вікна місяця: відмітки; якщо місяць позначено «вичерпано» — усі використані */
-  const windowsUsed = (v, mk) => { mk = mk || monthKey(); if ((LS.get("ordo.spent", {}))[`${v.id}|${mk}`]) return v.window ? v.window.limit : 0; return r2(LOG.reduce((a, e) => a + (e.v === v.id && winOf(e) && e.d.slice(0, 7) === mk ? winOf(e) : 0), 0)); };
-  const overWin = (v, used, f) => used + f > v.window.limit + 0.001;          // ця відмітка вже понад ліміт місяця
+  const windowsUsed = (v, mk) => R.windowsUsed(LOG, LS.get("ordo.spent", {}), v, mk || monthKey());
   const oversIn = (v, mk) => monthEvents(v, mk || monthKey(), "breach").filter((e) => e.why !== "manual").length;
   /* вірні дні протоколу за останні 30 (з початку обліку): зрив обнуляє стрік, але не їх */
   function faith30(v) {
@@ -513,8 +506,6 @@ window.ORDO_START = function () {
      0–100 у доповіді → частка вікна Раціону. 80–100 — нічого; 80→30 — від 0 до 0,5 вікна (бал = одна сота); 30→0 — від 0,5 до 1.
      Жовта зона — запис k: "part" (день чистий, стрік росте), червона — k: "mark" з часткою f (день заморожено, як і раніше).
      Списується з MEAL_FROM (вікна грудня вже вичерпано); дні до того слайдер у журналі не чіпає */
-  const MEAL_FROM = "2027-01-01";
-  const mealCost = (n) => n == null || n >= 80 ? 0 : r2(n >= 30 ? (80 - n) / 100 : 0.5 + (30 - n) / 60);
   /* що станеться з вікнами, якщо віддати доповідь дня d з оцінкою n (для підказки й самого запису) */
   function mealPlan(d, n) {
     const v = vowById("temperance"); if (!v || !v.window) return null;
@@ -833,22 +824,14 @@ window.ORDO_START = function () {
   /* ======================================================= ВІДМІТКА ВІКНА === */
   let markVow = null, markN = 1;
   /* window.gap — не частіше ніж раз на стільки днів (Чистота: раз на тиждень); скільки днів від попередньої відмітки */
-  const sinceMark = (v) => { const t = todayKey(), last = LOG.filter((e) => e.k === "mark" && e.v === v.id && e.d < t).map((e) => e.d).sort().pop();
-    return last ? dayDiff(parseLocal(t), parseLocal(last)) : Infinity; };
+  const sinceMark = (v) => R.sinceMark(LOG, v, todayKey());
   /* 1.12.2026: вікно з паузою (Фільтр — раз на 7 днів): з якого дня наступне не буде зривом */
   const nextWin = (v) => { const W = v.window; if (!W || !W.gap) return null; const last = LOG.filter((e) => e.k === "mark" && e.v === v.id).map((e) => e.d).sort().pop(); if (!last) return null;
     const d = parseLocal(last); d.setDate(d.getDate() + W.gap); const k = keyOf(d); return k > todayKey() ? k : null; };
   /* ціле вікно на сьогодні поглинає частку, яку вже зняла доповідь */
-  const todayPart = (v) => LOG.find((e) => e.k === "part" && e.v === v.id && e.d === todayKey());
-  const usedToday = (v) => { const p = todayPart(v); return r2(windowsUsed(v) - (p ? winOf(p) : 0)); };
-  function markPlan(v, n) {
-    const W = v.window, used = usedToday(v), ex = todayMark(v);
-    if (W.perDay && n > W.perDay) return "breach-count";
-    if (W.gap && sinceMark(v) < W.gap) return "breach-gap";
-    if (ex && W.perDay) return "update";
-    if (ex) return "same";                                       // 18.12: друга відмітка того ж дня — вікно вдруге не витрачається
-    return overWin(v, used, 1) ? "breach-limit" : "mark";
-  }
+  const todayPart = (v) => R.logOn(LOG, v, "part", todayKey());
+  const usedToday = (v) => R.usedToday(LOG, LS.get("ordo.spent", {}), v, todayKey());
+  const markPlan = (v, n) => R.markPlan(LOG, LS.get("ordo.spent", {}), v, todayKey(), n);
   function renderMark() {
     const v = vowById(markVow); if (!v) return;
     const W = v.window, used = usedToday(v), ex = todayMark(v), plan = markPlan(v, markN);
@@ -1312,12 +1295,7 @@ window.ORDO_START = function () {
   const vowsOf = (it) => { const ids = it && Array.isArray(it.vows) ? it.vows : null; const vs = ids ? D.VOWS.filter((v) => ids.includes(v.id)) : D.VOWS; return vs.length ? vs : D.VOWS; };
   const minVow = (it) => Math.min(...vowsOf(it).map((v) => streak(v)));
   /* стрік на початок дня k (як streak() того дня): поточна серія, якщо почалась не пізніше k; інакше — серія, яку обірвав перший зрив після k */
-  function streakAt(v, k) {
-    const s = STARTS[v.id]; if (!s) return 0;
-    if (s <= k) { const fr = v.window ? new Set(LOG.filter((e) => e.k === "mark" && e.v === v.id && e.d >= s && e.d < k).map((e) => e.d)).size : 0; return Math.max(0, dayDiff(parseLocal(k), parseLocal(s)) - fr); }
-    const b = LOG.filter((e) => e.k === "breach" && e.v === v.id && e.d >= k && e.prev != null).sort((a, c) => (a.d < c.d ? -1 : 1))[0];
-    return b ? Math.max(0, b.prev - dayDiff(parseLocal(b.d), parseLocal(k))) : 0;
-  }
+  const streakAt = (v, k) => R.streakAt(LOG, v, STARTS[v.id], k);
   /* ціль «Протоколи» рахує лише дні серії в межах свого періоду (18.12.2026): ціль 2027 не закривається наперед давнім стріком,
      а місяць, що минув, оцінюється на свій останній день, а не живим стріком у січні. Без key (старі виклики) — як було. */
   const gKey = (it) => { for (const kind of ["m", "y"]) for (const k of Object.keys(G[kind] || {})) if ((G[kind][k].items || []).includes(it)) return k; return null; };
@@ -1396,16 +1374,7 @@ window.ORDO_START = function () {
      Старі цілі без поля src — за назвою */
   const SRCG = { count: { "": "вручну", link: "денні цілі", steps: "кроки", poker: "роздачі", mind: "медитації", faith: "доби на курсі", allvows: "дні всіх протоколів", journal: "доповіді", pages: "сторінки", gym: "зали", cardio: "кардіо", books: "дочитані книжки", games: "пройдені ігри" },
                  measure: { "": "вручну", steps: "кроки (середнє)", poker: "роздачі (середнє)", weight: "вага", jar: "скарбничка" } };
-  function goalSrc(it) {
-    if (it.src != null) return it.src;
-    if (it.link && it.link.length) return "link";
-    const s = it.t || "";
-    if (tyOf(it) === "count" && /кардіо/i.test(s)) return "cardio";
-    if (tyOf(it) === "count" && /(^|[^а-яіїєґ])зал(ів|и|у)?([^а-яіїєґ]|$)|тренуван/i.test(s)) return "gym";
-    if (tyOf(it) === "count" && /книж|книг/i.test(s) && !/сторін/i.test(s)) return "books";
-    if (tyOf(it) === "count" && /(^|[^а-яіїєґ])ігор|(^|[^а-яіїєґ])ігри|пройти \d+ ігр/i.test(s)) return "games";
-    return /сторін/i.test(s) && tyOf(it) === "count" ? "pages" : /крок/i.test(s) ? "steps" : /роздач/i.test(s) ? "poker" : /медит|calm/i.test(s) ? "mind" : tyOf(it) === "measure" && /ваг/i.test(s) ? "weight" : "";
-  }
+  const { goalSrc } = R;
   const periodOf = (key) => key.length === 4 ? [`${key}-01-01`, `${key}-12-31`] : [`${key}-01`, `${key}-${pad(daysIn(key))}`];
   /* число з джерела: лічильник — сума за період, мірило — середнє на день або вага */
   function goalValue(it, key) {

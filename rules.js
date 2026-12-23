@@ -1,0 +1,238 @@
+/* ============================================================================
+   ORDO_RULES — правила корабля одним місцем (з 23.12.2026).
+   Чисті функції без екрана, сховища й мережі: дати, повтори справ, стан справи, рідкості й ціни, переноси,
+   стріки, вікна протоколів, рівні, джерела цілей. Їх беруть і застосунок (day.js, app.js), і конектор для Claude
+   (vows-private/tools/life-core.mjs → функція бази mcp). До того правила жили двічі й потроху розходились.
+   Стан завжди приходить параметром: S — ordo.day, LOG — ordo.log, today — «РРРР-ММ-ДД».
+   Перевірка — vows-private: node tools/test.mjs.
+   ========================================================================== */
+(function (root) {
+  "use strict";
+  /* ------------------------------------------------------------- дати --- */
+  const p2 = (n) => String(n).padStart(2, "0");
+  const dt = (k) => new Date(k + "T12:00:00Z");
+  const add = (k, n) => { const d = dt(k); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const diff = (a, b) => Math.round((dt(b) - dt(a)) / 864e5);             // днів від a до b
+  const wd = (k) => dt(k).getUTCDay() || 7;                               // 1 — понеділок … 7 — неділя
+  const dim = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();         // m — 1..12
+  const endOfMonth = (k) => { const [y, m] = k.split("-").map(Number); return `${y}-${p2(m)}-${p2(dim(y, m))}`; };
+  const wkKey = (k) => add(k, 1 - wd(k));                                 // понеділок тижня
+  const WD = ["", "пн", "вт", "ср", "чт", "пт", "сб", "нд"];
+  const MG = ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"];
+  const human = (k) => `${+k.slice(8)} ${MG[+k.slice(5, 7) - 1]}`;
+  const many = (n, few, lot) => n % 10 > 1 && n % 10 < 5 && !(n % 100 > 11 && n % 100 < 15) ? few : lot;
+
+  /* =============================================== ЕКОНОМІКА КОРАБЛЯ =====
+     одна таблиця досвіду й кредитів за все (її ж знає Каллі — WRITER.md): [досвід, кредити].
+     21.11.2026, власник: «ідеальний місяць ≈ 5 тис., середній ≈ 3, слабкий ≈ 1»; цілі важать більше за місії тієї ж рідкості */
+  const ECON = {
+    task: { common: [8, 3], rare: [15, 5], legend: [30, 8], myth: [60, 15], sing: [60, 15] },              // справа дня
+    month: { common: [60, 75], rare: [120, 125], legend: [240, 250], myth: [480, 500], sing: [480, 500] },        // ціль місяця
+    year: { common: [200, 250], rare: [400, 500], legend: [800, 1000], myth: [1600, 2000], sing: [4000, 5000] },   // ціль року; сингулярна — одна на рік
+    quest: { rare: [150, 50], legend: [400, 125], myth: [1200, 300], sing: [3000, 750] },                         // місія; сингулярні — до 5 на рік, лише від Каллі
+    day: { pd: [25, 20], pw: [100, 80], gy: [20, 8], jr: [10, 4], st: [10, 4], er: [5, 3], sl: [10, 0], nw: [5, 0], rt: [3, 0] },   // ідеальний день, тиждень, зал, доповідь, кроки, підйом, сон, варта, повернення
+    vowDay: [4, 1],                                                                           // день протоколу: досвід 4–10 (росте зі стріком), кредити 1
+    milestone: { 10: [60, 15], 25: [120, 40], 75: [250, 100], 180: [500, 225], 365: [1000, 500], 500: [1300, 625], 730: [1800, 875], 1000: [2500, 1250] },
+    ach: [0, 0], achGold: () => 0, review: { m: [2, 1], y: [6, 3] },                           // медалі й рівні — без кредитів
+    lvGold: () => 0
+  };
+  const RK = { common: 0, rare: 1, legend: 2, myth: 3, sing: 4 };
+  const rarOf = (t) => ({ easy: "common", normal: "rare", hard: "legend" })[t && t.diff] || (t && ECON.task[t.diff] ? t.diff : "rare");
+  /* вища рідкість діє з наступного дня: rarAt — відколи, rarPrev — що було */
+  const effRar = (t, k) => t.rarAt && k < t.rarAt ? (t.rarPrev || "rare") : rarOf(t);
+
+  const XP_START_DAY = "2026-12-01";
+  const RANKS = [[1, "Кадет"], [3, "Стажер"], [5, "Енсин"], [7, "Лейтенант"], [10, "Старший лейтенант"], [13, "Капітан-лейтенант"], [16, "Капітан"], [19, "Коммандер"],
+    [22, "Коммодор"], [26, "Контрадмірал"], [30, "Адмірал флоту"]].map(([lv, name]) => ({ lv, name }));
+  const need = (L) => 400 * (L - 1) + 75 * (L - 1) * (L - 2);              // рівень L → наступний коштує 400 + 150·(L−1)
+  function levelOf(xp) {
+    let L = 1; while (need(L + 1) <= xp && L < 60) L++;
+    const ri = RANKS.reduce((a, r, i) => L >= r.lv ? i : a, 0);
+    return { L, xp, from: need(L), to: need(L + 1), rank: RANKS[ri], ri, next: RANKS[ri + 1] || null };
+  }
+
+  /* ================================================== СПРАВИ ДНЯ ===== */
+  /* версії: зміна числа, розкладу, типу чи складності діє з дня зміни — минулі дні оцінюються за тим, що діяло тоді.
+     t.vers = [{ until, snap }] за зростанням until; VKEYS — що саме зберігає зліпок */
+  const VKEYS = ["type", "target", "unit", "step", "rep", "diff", "src", "app", "bank", "gym", "rarAt", "rarPrev"];
+  function ver(S, t, k) { const V = t && t.vers; let o = t; if (V && V.length && k) { const v = V.find((x) => k <= x.until); if (v) o = Object.assign({}, t, v.snap); } return lohCut(S, o, k); }
+  /* Тривожний протокол (S.loh[день]): число справи — половина (крок 500 / 5 / 1; дробове — чесна половина), час у програмі — половина хвилин. lohFrom — що було */
+  const lohHalf = (x) => x >= 2000 ? Math.max(500, Math.round(x / 2 / 500) * 500) : x >= 20 ? Math.max(5, Math.round(x / 2 / 5) * 5) : Number.isInteger(x) ? Math.max(1, Math.ceil(x / 2)) : Math.max(0.25, Math.round(x / 2 * 4) / 4);
+  function lohCut(S, t, k) {
+    if (!t || !k || !S || !S.loh || !S.loh[k] || t.lohFrom != null) return t;
+    if (t.type === "count" && t.target > 1) return Object.assign({}, t, { target: lohHalf(t.target), lohFrom: t.target });
+    if (t.type !== "count" && t.src === "app" && t.app && !t.app.lim && t.app.min > 1) return Object.assign({}, t, { app: Object.assign({}, t.app, { min: Math.ceil(t.app.min / 2) }), lohFrom: t.app.min, lohUnit: "хв" });
+    return t;
+  }
+  /* rep: { f: none|day|wd|we|week|month|mlast|year, n: кожні n, days: [1..7] } */
+  function occurs(S, t, k) {
+    if (t.del || k < t.start || (t.end && k > t.end)) return false;
+    const r = ver(S, t, k).rep || { f: "none" }, n = Math.max(1, r.n || 1);
+    switch (r.f) {
+      case "day": return diff(t.start, k) % n === 0;
+      case "wd": return wd(k) <= 5;
+      case "we": return wd(k) >= 6;
+      case "week": {
+        const days = r.days && r.days.length ? r.days : [wd(t.start)];
+        if (!days.includes(wd(k))) return false;
+        return Math.floor(diff(wkKey(t.start), wkKey(k)) / 7) % n === 0;
+      }
+      case "month": {
+        const s = dt(t.start), d = dt(k), months = (d.getUTCFullYear() - s.getUTCFullYear()) * 12 + d.getUTCMonth() - s.getUTCMonth();
+        if (months % n) return false;
+        return d.getUTCDate() === Math.min(s.getUTCDate(), dim(d.getUTCFullYear(), d.getUTCMonth() + 1));
+      }
+      case "year": return t.start.slice(5) === k.slice(5);
+      case "mlast": return k === endOfMonth(k);
+      default: return k === t.start;
+    }
+  }
+  const every = (n, few, lot) => `кожні ${n} ${many(n, few, lot)}`;
+  function repText(t) {                                                    // "" — разова
+    const r = t.rep || { f: "none" }, n = r.n || 1;
+    if (r.f === "day") return n > 1 ? every(n, "дні", "днів") : "щодня";
+    if (r.f === "wd") return "у будні";
+    if (r.f === "we") return "у вихідні";
+    if (r.f === "week") { const ds = (r.days && r.days.length ? r.days : [wd(t.start)]).slice().sort(); return (n > 1 ? every(n, "тижні", "тижнів") + ": " : "") + (ds.length === 7 ? "щодня" : ds.map((d) => WD[d]).join(", ")); }
+    if (r.f === "month") return n > 1 ? every(n, "місяці", "місяців") : `щомісяця, ${+t.start.slice(8)}-го`;
+    if (r.f === "year") return `щороку, ${human(t.start)}`;
+    if (r.f === "mlast") return "в останній день місяця";
+    return "";
+  }
+  const rec = (S, k, id) => (S.log[k] || {})[id] || null;
+  /* справи дня: за розкладом + перенесені сюди */
+  function items(S, k) {
+    const out = [], seen = new Set(), day = S.log[k] || {};
+    Object.values(S.tasks).forEach((t) => { if (t && t.id && occurs(S, t, k)) { out.push({ t: ver(S, t, k), r: day[t.id] || null }); seen.add(t.id); } });
+    Object.keys(day).forEach((id) => { const r = day[id]; if (!seen.has(id) && r && r.from && S.tasks[id] && !S.tasks[id].del) out.push({ t: ver(S, S.tasks[id], k), r }); });
+    return out.sort((a, b) => (a.t.time || "99") < (b.t.time || "99") ? -1 : (a.t.time || "99") > (b.t.time || "99") ? 1 : (a.t.ord || 0) - (b.t.ord || 0));
+  }
+  /* open | done | fix | part | moved | cancel | miss */
+  function stOf(S, t, r, k, today) {
+    t = ver(S, t, k);
+    if (r && (r.st === "moved" || r.st === "cancel" || r.st === "fix")) return r.st;
+    if (t.type === "count") {
+      const cur = (r && r.cur) || 0;
+      if (t.target && cur >= t.target) return "done";
+      if (r && r.st === "part") return "part";
+      if (k < today) return cur > 0 ? "part" : "miss";
+      return "open";
+    }
+    if (r && r.st === "done") return "done";
+    return k < today ? "miss" : "open";
+  }
+  /* разові справи, яких не встиг, самі переїжджають на сьогодні: [{ k, id, patch }] — записи журналу, які треба зробити */
+  function carryPlan(S, today) {
+    const out = [];
+    for (let k = add(today, -14); k < today; k = add(k, 1)) items(S, k).forEach(({ t, r }) => {
+      if ((t.rep && t.rep.f !== "none") || t.del || t.quest) return;
+      const s = stOf(S, t, r, k, today); if (s !== "miss" && s !== "part" && s !== "open") return;
+      if ((S.log[today] && S.log[today][t.id]) || out.some((x) => x.id === t.id && x.k === today)) return;
+      out.push({ k, id: t.id, patch: { st: "moved", to: today, auto: 1 } }, { k: today, id: t.id, patch: { from: (r && r.from) || k, st: null } });
+    });
+    return out;
+  }
+  /* скільки разів поспіль перед днем k справу виконано; spare — скільки пропусків за останній тиждень прощає обладнання */
+  function chainBefore(S, t, k, today, spare) {
+    if (!t.rep || t.rep.f === "none") return 0;
+    let c = 0, d = add(k, -1); spare = spare || 0;
+    for (let g = 0; g < 400 && c < 60 && d >= t.start; g++, d = add(d, -1)) {
+      if (!occurs(S, t, d)) continue;
+      const s = stOf(S, t, rec(S, d, t.id), d, today);
+      if (s === "moved" || s === "cancel") continue;
+      if (s === "done") c++; else if (spare > 0 && diff(d, k) <= 7) spare--; else break;
+    }
+    return c;
+  }
+  /* ПЕРЕНОСИ (з 23.11.2026): ручні переноси рахуються за тижнем дня, З ЯКОГО перенесли, у порядку, як їх робив; понад free — той день не може бути ідеальним.
+     Не рахуються: самоперенос разових (auto), «наперед» (early), «причина не від мене» (ext) */
+  const MOVE_FROM = "2026-11-23", MOVE_FREE = 2;
+  function moveIdx(S, free) {
+    const wk = {}, m = { bad: {}, wk: {} };
+    Object.keys(S.log).forEach((k) => { if (k < MOVE_FROM) return; const day = S.log[k];
+      Object.keys(day).forEach((id) => { const r = day[id]; if (r && r.st === "moved" && !r.auto && !r.early && !r.ext && S.tasks[id]) (wk[wkKey(k)] || (wk[wkKey(k)] = [])).push({ k, at: r.at || 0 }); }); });
+    Object.keys(wk).forEach((w) => { const l = wk[w].sort((a, b) => a.at - b.at || (a.k < b.k ? -1 : 1)); m.wk[w] = { n: l.length, free };
+      l.forEach((x, i) => { if (i >= free) m.bad[x.k] = (m.bad[x.k] || 0) + 1; }); });
+    return m;
+  }
+
+  /* звідки справа бере дані; старі справи без поля src — за назвою чи одиницею */
+  function srcOf(t) {
+    if (!t) return "";
+    if (t.src === "duo") return "app";
+    if (t.src != null) return t.src;
+    if (t.health === "steps") return "steps";
+    if (t.type === "count" && /роздач/i.test(t.unit || "")) return "poker";
+    if (/медит|meditat|calm/i.test(t.t || "")) return "mind";
+    if (/journal|щоденник|сповід|доповід/i.test(t.t || "")) return "journal";
+    if (/duolingo|дуолінго/i.test(t.t || "")) return "app";
+    if (t.type !== "count" && /зважит|ваг[аиу]\b|weigh/i.test(t.t || "")) return "weight";
+    return "";
+  }
+  const GYM_RE = /(^|[^а-яіїєґ])зал([^а-яіїєґ]|$)|тренуван|кардіо|cardio|gym/i;
+  const isGym = (t) => !!(t && t.gym !== false && (t.gym || GYM_RE.test(t.t || "")));
+  /* місія рахується сама (без «+»): бюджет, програма, вага, Binance, рекорд у залі або одиниця з автоматичних джерел */
+  const qAuto = (q) => q.type === "budget" || !!q.app || !!q.weight || !!q.bn || !!(q.lift && q.lift.ex) || /^bb$|^плюсових днів$|^днів без довгих сесій$|^днів зі стоп-лосом$|^сесій$|^днів клятви$|^днів присяги$/i.test((q.unit || "").trim())
+    || /вірн|сповід|доповід|вечор|ранк|тренуван|кардіо|(^|[^а-яіїєґ])зал|крок|^роздач$|по голоду|без перебор|сторін/i.test((q.unit || "").trim());
+
+  /* ==================================================== ПРОТОКОЛИ ===== */
+  /* v — { id, start, window?: { limit, gap?, perDay? } }; start тут — уже чинний старт (STARTS[v.id] або v.start) */
+  const r2 = (x) => Math.round(x * 100) / 100;
+  const marks = (LOG, v, a, b) => new Set(LOG.filter((e) => e.k === "mark" && e.v === v.id && e.d >= a && e.d < b).map((e) => e.d)).size;
+  /* стрік: дні від старту мінус заморожені вікнами (до сьогодні) */
+  function streak(LOG, v, start, today) {
+    if (!start) return 0;
+    const base = Math.max(0, diff(start, today));
+    return v.window ? Math.max(0, base - marks(LOG, v, start, today)) : base;
+  }
+  /* стрік на початок дня k: поточна серія, якщо почалась не пізніше k; інакше — серія, яку обірвав перший зрив після k */
+  function streakAt(LOG, v, start, k) {
+    if (!start) return 0;
+    if (start <= k) return Math.max(0, diff(start, k) - (v.window ? marks(LOG, v, start, k) : 0));
+    const b = LOG.filter((e) => e.k === "breach" && e.v === v.id && e.d >= k && e.prev != null).sort((a, c) => (a.d < c.d ? -1 : 1))[0];
+    return b ? Math.max(0, b.prev - diff(k, b.d)) : 0;
+  }
+  /* скільки вікна знімає запис: mark — ціле або частка f (день заморожено); part — частка (жовта зона їжі, день чистий) */
+  const winOf = (e) => e.k === "mark" ? (e.f != null ? e.f : 1) : e.k === "part" ? e.f || 0 : 0;
+  function windowsUsed(LOG, SPENT, v, mk) {
+    if (SPENT && SPENT[`${v.id}|${mk}`]) return v.window ? v.window.limit : 0;
+    return r2(LOG.reduce((a, e) => a + (e.v === v.id && (e.d || "").slice(0, 7) === mk ? winOf(e) : 0), 0));
+  }
+  const overWin = (v, used, f) => used + f > v.window.limit + 0.001;
+  const logOn = (LOG, v, k, d) => LOG.find((e) => e.k === k && e.v === v.id && e.d === d);
+  /* ціле вікно на сьогодні поглинає частку, яку вже зняла доповідь */
+  const usedToday = (LOG, SPENT, v, today) => { const p = logOn(LOG, v, "part", today); return r2(windowsUsed(LOG, SPENT, v, today.slice(0, 7)) - (p ? winOf(p) : 0)); };
+  const sinceMark = (LOG, v, today) => { const last = LOG.filter((e) => e.k === "mark" && e.v === v.id && e.d < today).map((e) => e.d).sort().pop(); return last ? diff(last, today) : Infinity; };
+  function markPlan(LOG, SPENT, v, today, n) {
+    const W = v.window, ex = logOn(LOG, v, "mark", today);
+    if (W.perDay && n > W.perDay) return "breach-count";
+    if (W.gap && sinceMark(LOG, v, today) < W.gap) return "breach-gap";
+    if (ex && W.perDay) return "update";
+    if (ex) return "same";                                                // друга відмітка того ж дня — вікно вдруге не витрачається
+    return overWin(v, usedToday(LOG, SPENT, v, today), 1) ? "breach-limit" : "mark";
+  }
+  /* їжа дня 0–100 (22.12.2026): зона й частка вікна Раціону. 80+ — 0; 80→30 — 0…0,5; 30→0 — 0,5…1. Діє з MEAL_FROM */
+  const MEAL_FROM = "2027-01-01";
+  const foodZone = (n) => n == null ? null : n >= 80 ? "g" : n >= 30 ? "y" : "r";
+  const mealCost = (n) => n == null || n >= 80 ? 0 : r2(n >= 30 ? (80 - n) / 100 : 0.5 + (30 - n) / 60);
+
+  /* ========================================================= ЦІЛІ ===== */
+  /* звідки ціль бере число; старі цілі без поля src — за назвою */
+  function goalSrc(it) {
+    if (it.src != null) return it.src;
+    if (it.link && it.link.length) return "link";
+    const s = it.t || "", ty = it.type || "once";
+    if (ty === "count") {
+      if (/кардіо/i.test(s)) return "cardio";
+      if (/(^|[^а-яіїєґ])зал(ів|и|у)?([^а-яіїєґ]|$)|тренуван/i.test(s)) return "gym";
+      if (/книж|книг/i.test(s) && !/сторін/i.test(s)) return "books";
+      if (/(^|[^а-яіїєґ])ігор|(^|[^а-яіїєґ])ігри|пройти \d+ ігр/i.test(s)) return "games";
+      if (/сторін/i.test(s)) return "pages";
+    }
+    return /крок/i.test(s) ? "steps" : /роздач/i.test(s) ? "poker" : /медит|calm/i.test(s) ? "mind" : ty === "measure" && /ваг/i.test(s) ? "weight" : "";
+  }
+
+  root.ORDO_RULES = { p2, dt, add, diff, wd, dim, endOfMonth, wkKey, WD, MG, human, many, ECON, RK, rarOf, effRar, XP_START_DAY, RANKS, need, levelOf,
+    VKEYS, ver, lohHalf, lohCut, occurs, repText, rec, items, stOf, carryPlan, chainBefore, MOVE_FROM, MOVE_FREE, moveIdx, srcOf, isGym, qAuto,
+    r2, streak, streakAt, winOf, windowsUsed, overWin, logOn, usedToday, sinceMark, markPlan, MEAL_FROM, foodZone, mealCost, goalSrc };
+})(globalThis);

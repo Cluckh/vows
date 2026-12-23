@@ -2838,3 +2838,5 @@ i.act{font-style:italic;color:var(--ash);font-family:var(--f-serif)}
 .md-g>*{grid-column:1/-1}
 .md-g>.st-h{grid-column:1;grid-row:1}
 .md-g>.md-more{grid-column:2;grid-row:1;margin:-12px 0 -2px;padding:0 0 0 20px}
+/* «Стала» у 3D: третя дія внизу Протоколів — на телефоні ряд дій на всю ширину (23.12.2026) */
+@media (max-width:520px){ .board__acts{flex:1 0 100%;justify-content:space-between} .board__end{margin:0 auto} }

@@ -556,7 +556,7 @@ window.ORDO_START = function () {
       if (p) { const dd = (a, b) => Math.round((Date.parse(b + "T12:00:00") - Date.parse(a + "T12:00:00")) / 864e5), t0 = todayKey(), from = p.id === "p0" ? "2026-12-01" : p.from;
         const g = STY.gateOf ? STY.gateOf(p) : null, pre = t0 < from;
         signs.push({ kicker: `Етап · ${p.t}`, num: pre ? dd(t0, from) : dd(from, t0) + 1, unit: pre ? "до початку підготовки" : `${p.id === "p0" ? "доба підготовки" : "доба етапу"} з ${dd(from, p.to) + 1}`,
-          vow: g ? `сюжетні місії: ${g.done} з ${g.need}` : p.sub, text: p.sub }); } }
+          vow: g ? (t0 < g.from ? `сюжетні місії — з ${+g.from.slice(8)} ${MONTHS[+g.from.slice(5, 7) - 1]}` : `сюжетні місії: ${g.done} з ${g.need}`) : p.sub, text: p.sub }); } }
     D.VOWS.forEach((v) => {
       const s = streak(v), nm = nextMilestone(s);
       if (nm && nm >= 180 && marks.includes(nm - s)) {
@@ -1284,7 +1284,8 @@ window.ORDO_START = function () {
   }
   /* 24.12.2026: ревю й нові цілі відкриваються зранку, як і обіцяно («зранку 1-го»), а не о 00:30, коли віддаєш доповідь за останній день.
      Уночі — лише те, про що щойно просив Командора (після сцени старту чи з його меню) */
-  const dueTasks = () => { const T = pendingTasks(); return !lateNight() ? T : entryGo() ? T.filter((t) => t.t === "entry" && (D.ENTRY_EARLY || {})[t.kind + ":" + t.key]) : []; };
+  /* сцену старту ще не показано — спершу вона: наприкінці Командор сам відкриває цілі (раніше зранку 1.01 цілі року питали до старту) */
+  const dueTasks = () => { const DY = window.ORDO_DAY, lift = !entryGo() && DY && DY.liftDue && DY.liftDue(), T = pendingTasks().filter((t) => !(lift && t.t === "entry")); return !lateNight() ? T : entryGo() ? T.filter((t) => t.t === "entry" && (D.ENTRY_EARLY || {})[t.kind + ":" + t.key]) : []; };
   /* черга чекає, доки екран звільниться: не лягає поверх розмови, аркуша чи брифінгу */
   let soonT = 0;
   function queueSoon(ms) {
@@ -1688,7 +1689,7 @@ window.ORDO_START = function () {
       <p class="gl-note">Нагороду визначає відсоток виконаних цілей. Тап по цілі — прогрес, значення й тип. Цілі можна правити до ревю; після — вони запечатуються.</p></section>`;
     let sty = window.ORDO_STORY ? window.ORDO_STORY.cardHTML() : "";
     if (sty) { const p = window.ORDO_STORY.period(), g = p && window.ORDO_STORY.gateOf ? window.ORDO_STORY.gateOf(p) : null;
-      sty = sty.replace('<div class="sty-card" data-sty="1">', `<div class="sty-card${shut("sty", false)}" data-sty="1" data-fold="sty"><div class="gl-sec__head gl-fold-h"><span class="gl-sec__kind">Маршрут</span><span class="gl-sec__name">${esc((p && p.t) || "")}</span><span class="gl-sec__meta">${g && !g.over ? `місії ${g.done}/${g.need}` : ""}</span></div>`); }
+      sty = sty.replace('<div class="sty-card" data-sty="1">', `<div class="sty-card${shut("sty", false)}" data-sty="1" data-fold="sty"><div class="gl-sec__head gl-fold-h"><span class="gl-sec__kind">Маршрут</span><span class="gl-sec__name">${esc((p && p.t) || "")}</span><span class="gl-sec__meta">${g && !g.over ? (todayKey() < g.from ? `місії з ${+g.from.slice(8)} ${MONTHS[+g.from.slice(5, 7) - 1]}` : `місії ${g.done}/${g.need}`) : ""}</span></div>`); }
     box.innerHTML = tzHTML("goals") + sty + h;
   }
 

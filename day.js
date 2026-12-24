@@ -514,11 +514,14 @@
     clearTimeout(jT); jT = setTimeout(() => { jT = 0; saveS(); const el = $("jSaved"); if (el) el.textContent = `збережено о ${clock(J.at)}`; }, 400);
   }
   const jFlush = () => { if (jT) { clearTimeout(jT); jT = 0; saveS(); } };
+  /* 24.12.2026: до 04:30 кнопка веде у вчорашню доповідь, якщо її ще не віддано: о 00:30 вона писалась у щойно початий день, а з 1 січня й оцінка їжі
+     знімала б вікно не того дня (31-го вночі — навіть не того місяця) */
+  const jDay = () => { const t = today(), y = add(t, -1); return hmNow2() < "04:30" && !jSent(y) ? y : t; };
   function confessStatus() {
     const el = $("confessSt"), b = $("confessBtn"); if (!el) return;
-    const J = S.journal[today()];
-    el.textContent = jSent(today()) ? "віддано сьогодні" : J && (J.text || "").trim() ? "чернетка — допиши й віддай" : "як минув день?";
-    if (b) b.classList.toggle("is-done", jSent(today()));
+    const k = jDay(), J = S.journal[k];
+    el.textContent = jSent(k) ? "віддано сьогодні" : J && (J.text || "").trim() ? "чернетка — допиши й віддай" : k === today() ? "як минув день?" : `за ${human(k)}: як минув день?`;
+    if (b) b.classList.toggle("is-done", jSent(k));
   }
 
   /* ======================================================== НІЧНА ВАРТА ===== */
@@ -1911,7 +1914,7 @@
       await smartReset();
       dailyRoll();
       /* 24.12.2026: сцена старту («Стала» злітає чи ще на Землі) — раніше за місії й події: вони вже говорять про політ */
-      const lift = momentsAt("open").find((m) => /^s2-(st-1231|launch-r\d)/.test(m.id));
+      const lift = liftDue();
       if (lift && !(await playMoment(lift))) return;
       if (held()) return later();
       /* пропозицію, яку просто зараз показує інший пристрій (shDev, останні 10 хв), тут не відкриваємо — відповідь прийде звідти */
@@ -2152,6 +2155,7 @@
   }
   /* 30.11.2026: сцени сюжету «Сталої» (точки маршруту, старт) живуть у вмісті — STORY.scenes; писар їх не стирає. Формат — як момент писаря */
   const allMoments = () => ((DROP && Array.isArray(DROP.moments)) ? DROP.moments : []).concat(((D().STORY || {}).scenes || []).filter((m) => !(DROP && (DROP.moments || []).some((x) => x.id === m.id))));
+  const liftDue = () => momentsAt("open").find((m) => /^s2-(st-1231|launch-r\d)/.test(m.id));      // сцена старту чекає показу
   function momentsAt(at) {
     const t0 = today(), hm2 = hmNow2();
     return allMoments().filter((m) => m && m.id && Array.isArray(m.n) && m.n.length && (m.at || "open") === at && !(S.mom && S.mom[m.id])
@@ -3537,7 +3541,7 @@
     carryOver(); applyHealth(); applyPoker(); applyBank(); applyJournal(); settle(); lastLevel = levelOf(totalXP());
     if (window.ORDO_GOLD) window.ORDO_GOLD.tick();
     const lb2 = $("lohBtn"); if (lb2) lb2.addEventListener("click", () => { buzz("medium"); lohConfirm(); });
-    const cb2 = $("confessBtn"); if (cb2) cb2.addEventListener("click", () => openJournal(today())); confessStatus();
+    const cb2 = $("confessBtn"); if (cb2) cb2.addEventListener("click", () => openJournal(jDay())); confessStatus();
     render(); loadHealth(true); afterPhoneSync(); loadPoker(true); applyDrop(); loadDrop(); setTimeout(writerSync, 8000); setTimeout(stamp, 1200);
     let day = today();
     /* 24.12.2026: після ночі чи сну вкладка ще не знає, що зроблено на іншому пристрої (комп «переносив» на сьогодні вже зроблене з телефона) — тож спершу
@@ -3571,7 +3575,7 @@
   }
   function shown() { settle(); render(); setTimeout(scenes, 700); }
 
-  window.ORDO_DAY = { init, glance, rarAt: (id, k) => { const t = S.tasks[id]; return t ? effRar(ver(t, k), k) : null; }, health: () => HL, hFix: (k, m) => hFixOf(k, m), arcs, cond: (c) => momentIf(c), writerState: () => writerState(), orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, renderMedals, holdOf, holdHTML, moveInfo: () => moveIdx(), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, openJournal, periodSteps, periodHands, periodMind, pokerDays: () => (PK && PK.days) || {}, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, boardSig, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
+  window.ORDO_DAY = { init, glance, liftDue: () => !!liftDue(), rarAt: (id, k) => { const t = S.tasks[id]; return t ? effRar(ver(t, k), k) : null; }, health: () => HL, hFix: (k, m) => hFixOf(k, m), arcs, cond: (c) => momentIf(c), writerState: () => writerState(), orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, renderMedals, holdOf, holdHTML, moveInfo: () => moveIdx(), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, openJournal, periodSteps, periodHands, periodMind, pokerDays: () => (PK && PK.days) || {}, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, boardSig, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
     nextGym: (from) => nextMarked(from, (t) => isGym(t) && !CARDIO_RE.test(t.t || "")), nextCardio: (from) => nextMarked(from, (t) => CARDIO_RE.test(t.t || "")),
     rwAt: () => (X && X.rw && X.rw[RW_DAY]) || 0, rwAt2: () => (X && X.rw && X.rw[RW_DAY + ":2"]) || 0, purge, sleepMin: (k) => { const h = hDay(k) || {}; return h.sleepMin || (S.sleep[k] && S.sleep[k].min) || null; }, ranks: () => RANKS, openChron: (L) => { const c = chapterOf(L) || (D().CHRONICLE || [])[0]; if (c) openSheet("chron", c.n); }, trainDays, gymOpen, sessions, roughNight, nightKind: (k) => (S.night[k] || {}).kind || null, isFullDay: (k) => perfect(k),
     books: () => BK, bookStart: (t, pages, art) => { const nid = "b" + uid(); BK.list[nid] = { id: nid, t, pages: pages || null, from: 0, start: today(), mt: Date.now(), art: art || null }; BK.cur = nid; BK.curAt = Date.now(); saveBK(); render(); return nid; },

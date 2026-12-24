@@ -697,20 +697,25 @@
   }
 
   /* ---------------------------------------------------------------- старт */
-  function start(data) {
-    window.ORDO_DATA = data;
-    if (typeof window.ORDO_START === "function") window.ORDO_START();
-    const vb = $("vaultBtn"); if (vb) vb.addEventListener("click", openVault);
-    wireVault(); status(); setTimeout(() => pushRefresh(), 4000); setTimeout(checkInbox, 1200); setTimeout(pushDot, 2500);
-    setInterval(() => { if (!document.hidden) { syncNow("now"); pushRefresh(0, true); } }, 5 * 60e3);           // резервна копія (сама вирішує, чи вже час) + свіжий прогноз віх
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => pushRefresh(0, true), 3000); });
-    /* будь-який запис даних корабля — за ~0,35 с він уже їде в базу, а звідти на інші пристрої */
+  /* будь-який запис даних корабля — за ~0,35 с він уже їде в базу, а звідти на інші пристрої.
+     24.12.2026: до старту, а не після нього: підсумки, які модулі пишуть у саму мить старту (місії, досвід), до бази не доходили */
+  let watched = false;
+  function watchWrites() {
+    if (watched) return; watched = true;
     const set0 = Storage.prototype.setItem;
     Storage.prototype.setItem = function (k, v) {
       const r = set0.call(this, k, v);
       if (this === localStorage && !applying && DATA_KEY(k) && window.ORDO_CLOUD) window.ORDO_CLOUD.onSet(k);
       return r;
     };
+  }
+  function start(data) {
+    window.ORDO_DATA = data; watchWrites();
+    if (typeof window.ORDO_START === "function") window.ORDO_START();
+    const vb = $("vaultBtn"); if (vb) vb.addEventListener("click", openVault);
+    wireVault(); status(); setTimeout(() => pushRefresh(), 4000); setTimeout(checkInbox, 1200); setTimeout(pushDot, 2500);
+    setInterval(() => { if (!document.hidden) { syncNow("now"); pushRefresh(0, true); } }, 5 * 60e3);           // резервна копія (сама вирішує, чи вже час) + свіжий прогноз віх
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => pushRefresh(0, true), 3000); });
     window.addEventListener("ordo-cloud", (e) => { const ks = (e.detail && e.detail.keys) || []; if (ks.length && window.__ordoStarted) reloadWhenCalm(); if ($("vaultModal") && $("vaultModal").classList.contains("open")) renderVault(); });
     visAt = Date.now();
     document.addEventListener("visibilitychange", () => {
@@ -759,7 +764,7 @@
     if (data) {
       /* синк — лише через базу (cloud.js): записи замість цілих знімків, живі підписки; перед стартом — свіже з бази (не довше 6 с). GitHub — лише резервна копія */
       const CL = window.ORDO_CLOUD;
-      let r = null;
+      let r = null; watchWrites();
       /* 24.12.2026: пристрій, що ще не прийняв даних із бази (новий чи очищений), не стартує за таймером 6 с: зі слабким інтернетом
          порожній корабель стартував посеред першої звірки й далі стирав у базі щойно прийняте. Чекаємо, скільки треба, і стартуємо начисто */
       if (CL && !LS.get("ordo.k.cloud.init", 0)) {

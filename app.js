@@ -1257,6 +1257,9 @@ window.ORDO_START = function () {
   const earlyOK = (kind, key) => !!(D.REVIEW_EARLY || {})[kind + ":" + key];
   const periodLabel = (kind, key) => kind === "y" ? `${key} рік` : `${monthName(key)} ${key.slice(0, 4)}`;
 
+  /* до 04:30 ранок ще не настав; entryGo — за останню годину власник сам попросив Командора прокласти цілі */
+  const MORN = 270, lateNight = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes() < MORN; };
+  const entryGo = () => Date.now() - (LS.get("ordo.k.entryGo", 0) || 0) < 3600e3;
   function pendingTasks() {
     const now = new Date(), Y = String(now.getFullYear()), M = monthKey(now), tasks = [];
     Object.keys(G.m).sort().forEach((k) => {
@@ -1267,16 +1270,32 @@ window.ORDO_START = function () {
       const P = G.y[k];
       if (P.items.length && !P.res && (k < Y || (k === Y && earlyOK("y", k)))) tasks.push({ t: "review", kind: "y", key: k });
     });
-    const py = peek("y", Y);
-    if ((!py || (!py.items.length && !py.skip)) && now.getMonth() < 11) tasks.push({ t: "entry", kind: "y", key: Y });
-    /* 30.11.2026: цілі наступного місяця — раніше строку (вміст ENTRY_EARLY), після «Готовий» Командору; «Ще ні» — спитає знову за 3 год */
-    const go = Date.now() - (LS.get("ordo.k.entryGo", 0) || 0) < 3600e3;
+    const py = peek("y", Y), go = entryGo();
+    /* 24.12.2026: «Ще ні» Командору — тиша до наступного ранку (раніше питав при кожному вході); «Пізніше» не глушить власного прохання (go) */
+    const asked = LS.get("ordo.k.entryAsk", 0) || 0, hush = !go && asked && keyOf(new Date(asked - MORN * 6e4)) === keyOf(new Date(Date.now() - MORN * 6e4));
+    if ((!py || (!py.items.length && (!py.skip || go))) && !hush && now.getMonth() < 11) tasks.push({ t: "entry", kind: "y", key: Y });
+    /* 30.11.2026: цілі наступного місяця — раніше строку (вміст ENTRY_EARLY), після «Готовий» Командору */
     Object.keys(D.ENTRY_EARLY || {}).forEach((ek) => { const [kd, k] = ek.split(":"); if ((kd !== "m" && kd !== "y") || k <= (kd === "m" ? M : Y)) return; const P = peek(kd, k);
       if ((!P || !P.items.length) && go) tasks.push({ t: "entry", kind: kd, key: k }); });          // 31.12.2026: цілі 2027 — після сцени старту (y:2027)     // власник сам попросив Командора — навіть якщо колись натиснув «Пізніше»
     const pm = peek("m", M);
     const manualM = !!(D.ENTRY_EARLY || {})["m:" + M];     // цілі цього місяця — лише коли власник покличе Командора («Визначити цілі»)
     if ((!pm || (!pm.items.length && (!pm.skip || (manualM && go)))) && now.getDate() <= 20 && (!manualM || go) && !tasks.some((x) => x.t === "entry" && x.key === M)) tasks.push({ t: "entry", kind: "m", key: M });
     return tasks;
+  }
+  /* 24.12.2026: ревю й нові цілі відкриваються зранку, як і обіцяно («зранку 1-го»), а не о 00:30, коли віддаєш доповідь за останній день.
+     Уночі — лише те, про що щойно просив Командора (після сцени старту чи з його меню) */
+  const dueTasks = () => { const T = pendingTasks(); return !lateNight() ? T : entryGo() ? T.filter((t) => t.t === "entry" && (D.ENTRY_EARLY || {})[t.kind + ":" + t.key]) : []; };
+  /* черга чекає, доки екран звільниться: не лягає поверх розмови, аркуша чи брифінгу */
+  let soonT = 0;
+  function queueSoon(ms) {
+    if (!dueTasks().length) return;
+    clearTimeout(soonT);
+    soonT = setTimeout(function go() {
+      if (queueBusy) return;
+      const intro = $("intro");
+      if ((intro && !intro.hasAttribute("hidden")) || overlayOpen() || document.querySelector(".sty-intro")) { soonT = setTimeout(go, 1000); return; }
+      runQueue(dueTasks());
+    }, reduce ? 50 : ms);
   }
   function updateGoalsDot() { const d = $("goalsDot"); if (d) d.hidden = !pendingTasks().some((t) => t.t === "review"); }
 
@@ -1667,7 +1686,7 @@ window.ORDO_START = function () {
     const fh = e.target.closest(".gl-fold-h"), fb = fh && fh.closest("[data-fold]");
     if (fb) { const F = LS.get("ordo.k.glFold", {}) || {}, sh = !fb.classList.contains("is-shut"); F[fb.dataset.fold] = sh; LS.set("ordo.k.glFold", F); fb.classList.toggle("is-shut", sh); FX.buzz("light"); return; }
     const cm = e.target.closest("[data-cmd]");
-    if (cm) { LS.set("ordo.k.entryGo", Date.now()); LS.del("ordo.k.entryAsk"); const t = pendingTasks().filter((x) => x.t === "entry"); if (t.length) runQueue(t); return; }
+    if (cm) { LS.set("ordo.k.entryGo", Date.now()); LS.del("ordo.k.entryAsk"); const t = pendingTasks().filter((x) => x.t === "entry" && `${x.kind}|${x.key}` === cm.dataset.cmd); if (t.length) runQueue(t); return; }
     const dn = e.target.closest("[data-done]");
     if (dn) {
       const [kind, key, id] = dn.dataset.done.split("|"), P = peek(kind, key), it = P && P.items.find((i) => i.id === id);
@@ -2162,7 +2181,7 @@ window.ORDO_START = function () {
     document.body.classList.remove("in-rite");
     countUp();
     setTimeout(verToast, reduce ? 50 : 1400);
-    if (afterRitual) { afterRitual = false; const tasks = pendingTasks(); if (tasks.length) setTimeout(() => runQueue(tasks), reduce ? 50 : 1800); }
+    if (afterRitual) { afterRitual = false; queueSoon(1800); }
   }
   function runIntro() {
     introDone = false; sealWait = null; clearTimers(); afterRitual = true;
@@ -2475,19 +2494,18 @@ window.ORDO_START = function () {
     LS.set("ordo.lastIntro", today);
     if (mine) { runIntro(); return; }
     $("intro") && $("intro").setAttribute("hidden", ""); $("board") && $("board").classList.add("reveal");
-    const tasks = pendingTasks(); if (tasks.length && !queueBusy) setTimeout(() => { if (!queueBusy) runQueue(tasks); }, reduce ? 50 : 1200);
+    queueSoon(1200);
   }
   function sync() {
     const today = todayKey(), dayChanged = shownDay !== today;
     if (dayChanged) { STARTS = loadStarts(); settleAll(); renderBoard(); updateGoalsDot(); if (TAB === "stats") renderStats(); if (TAB === "goals") renderGoals(); }
-    const nw = new Date(), lateNight = nw.getHours() * 60 + nw.getMinutes() < 270;     // до 04:30 ранок ще не настав — вступ почекає (уночі приходить нічна варта)
-    if (LS.get("ordo.lastIntro", "") !== today && !lateNight) introGate(today);
+    if (LS.get("ordo.lastIntro", "") !== today && !lateNight()) introGate(today);     // до 04:30 вступ почекає (уночі приходить нічна варта)
     else if (introWaiting) { /* ще питаємо базу, чи ритуал уже був на іншому пристрої */ }
     else {
       if (dayChanged) { $("intro") && $("intro").setAttribute("hidden", ""); $("board") && $("board").classList.add("reveal"); }
       /* ритуал сьогодні вже був — але цілі чи ревю, що чекають, відкриваються при будь-якому вході */
       const intro = $("intro"), idle = !intro || intro.hasAttribute("hidden");
-      if (idle && !queueBusy) { const tasks = pendingTasks(); if (tasks.length) setTimeout(() => { if (!queueBusy) runQueue(tasks); }, reduce ? 50 : 1200); }
+      if (idle && !queueBusy) queueSoon(1200);
     }
     shownDay = today;
     briefHint();
@@ -2617,7 +2635,8 @@ window.ORDO_START = function () {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") resume(); });
   window.addEventListener("pageshow", (e) => { if (e.persisted) resume(); });
   /* вікно на компі лежало під іншими, і браузер вважав його видимим — новий день помічаємо, коли повертаєшся у вікно */
-  window.addEventListener("focus", () => { if (shownDay !== todayKey()) resume(); });
+  /* 24.12.2026: вікно було видиме через північ (день уже перемальовано) чи відкрите вночі — зранку, повернувшись у нього, теж починаємо з брифінгу */
+  window.addEventListener("focus", () => { if (shownDay !== todayKey() || (LS.get("ordo.lastIntro", "") !== todayKey() && !lateNight() && !introWaiting && !overlayOpen())) resume(); });
   /* 18.12: застосунок на екрані через північ (31.12 → 1.01) — новий день підхоплюємо щохвилини, а не лише при поверненні у вікно.
      Не посеред відкритої розмови чи аркуша — тоді за хвилину */
   setInterval(() => { if (document.hidden || shownDay === todayKey() || (window.ORDO_HALL && window.ORDO_HALL.isOpen && window.ORDO_HALL.isOpen()) || document.querySelector(".sheet.open, .confirm.open, .rite.open")) return;

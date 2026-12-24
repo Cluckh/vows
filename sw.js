@@ -33,6 +33,12 @@ self.addEventListener("activate", (e) => {
   );
 });
 
+/* 24.12.2026: інтернет є, але не тягне (метро, ліфт) — запит висить без кінця, і застосунок не відкривався зовсім. Через 6 с беремо кеш, але лише
+   точно ту саму адресу (з ?v=…): стара сторінка бере свої старі файли, нова чекає нових — версії не змішуються. Далі пів хвилини мережу чекаємо по 1 с */
+let lame = 0;
+const orCache = (req, p) => { let t = 0;
+  const late = new Promise((ok) => { t = setTimeout(ok, Date.now() - lame < 30e3 ? 1000 : 6000); }).then(() => caches.match(req)).then((hit) => { if (hit) lame = Date.now(); return hit || p; });
+  return Promise.race([p.then((r) => { clearTimeout(t); return r; }), late]); };
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
@@ -40,13 +46,12 @@ self.addEventListener("fetch", (e) => {
   if (new URL(req.url).origin !== self.location.origin) return;
   /* свої файли — завжди свіжі з мережі (з перевіркою, без 10-хв кешу) */
   const net = fetch(req.url, { cache: "no-cache", credentials: "same-origin" });
-  e.respondWith(
-    net
+  e.respondWith(orCache(req, net
       .then((r) => { if (r.ok) { const cp = r.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); } return r; })
       .catch(() => caches.match(req)
         .then((hit) => hit || caches.match(req, { ignoreSearch: true }))
         .then((hit) => hit || caches.match("./index.html")))
-  );
+  ));
 });
 
 /* вісті від екіпажу: показати сповіщення; тап — відкрити «Сталу» на потрібній сцені (11.12.2026: іконка — s2-icon, старої icon-192 вже нема) */

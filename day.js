@@ -234,13 +234,22 @@
   let hAt = 0;
   /* журнал здоровʼя: з 19.11.2026 — у базі (функція ingest розбирає події з iPhone миттєво й шле зміну наживо); без входу в базу — старий файл на GitHub */
   const takeHealth = (h) => { if (h && h.days && h.at !== (HL0 && HL0.at)) { HL0 = h; LS.set("ordo.k.health", h); syncHL(); applyHealth(); render(); const A = API(); if (A.goalsSync) A.goalsSync(); } };
+  /* 24.12.2026: день, коли з бази востаннє прочитано кроки (h) й покер (p). Місія, строк якої минув, не провалюється за вчорашньою копією:
+     спершу читаємо базу (2 доби без звʼязку — судимо за тим, що є). Пристрій без входу в базу не чекає */
+  const FRESH = LS.get("ordo.k.fresh", null) || {};
+  const fresh = (w) => { const t0 = today(); if (FRESH[w] === t0) return; FRESH[w] = t0; LS.set("ordo.k.fresh", FRESH);
+    if (Q.list.some((q) => q.st === "active" && q.until < t0)) { settle(); if (window.ORDO_GOLD) window.ORDO_GOLD.tick(); render(); }
+    scenesLater(); };                                                                       // і сцена «не злітаємо» (gate_no) чекала саме цього
+  const stale = (end, bn) => { const B = bn && T() && T().bn ? T().bn() : null;
+    if (!LS.get("ordo.k.cloud.init", 0) || diff(end, today()) > 2 || (FRESH.h > end && FRESH.p > end && !(B && B.at && keyOf(new Date(B.at)) <= end))) return false;
+    if (Date.now() - hAt > 20e3) loadHealth(true); if (Date.now() - pAt > 20e3) loadPoker(true); return true; };
   let hWatch = false;
   async function loadHealth(force) {
     const C = CLD();
     if (C && !hWatch) { hWatch = true; C.srvOn("health", takeHealth); }
     if (!force && Date.now() - hAt < 60e3) return;
     hAt = Date.now();
-    if (C) takeHealth(await C.srvGet("health"));
+    if (C) { const h = await C.srvGet("health"); if (h) { takeHealth(h); fresh("h"); } }
   }
 
   /* кроки з телефона — у лічильники з позначкою «кроки» і в квести на кроки */
@@ -374,7 +383,7 @@
     if (!pWatch) { pWatch = true; C.srvOn("poker", takePoker); }
     if (!force && Date.now() - pAt < 5 * 60e3) return;
     pAt = Date.now();
-    takePoker(await C.srvGet("poker"));
+    const p = await C.srvGet("poker"); if (p) { takePoker(p); fresh("p"); }
   }
   const pDay = (k) => (PK && PK.days && PK.days[k]) || null;
   /* роздачі з HM3 — у лічильники з одиницею «роздач» (квести на роздачі рахуються з них самі) */
@@ -1549,6 +1558,7 @@
          офіцер дає «Другу спробу»: ще 2 дні, планка 85%, зроблене зараховано, нагорода на рідкість нижча; третьої — нема */
       if (q.st === "active" && q.hold && q.until < t0) { q.st = "done"; q.end = q.until; q.at = Date.now(); pendingDone.push(q); }   // протокол-квест: витримав строк — виконано сам
       if (q.st === "active" && q.until < t0) {
+        if (qAuto(q) && (q.type === "count" || q.weight) && stale(q.until, q.bn)) return;                       // кроки чи роздачі останнього дня ще їдуть з бази
         const prog = q.type === "count" && q.target ? (q.cur || 0) / q.target : 0;
         q.st = "fail"; q.end = t0; q.at = Date.now();
         if (q.type === "count" && !q.retry && !q.stake && prog >= 0.5 && prog < 1 && roll("retry" + q.id) < 0.35) {
@@ -2031,7 +2041,7 @@
   const qOpenNow = () => LS.get("ordo.k.qOpen", !!(window.matchMedia && window.matchMedia("(min-width:1100px)").matches));
   function questHTML(q) {
     const r = RAR[q.rar], pr = qProg(q), left = q.until ? diff(today(), q.until) : 0;
-    const due = q.st === "fail" ? "не встиг — є «Друге дихання»" : q.st !== "active" ? "" : q.flash ? `⚡ до ${q.flash}` : left <= 0 ? "сьогодні останній день" : left === 1 ? "завтра останній день" : `до ${human(q.until)} включно`;
+    const due = q.st === "fail" ? "не встиг — є «Друге дихання»" : q.st !== "active" ? "" : q.flash ? `⚡ до ${q.flash}` : left < 0 ? "строк минув — звіряю останні дані" : left === 0 ? "сьогодні останній день" : left === 1 ? "завтра останній день" : `до ${human(q.until)} включно`;
     const who = q.giver === "supreme" ? (D().KEEPERS || {}).supreme : q.giver === "seneschal" ? D().SENESCHAL : q.giver === "chronicler" ? D().CHRONICLER : (D().KEEPERS || {})[q.giver];
     const img = who && who.art ? `<img src="${esc(who.art)}" alt="">` : "";
     return `<li class="dy-q dy-q--${q.rar} st-${q.st}" data-dq="${q.id}">
@@ -2118,7 +2128,7 @@
       streak_gt: (o) => Object.entries(o || {}).every(([id, n]) => { const v = (D().VOWS || []).find((x) => x.id === id), A = API(); return !!(v && A.streak) && A.streak(v) > n; }),
       streak_lt: (o) => Object.entries(o || {}).every(([id, n]) => { const v = (D().VOWS || []).find((x) => x.id === id), A = API(); return !!(v && A.streak) && A.streak(v) < n; }),
       gate_ok: (id) => { const g = window.ORDO_STORY && window.ORDO_STORY.gate ? window.ORDO_STORY.gate(id) : null; return !!(g && g.passed); },
-      gate_no: (id) => { const g = window.ORDO_STORY && window.ORDO_STORY.gate ? window.ORDO_STORY.gate(id) : null; return !!(g && !g.passed); },
+      gate_no: (id) => { const g = window.ORDO_STORY && window.ORDO_STORY.gate ? window.ORDO_STORY.gate(id) : null; return !!(g && !g.passed && !(g.over && stale(g.to))); },
       /* 9.12.2026 (власник: «можуть бути цепочки — але показувати лише коли я переглянув перші елементи»): seen — сцени (id моментів), які пілот
          уже бачив (на будь-якому пристрої: S.mom синхронізується); unseen — не бачив (для версії із зав'язкою замість продовження) */
       seen: (v) => (Array.isArray(v) ? v : [v]).every((id) => !!(S.mom && S.mom[id])),
@@ -3149,7 +3159,7 @@
     const left = q.until ? diff(today(), q.until) : 0;
     el.innerHTML = `<div class="sheet__grip"></div><div class="gs-kicker dy-kick--${q.rar}">${RAR[q.rar].n.slice(0, -2)}а місія</div><div class="sheet__title dy-sht">${esc(q.t)}</div>
       ${q.desc ? `<p class="dy-note">${esc(q.desc)}</p>` : ""}
-      <div class="sheet__stat">${q.st === "active" ? (left <= 0 ? "сьогодні останній день" : `до ${human(q.until)}`) : q.st === "done" ? "виконано" : q.st === "fail" ? (q.broke ? `порушено: ${esc(q.broke)}` : "не встиг") : ""} · ${coinXs()}+${fmtN(qGold(q))} кредитів · +${fmtN(q.xp)} досвіду</div>
+      <div class="sheet__stat">${q.st === "active" ? (left < 0 ? "строк минув — звіряю останні дані" : left === 0 ? "сьогодні останній день" : `до ${human(q.until)}`) : q.st === "done" ? "виконано" : q.st === "fail" ? (q.broke ? `порушено: ${esc(q.broke)}` : "не встиг") : ""} · ${coinXs()}+${fmtN(qGold(q))} кредитів · +${fmtN(q.xp)} досвіду</div>
       ${canBreath(q) ? `<button class="btn btn--gold" type="button" data-dqs="breath">${window.ORDO_GOLD.tkIc ? window.ORDO_GOLD.tkIc("breath", "gd-tk--btn") : ""}Друге дихання — ще 2 дні, 85% мети</button>` : ""}
       ${q.st === "active" && q.type === "count" ? `<div class="dy-f dy-f--row dy-f--cur"><label>Зараз</label><input class="dy-in dy-in--n" id="dqC" inputmode="decimal" value="${q.cur || 0}"><span class="dy-unit">/ ${fmtN(q.target)} ${esc(uShow(q.unit))}</span></div>` : ""}
       ${q.stake ? `<p class="dy-note dy-note--t">Маневр: застава ${fmtN(q.stake)} ${q.st === "active" ? "заморожена" : q.st === "done" ? "вернулась подвоєною" : "згоріла"}. Виконаєш — ${fmtN(q.stake * 3)} кредитів разом; ні — застава згорає. Відмовитись — теж згорає.</p>` : ""}

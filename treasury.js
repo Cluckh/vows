@@ -131,6 +131,13 @@
     }
     return out;
   }
+  /* банкрол на початок дня k — для правил BRM: за звіркою, що діяла тоді, і за наступною після неї, більше з двох
+     (коли саме між ними був депозит, невідомо — сумнів на користь). 24.12.2026: раніше все рахувалось назад від останньої звірки, тож кешаут заднім числом робив зриви в минулих днях */
+  function rollAt(R) {
+    const P = pkDays(), ks = Object.keys(P), upTo = (k) => ks.reduce((a, x) => a + (x <= k ? +P[x].net || 0 : 0), 0);
+    const L = R.L.map((A) => { const d = keyOf(new Date(A.ts)), end = upTo(d); return { d, after: A.v + wonSince(A.ts).c - ks.reduce((a, x) => a + (x > d ? +P[x].net || 0 : 0), 0) - end, back: A.v - before(A.ts) - upTo(add(d, -1)) }; });
+    return (k) => { const e = add(k, -1), s = upTo(e); let i = 0; L.forEach((x, j) => { if (x.d <= e) i = j; }); return Math.max(...L.slice(i, i + 2).map((x) => s + (e >= x.d ? x.after : x.back))); };
+  }
   function sparkSVG(pts) {
     if (pts.length < 2) return "";
     const W0 = 300, H0 = 56, vs = pts.map((p) => p.v), lo = Math.min(...vs), hi = Math.max(...vs), sp = Math.max(1, hi - lo);
@@ -170,7 +177,8 @@
     L.jar[d] = a.bal; Object.keys(L.jar).sort().slice(0, -420).forEach((k) => delete L.jar[k]);
     LS.set("ordo.fin", L);
   }
-  /* облігації: баланс, ціль року, приріст за місяць (від останнього знімка попереднього місяця; перший місяць — від першого знімка) */
+  /* облігації: баланс, ціль року, приріст за місяць (від останнього знімка попереднього місяця; перший місяць — від першого знімка).
+     past — ціль минулого року: як нинішню її не показуємо, доки нема нової (24.12.2026) */
   function ovdpOf() {
     const F = FR(), a = F && jarOf(F); if (!a) return null;
     const J = (LS.get("ordo.fin", {}) || {}).jar || {}, ks = Object.keys(J).sort(), mk = MK(today());
@@ -179,7 +187,7 @@
     [...new Set(ks.map(MK).concat([mk]))].sort().forEach((m) => { const b = base(m); if (!b) return; const lastK = ks.filter((k) => MK(k) === m).pop(); const v = m === mk ? a.bal : J[lastK];
       months[m] = { d: v - b.v, full: b.full, ok: v - b.v >= 0.9 * F.ovdp.month }; });
     const M = months[mk] || { d: 0, full: false };
-    return { cur: a.cur, bal: a.bal, goal: F.ovdp.goal, year: F.ovdp.year, left: Math.max(0, F.ovdp.goal - a.bal), pct: F.ovdp.goal ? a.bal / F.ovdp.goal : 0, norm: F.ovdp.month,
+    return { cur: a.cur, bal: a.bal, goal: F.ovdp.goal, year: F.ovdp.year, past: today().slice(0, 4) > String(F.ovdp.year), left: Math.max(0, F.ovdp.goal - a.bal), pct: F.ovdp.goal ? a.bal / F.ovdp.goal : 0, norm: F.ovdp.month,
       month: M.d, monthFull: M.full, monthOk: M.d >= 0.9 * F.ovdp.month, since: ks[0] || today(), months, onPlan: Object.values(months).filter((x) => x.ok).length };
   }
   /* DCA: покупки монети з правил (P2P, Auto-Invest, поповнення монетою) по місяцях; продажі й виведення — для «не чіпай» */
@@ -205,10 +213,10 @@
     const L = bbOf(P[play[play.length - 1]]) || 5, i = LIMITS.indexOf(L), up = LIMITS[i + 1] || null, dn = LIMITS[i - 1] || null;
     const upAt = up ? up * 100 * br.up : null, downAt = L * 100 * br.down;
     const since = (F && F.since) || today(), n = Math.max(2, Math.round((Date.parse(today()) - Date.parse(add(since, -1))) / 864e5) + 1);
-    const curve = rollCurve(R, n), endOf = {}; curve.forEach((x) => { endOf[x.k] = x.v; });
+    const curve = rollCurve(R, n), startOf = rollAt(R);
     const issues = [], days = play.filter((k) => k >= since); let prevL = (play.filter((k) => k < since).map((k) => bbOf(P[k])).pop()) || L, honest = 0;
     days.forEach((k) => {
-      const p = P[k], l = bbOf(p) || L, bi = l * 100, start = endOf[add(k, -1)] != null ? endOf[add(k, -1)] : R.bal;
+      const p = P[k], l = bbOf(p) || L, bi = l * 100, start = startOf(k);
       const ss = (p.sess || []).filter((x) => x.s).slice().sort((a, b) => (a.s < b.s ? -1 : 1));
       const top = Math.max(l, ...ss.map((x) => sessL(x, p)));                                              // найвищий ліміт дня — і окрема сесія-«постріл» теж
       if (top > prevL && start < br.up * top * 100) issues.push({ d: k, k: "early", L: top, bal: start });   // піднявся без 20 БІ нового ліміту
@@ -251,9 +259,9 @@
     const eu = (v, cur) => `${Math.round(v / 100).toLocaleString("uk-UA")} ${sym(cur || 978)}`;
     const row = (cls, name, main, sub) => `<li class="fr-r ${cls}"><span class="fr-r__n">${name}</span><b>${main}</b>${sub ? `<em>${sub}</em>` : ""}</li>`;
     let h = `<div class="tr-jar tr-free"><div class="tr-jar__h"><span>правила з ${new Date(X.since).toLocaleDateString("uk-UA", { day: "numeric", month: "long" })} · веде Матеус</span><b>фінансова свобода</b>${c ? `<strong>${usd(c.usd)}</strong>` : ""}</div><ul class="fr-list">`;
-    if (o) h += row(o.left <= 0 ? "is-ok" : "", "облігації", `${eu(o.bal, o.cur)} з ${eu(o.goal, o.cur)}`,
-      `${o.left > 0 ? `лишилось ${eu(o.left, o.cur)}` : "ціль року взято"} · ${o.monthFull ? `у ${mon}` : `з ${+o.since.slice(8)} ${MG[+o.since.slice(5, 7) - 1]}`} ${o.month >= 0 ? "+" : "−"}${eu(Math.abs(o.month), o.cur)} з ~${eu(o.norm, o.cur)} на місяць`)
-      + `<li class="fr-bar"><div class="gl-bar"><i style="width:${Math.min(100, Math.round(o.pct * 100))}%"></i></div></li>`;
+    if (o) h += row(o.left <= 0 && !o.past ? "is-ok" : "", "облігації", o.past ? eu(o.bal, o.cur) : `${eu(o.bal, o.cur)} з ${eu(o.goal, o.cur)}`,
+      `${o.past ? `ціль ${o.year} — ${eu(o.goal, o.cur)}${o.left > 0 ? "" : " ✓"}` : o.left > 0 ? `лишилось ${eu(o.left, o.cur)}` : "ціль року взято"} · ${o.monthFull ? `у ${mon}` : `з ${+o.since.slice(8)} ${MG[+o.since.slice(5, 7) - 1]}`} ${o.month >= 0 ? "+" : "−"}${eu(Math.abs(o.month), o.cur)} з ~${eu(o.norm, o.cur)} на місяць`)
+      + (o.past ? "" : `<li class="fr-bar"><div class="gl-bar"><i style="width:${Math.min(100, Math.round(o.pct * 100))}%"></i></div></li>`);
     if (d) h += row(d.month.n === 1 ? "is-ok" : d.month.n > 1 ? "is-warn" : "", `DCA · ${esc(d.asset)}`,
       d.month.n ? `у ${mon} — ${d.month.n === 1 ? "одна покупка" : d.month.n + " покупки"} ✓` : `у ${mon} — ще не було`,
       `${d.month.n ? `${money(d.month.uah * 100)}${d.month.eur ? ` ≈ ${d.month.eur} €` : ""} · ` : ""}${qty(d.q)} ${esc(d.asset)} ≈ ${usd(d.usd)}${d.run > 1 ? ` · ${d.run} міс. поспіль` : ""}${d.month.n > 1 ? " · правило — одна покупка" : ""}`);
@@ -262,7 +270,7 @@
       h += row(b.st === "down" ? "is-bad" : b.st === "up" ? "is-ok" : "", `BRM · NL${b.L}`, `${b.bi.toLocaleString("uk-UA", { maximumFractionDigits: 1 })} БІ`,
         `${b.st === "up" ? `NL${b.up} відкрито за правилом` : b.up ? `до NL${b.up} ще ${eur(b.toUp)}` : ""}${b.dn ? ` · даунгрейд нижче ${eur(b.downAt)}` : ""} · стоп-лос ${eur(b.stopC)} за сесію`);
       if (last && last.d >= add(today(), -13)) h += `<li class="fr-r is-bad"><span class="fr-r__n">порушення</span><b>${K[last.k] || last.k}</b><em>${new Date(last.d).toLocaleDateString("uk-UA", { day: "numeric", month: "long" })}${last.s ? `, сесія ${last.s}` : ""}${b.issues.length > 1 ? ` · з початку правил — ${b.issues.length}` : ""}</em></li>`;
-      else if (b.days) h += `<li class="fr-r is-ok"><span class="fr-r__n">дисципліна</span><b>${b.clean} ігр. ${b.clean === 1 ? "день" : b.clean < 5 ? "дні" : "днів"} без порушень</b></li>`; }
+      else if (b.clean) h += `<li class="fr-r is-ok"><span class="fr-r__n">дисципліна</span><b>${b.clean} ігр. ${API().daysWord ? API().daysWord(b.clean) : "днів"} без порушень</b></li>`; }
     h += `</ul>`;
     const K = (D().KEEPERS || {}).treasury, say = freeSay(X);
     if (say && K) h += `<div class="md md--voice tr-voice fr-voice"><div class="md__fig"${K.art ? ` data-card="treasury"` : ""}>${K.art ? `<img class="md__img" src="${esc(K.art)}" alt="">` : ""}</div><div class="md__txt"><div class="md__who">${esc(K.name)}</div><p class="md__say">${esc(say)}</p></div></div>`;
@@ -449,7 +457,8 @@
       if (pre.length < 2 || !post.length) return;
       const sumC = (m) => cats.reduce((a, c) => a + ((B.months[m].by || {})[c] || 0), 0);
       const avg = pre.reduce((a, m) => a + sumC(m), 0) / pre.length;
-      const saved = Math.round(avg * post.length - post.reduce((a, m) => a + sumC(m), 0));
+      const now = new Date(), part = now.getDate() / new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();      // нинішній місяць — лише частка, що минула (24.12.2026: раніше — ціле середнє вже з першого числа)
+      const saved = Math.round(avg * post.reduce((a, m) => a + (m === today().slice(0, 7) ? part : 1), 0) - post.reduce((a, m) => a + sumC(m), 0));
       if (avg > 0 && saved > 0) out.push({ v, saved, avg });
     });
     return out;
@@ -460,6 +469,8 @@
     const L = ((D().DAY || {}).bank || {}).comment || {};
     const top = Object.entries(M.by || {}).sort((a, b) => b[1] - a[1])[0];
     const o = { sum: money(M.spent), cat: top ? (B.cats[top[0]] || top[0]) : "", catsum: top ? money(top[1]) : "" };
+    const who = new Date().getDate() % 2 ? BK().giver || "supreme" : "supreme";
+    if (!M.n && !M.spent) return { who, text: mk === today().slice(0, 7) ? "Сторінка місяця ще чиста — у книзі жодної витрати." : "Того місяця — жодної витрати." };
     let sit = "steady";
     if (P && P.spent) {
       const day = new Date().getDate(), dim = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate();
@@ -468,14 +479,14 @@
       sit = d < -0.1 ? "less" : d > 0.15 ? "more" : "steady";
     }
     if ((M.by || {}).courier > 0.08 * M.spent) sit = sit === "more" ? "more" : "courier", o.cour = money(M.by.courier);
-    const who = new Date().getDate() % 2 ? BK().giver || "supreme" : "supreme";
     return { who, text: fill(pick(L[sit]) || pick(L.steady) || "Трюм під наглядом.", o) };
   }
   function statsHTML() {
     if (!B || !B.months) return `<section class="st-sec tr"><div class="st-h">Гроші</div><p class="gl-empty">Книга трюму відкриється після першої виписки з банку.</p></section>`;
-    const ms = Object.keys(B.months).sort(), cur = today().slice(0, 7);
-    const idx = Math.max(0, Math.min(ms.length - 1, (ms.includes(cur) ? ms.indexOf(cur) : ms.length - 1) + view));
-    const mk = ms[idx], M = B.months[mk], P = B.months[ms[idx - 1]];
+    const cur = today().slice(0, 7), BM = B.months[cur] ? B.months : Object.assign({}, B.months, { [cur]: { spent: 0, income: 0, n: 0, by: {} } });     // перші дні місяця без транзакцій — порожній місяць, а не минулий під виглядом нинішнього
+    const ms = Object.keys(BM).sort();
+    const idx = Math.max(0, Math.min(ms.length - 1, ms.indexOf(cur) + view));
+    const mk = ms[idx], M = BM[mk], P = BM[ms[idx - 1]];
     const cats = Object.entries(M.by || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
     const mx = cats.length ? cats[0][1] : 1;
     const c = comment(M, P, mk);
@@ -493,7 +504,7 @@
         const p = a.goal ? Math.min(1, a.bal / a.goal) : 0;
         h += `<div class="tr-jar tr-box"><div class="tr-jar__h"><span>скарбничка</span><b>${esc(a.label)}</b><strong>${money(a.bal, a.cur)}</strong></div>
           ${a.goal ? `<div class="gl-bar"><i style="width:${Math.round(p * 100)}%"></i></div><em class="tr-jar__g">${Math.round(p * 100)}% від мети ${money(a.goal, a.cur)}</em>` : ""}
-          <div class="tr-row"><span>цього місяця покладено <b>${money(JM.in, a.cur)}</b></span>${JM.out ? `<span>знято <b>${money(JM.out, a.cur)}</b></span>` : ""}</div>
+          <div class="tr-row"><span>${mk === cur ? "цього місяця" : `у ${ML[+mk.slice(5) - 1]}`} покладено <b>${money(JM.in, a.cur)}</b></span>${JM.out ? `<span>знято <b>${money(JM.out, a.cur)}</b></span>` : ""}</div>
           ${J.recent.length ? `<ul class="tr-top">${J.recent.slice(0, 4).map((t) => { const d = new Date(t.t * 1000); return `<li><span>${d.getDate()} ${MG[d.getMonth()]} · ${esc(t.d)}</span><b>${t.a > 0 ? "+" : "−"}${money(t.a, a.cur)}</b></li>`; }).join("")}</ul>` : ""}</div>`;
       });
     }
@@ -595,18 +606,20 @@
     if (ch.v === "breach" && A.openVow) { h.close(); setTimeout(() => A.openVow("treasury"), 450); return false; }
     return true;
   }
-  /* Трюм: раз на тиждень (пн–ср) — чесне питання про те, чого банк не бачить: снеки в звичайному магазині, готівка, чужа картка */
+  /* 24.12.2026: текст питання лежить у вмісті серед сторожі (bank.watch.honest) — код шукав його в bank.honest і не питав жодного разу.
+     Трюм: раз на тиждень (пн–ср) — чесне питання про те, чого банк не бачить: снеки в звичайному магазині, готівка, чужа картка */
   const ISO = (k) => { const d = new Date(k + "T12:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return keyOf(d); };
   async function honestScene() {
-    const h = H(), A = API(), L = ((D().DAY || {}).bank || {}).honest; if (!h || !L || !(D().VOWS || []).some((v) => v.id === "treasury")) return true;
+    const h = H(), A = API(), L = BK().honest || (BK().watch || {}).honest; if (!h || !L || !(D().VOWS || []).some((v) => v.id === "treasury")) return true;
     const t0 = today(), wd = (new Date().getDay() + 6) % 7, prev = add(ISO(t0), -7);
-    if (wd > 2 || prev < "2026-11-23" || (W.honest || {})[prev]) return true;     // перший тиждень протоколу — з 23.11 (питання — 30.11–2.12)
+    if (wd > 2 || prev < "2026-11-23" || (W.honest || {})[prev] || (W.frLater || {}).honest === t0) return true;     // перший тиждень протоколу — з 23.11 (питання — 30.11–2.12)
     h.stage("treasury");
     if ((await h.say(L.ask)) === "closed") return false;
     const i = await h.choose(L.q, L.c.map((x) => x.t), "hall__acts--list");
     if (i === "closed") return false;
     const ch = L.c[i];
-    if (ch.v !== "later") { W.honest = Object.assign({}, W.honest || {}, { [prev]: ch.v }); saveW(); }
+    if (ch.v !== "later") W.honest = Object.assign({}, W.honest || {}, { [prev]: ch.v }); else asked("honest");      // «Не зараз» — ще раз завтра (до середи)
+    saveW();
     await h.say(ch.r);
     if (ch.v === "breach" && A.openVow) { h.close(); setTimeout(() => A.openVow("treasury"), 450); return false; }
     return true;
@@ -687,5 +700,5 @@
     const h = H(); if (h && h.isOpen()) h.close();
   }
 
-  window.ORDO_TREASURY = { spentNow: () => { const M = B && B.months && B.months[today().slice(0, 7)]; return M ? M.spent : null; }, refresh, load, statsHTML, scenes, xfer, spentIn, avgWeek, savings, ready: () => !!(B && B.days), at: () => B && B.at ? B.at.slice(0, 10) : "", money, cats: () => (B && B.cats) || {}, accs: () => ((B && B.accs) || []).concat(BN && BN.at ? [{ label: "Binance", kind: "bn", cur: 980, bal: (BN.uah || 0) * 100, goal: null }] : []), bn: () => BN, bnFlows, freedom: () => { try { finSnap(); return freedom(); } catch (e) { return null; } }, frItems: () => { try { return frItems(); } catch (e) { return null; } }, roll: () => rollNow(), worth: () => { try { return worth(); } catch (e) { return null; } }, white: () => (B && B.white) || null };
+  window.ORDO_TREASURY = { spentNow: () => { const M = B && B.months && B.months[today().slice(0, 7)]; return M ? M.spent : B && B.months ? 0 : null; }, refresh, load, statsHTML, scenes, xfer, spentIn, avgWeek, savings, ready: () => !!(B && B.days), at: () => B && B.at ? B.at.slice(0, 10) : "", money, cats: () => (B && B.cats) || {}, accs: () => ((B && B.accs) || []).concat(BN && BN.at ? [{ label: "Binance", kind: "bn", cur: 980, bal: (BN.uah || 0) * 100, goal: null }] : []), bn: () => BN, bnFlows, freedom: () => { try { finSnap(); return freedom(); } catch (e) { return null; } }, frItems: () => { try { return frItems(); } catch (e) { return null; } }, roll: () => rollNow(), worth: () => { try { return worth(); } catch (e) { return null; } }, white: () => (B && B.white) || null };
 })();

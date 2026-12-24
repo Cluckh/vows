@@ -1562,7 +1562,7 @@
          офіцер дає «Другу спробу»: ще 2 дні, планка 85%, зроблене зараховано, нагорода на рідкість нижча; третьої — нема */
       if (q.st === "active" && q.hold && q.until < t0) { q.st = "done"; q.end = q.until; q.at = Date.now(); pendingDone.push(q); }   // протокол-квест: витримав строк — виконано сам
       if (q.st === "active" && q.until < t0) {
-        if (qAuto(q) && (q.type === "count" || q.weight) && stale(q.until, q.bn)) return;                       // кроки чи роздачі останнього дня ще їдуть з бази
+        if ((q.app || q.weight || q.bn || q.type === "count" && /крок|роздач|^bb$|^плюсових|сесій$|стоп-лос/i.test(q.unit || "")) && stale(q.until, q.bn)) return;                       // кроки чи роздачі останнього дня ще їдуть з бази
         const prog = q.type === "count" && q.target ? (q.cur || 0) / q.target : 0;
         q.st = "fail"; q.end = t0; q.at = Date.now();
         if (q.type === "count" && !q.retry && !q.stake && prog >= 0.5 && prog < 1 && roll("retry" + q.id) < 0.35) {

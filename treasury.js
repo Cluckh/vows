@@ -131,6 +131,13 @@
     }
     return out;
   }
+  /* банкрол на початок дня k — для правил BRM: за звіркою, що діяла тоді, і за наступною після неї, більше з двох
+     (коли саме між ними був депозит, невідомо — сумнів на користь). 24.12.2026: раніше все рахувалось назад від останньої звірки, тож кешаут заднім числом робив зриви в минулих днях */
+  function rollAt(R) {
+    const P = pkDays(), ks = Object.keys(P), upTo = (k) => ks.reduce((a, x) => a + (x <= k ? +P[x].net || 0 : 0), 0);
+    const L = R.L.map((A) => { const d = keyOf(new Date(A.ts)), end = upTo(d); return { d, after: A.v + wonSince(A.ts).c - ks.reduce((a, x) => a + (x > d ? +P[x].net || 0 : 0), 0) - end, back: A.v - before(A.ts) - upTo(add(d, -1)) }; });
+    return (k) => { const e = add(k, -1), s = upTo(e); let i = 0; L.forEach((x, j) => { if (x.d <= e) i = j; }); return Math.max(...L.slice(i, i + 2).map((x) => s + (e >= x.d ? x.after : x.back))); };
+  }
   function sparkSVG(pts) {
     if (pts.length < 2) return "";
     const W0 = 300, H0 = 56, vs = pts.map((p) => p.v), lo = Math.min(...vs), hi = Math.max(...vs), sp = Math.max(1, hi - lo);
@@ -205,10 +212,10 @@
     const L = bbOf(P[play[play.length - 1]]) || 5, i = LIMITS.indexOf(L), up = LIMITS[i + 1] || null, dn = LIMITS[i - 1] || null;
     const upAt = up ? up * 100 * br.up : null, downAt = L * 100 * br.down;
     const since = (F && F.since) || today(), n = Math.max(2, Math.round((Date.parse(today()) - Date.parse(add(since, -1))) / 864e5) + 1);
-    const curve = rollCurve(R, n), endOf = {}; curve.forEach((x) => { endOf[x.k] = x.v; });
+    const curve = rollCurve(R, n), startOf = rollAt(R);
     const issues = [], days = play.filter((k) => k >= since); let prevL = (play.filter((k) => k < since).map((k) => bbOf(P[k])).pop()) || L, honest = 0;
     days.forEach((k) => {
-      const p = P[k], l = bbOf(p) || L, bi = l * 100, start = endOf[add(k, -1)] != null ? endOf[add(k, -1)] : R.bal;
+      const p = P[k], l = bbOf(p) || L, bi = l * 100, start = startOf(k);
       const ss = (p.sess || []).filter((x) => x.s).slice().sort((a, b) => (a.s < b.s ? -1 : 1));
       const top = Math.max(l, ...ss.map((x) => sessL(x, p)));                                              // найвищий ліміт дня — і окрема сесія-«постріл» теж
       if (top > prevL && start < br.up * top * 100) issues.push({ d: k, k: "early", L: top, bal: start });   // піднявся без 20 БІ нового ліміту

@@ -797,7 +797,7 @@
     return null;
   }
 
-  /* перебірки — аварійний режим дня після зриву (правила — rules.js holdOf) */
+  /* герметизація — аварійний режим дня після зриву (правила — rules.js holdOf) */
   const wallAt = (ts) => { const d = new Date(ts); return { d: keyOf(d), min: d.getHours() * 60 + d.getMinutes() }; };
   const holdOf = (k) => R.holdOf(S, LS.get("ordo.log", []), k, today(), wallAt);
   const PROT = (n) => (n % 10 === 1 && n % 100 !== 11 ? "протокол" : n % 10 > 1 && n % 10 < 5 && !(n % 100 > 11 && n % 100 < 15) ? "протоколи" : "протоколів");
@@ -807,10 +807,10 @@
     const map = `<span class="hd-map" aria-hidden="true">${V.map((v) => `<i class="${o.lost.includes(v.id) ? "is-lost" : ""}"><svg><use href="#i-${v.icon}"/></svg></i>`).join("")}</span>`;
     const pay = `+${o.pay[0]} досвіду · +${o.pay[1]} кредитів`;
     if (k < today()) return o.st !== "won" ? "" : `<div class="dy-hold is-won">${map}<b class="hd-t">Решту втримано</b><span class="hd-s">Після ${nm} корабель дотягнув до півночі: ${pay}</span></div>`;
-    if (o.st === "lost") return `<div class="dy-hold is-dim">${map}<b class="hd-t">Перебірки зачинено</b><span class="hd-s">Сьогодні вже без нагороди. ${left} ${PROT(left)} досі стоять, і їхні серії цілі: доведи їх до півночі.</span></div>`;
+    if (o.st === "lost") return `<div class="dy-hold is-dim">${map}<b class="hd-t">Герметизацію зірвано</b><span class="hd-s">Сьогодні вже без нагороди. ${left} ${PROT(left)} досі стоять, і їхні серії цілі: доведи їх до півночі.</span></div>`;
     const n = new Date(), m = 1440 - n.getHours() * 60 - n.getMinutes(), ok = o.done >= o.need, tm = m >= 60 ? `${Math.floor(m / 60)} год` : `${m} хв`;
-    if (place) return `<button type="button" class="dy-hold is-line" data-hold="1">${map}<span><b class="hd-t">Перебірки зачинено</b><em>${o.need && !ok ? `справи ${o.done}/${o.need}` : "справи закрито"} · до півночі ${tm}</em></span></button>`;
-    return `<div class="dy-hold">${map}<b class="hd-t">Перебірки зачинено</b>
+    if (place) return `<button type="button" class="dy-hold is-line" data-hold="1">${map}<span><b class="hd-t">Герметизація триває</b><em>${o.need && !ok ? `справи ${o.done}/${o.need}` : "справи закрито"} · до півночі ${tm}</em></span></button>`;
+    return `<div class="dy-hold">${map}<b class="hd-t">Герметизація триває</b>
       <span class="hd-s">${nm} пробито, ${left} ${PROT(left)} тримаються. Імпульс уже впав, але решта дня важить: втримай її до півночі.</span>
       <span class="hd-g"><span class="${ok ? "is-ok" : ""}"><i></i>${o.need ? `${o.need} ${o.need === 1 ? "справа" : "справи"} після удару <b>${Math.min(o.done, o.need)}/${o.need}</b>` : "справи вже закрито"}</span><span><i></i>без нового зриву <b>ще ${tm}</b></span></span>
       <span class="hd-p">${pay}</span></div>`;
@@ -932,7 +932,7 @@
       if (!faithful(F, k)) continue;
       for (let i = 1; i <= 7; i++) if (F.all.has(add(k, -i))) { X.e[`rt:${k}`] = { d: k, xp: 3, src: "vow", why: `повернення на курс, доба ${i}` }; break; }
     }
-    for (let k = R.HOLD_FROM; k < t0; k = add(k, 1)) {        // перебірки: решту дня після зриву втримано
+    for (let k = R.HOLD_FROM; k < t0; k = add(k, 1)) {        // герметизація: решту дня після зриву втримано
       const o = F.all.has(k) && holdOf(k); if (o && o.st === "won") X.e[`hl:${k}`] = { d: k, xp: o.pay[0], gold: o.pay[1], src: "vow", why: "решту дня втримано після зриву" };
     }
   }
@@ -1198,7 +1198,7 @@
     { id: "s2close", g: "x", ic: "medal", tier: "gold", n: "Свій на борту", h: "Стосунки з кимось з екіпажу — «близький»", ok: (c) => c.s2close >= 1, xp: 200 },
     { id: "s2leap", g: "x", ic: "bolt", tier: "silver", n: "Квантова заплутаність", h: "Спіймати квантовий стрибок (кредити ×2) від 1 грудня", ok: (c) => c.s2leap >= 1, xp: 80 },
     { id: "s2dawn", g: "x", ic: "medal", tier: "gold", n: "Вахта світанку", h: "5 підйомів до 08:00 за 7 діб", ok: (c) => c.s2dawn >= 5, xp: 200 },
-    { id: "s2hold1", g: "x", ic: "shield", tier: "silver", n: "Перебірки витримали", h: "Після зриву втримати решту дня", ok: (c) => c.s2hold >= 1, xp: 80 },
+    { id: "s2hold1", g: "x", ic: "shield", tier: "silver", n: "Успішна герметизація", h: "Після зриву втримати решту дня", ok: (c) => c.s2hold >= 1, xp: 80 },
     { id: "s2hold7", g: "x", ic: "shield", tier: "gold", n: "Живучість корабля", h: "Сім разів втримати решту дня після зриву", ok: (c) => c.s2hold >= 7, xp: 250 },
     { id: "s2st25", g: "x", ic: "medal", tier: "gold", n: "Марафон Кофі", h: "25 000 кроків за одну добу", ok: (c) => c.s2st25 >= 1, xp: 250 },
     { id: "s2quiet", g: "x", ic: "eye", tier: "gold", n: "Тиша в ефірі", h: "7 діб поспіль стрічки (YouTube + Reddit) не більше 15 хв", ok: (c) => c.s2quiet >= 7, xp: 250 },
@@ -2682,7 +2682,7 @@
       }
     } else if (sh.mode === "xp") {                    // розшифровка: за що нараховано досвід (і кредити) того дня
       const k = sh.k, GD = window.ORDO_GOLD, coin = GD ? GD.coin() : "";
-      const CAT = [["t", "Справи дня"], ["q", "Місії"], ["g", "Цілі"], ["gm", "Цілі"], ["v", "Протоколи"], ["vm", "Віхи протоколів"], ["rt", "Шлях повернення"], ["hl", "Перебірки"], ["pd", "Ідеальний день"], ["gy", "Тіло й дух"], ["st", "Тіло й дух"], ["sl", "Тіло й дух"], ["er", "Тіло й дух"], ["nw", "Тіло й дух"], ["jr", "Тіло й дух"], ["a", "Нагороди"], ["mo", "Слова офіцерів"]];
+      const CAT = [["t", "Справи дня"], ["q", "Місії"], ["g", "Цілі"], ["gm", "Цілі"], ["v", "Протоколи"], ["vm", "Віхи протоколів"], ["rt", "Шлях повернення"], ["hl", "Герметизація"], ["pd", "Ідеальний день"], ["gy", "Тіло й дух"], ["st", "Тіло й дух"], ["sl", "Тіло й дух"], ["er", "Тіло й дух"], ["nw", "Тіло й дух"], ["jr", "Тіло й дух"], ["a", "Нагороди"], ["mo", "Слова офіцерів"]];
       const cat = (id) => (CAT.find(([p]) => id.split(":")[0] === p) || [0, "Інше"])[1];
       const lbl = (id, e) => id.startsWith("v:") ? `${e.why} — чистий день` : id.startsWith("pd:") ? "усі справи дня виконано" : e.why || id;
       const rows = Object.entries(X.e).filter(([, e]) => e.d === k).map(([id, e]) => ({ id, e, c: cat(id), g: GD && GD.goldFor ? GD.goldFor(id) : 0 })).sort((a, b) => b.e.xp - a.e.xp);
@@ -3389,7 +3389,7 @@
       xp7: days14.slice(-7).map((k) => ({ d: k, xp: Object.values(X.e).filter((e) => e.d === k).reduce((a, e) => a + e.xp, 0) })),
       vows: vows.map((v) => ({ id: v.id, name: v.name, streak: A.streak ? A.streak(v) : null, start: (LS.get("ordo.starts", {})[v.id]) || v.start, best: Math.max((LS.get("ordo.best", {})[v.id]) || 0, v.best || 0) || null, win: A.winInfo ? A.winInfo(v) || undefined : undefined })),
       breaches30: LOG.filter((e) => e.k === "breach" && e.d >= since(30)).map((e) => ({ v: e.v, d: e.d, why: e.why || "" })),
-      holds30: [...Array(30)].map((_, i) => add(t0, -i)).map((k) => { const o = holdOf(k); return o && { d: k, st: o.st, hits: o.hits, lost: o.lost }; }).filter(Boolean),      // «перебірки»: дні зі зривом, де він тримав решту
+      holds30: [...Array(30)].map((_, i) => add(t0, -i)).map((k) => { const o = holdOf(k); return o && { d: k, st: o.st, hits: o.hits, lost: o.lost }; }).filter(Boolean),      // «герметизація»: дні зі зривом, де він тримав решту
       calls30: LOG.filter((e) => e.k === "call" && e.d >= since(30)).map((e) => ({ v: e.v, d: e.d, st: e.st })),
       tasks: Object.values(S.tasks).filter((t) => !t.del && (!t.end || t.end >= t0)).map((t) => ({ t: t.t, type: t.type, target: t.target, unit: t.unit, rep: repText(t) || "раз", time: t.time || "", gym: isGym(t), rate14: rate(t),
         auto: srcOf(t) ? SRC[srcOf(t)] + (srcOf(t) === "app" ? ` ${appOf(t).n} ${appOf(t).lim ? "≤" : "≥"} ${appOf(t).min} хв` : "") : null })),

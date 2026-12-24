@@ -2773,7 +2773,7 @@ i.act{font-style:italic;color:var(--ash);font-family:var(--f-serif)}
 .nw-ops__x{flex:0 0 auto;min-width:32px;min-height:32px;padding:0 6px;border-radius:8px;border:1px solid transparent;background:none;color:var(--ash);font:inherit;font-size:12px;cursor:pointer}
 .nw-ops__x.is-arm{border-color:rgba(255,159,138,.6);color:#ff9f8a}
 
-/* --- Перебірки (24.12.2026): решта дня після зриву. Карта — вісім відсіків: пробитий темний із тріщиною, решта світиться --- */
+/* --- Герметизація (24.12.2026): решта дня після зриву. Карта — вісім відсіків: пробитий темний із тріщиною, решта світиться --- */
 .dy-hold{--am:#ffb65c;display:grid;gap:9px;width:100%;margin:12px 0 16px;padding:15px 16px 14px;border-radius:16px;text-align:left;font:inherit;color:var(--bone);
   border:1px solid color-mix(in srgb,var(--am) 45%,transparent);background:linear-gradient(170deg,color-mix(in srgb,var(--am) 13%,transparent),rgba(10,18,38,.55) 62%)}
 .hd-map{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}

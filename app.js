@@ -1286,18 +1286,6 @@ window.ORDO_START = function () {
      Уночі — лише те, про що щойно просив Командора (після сцени старту чи з його меню) */
   /* сцену старту ще не показано — спершу вона: наприкінці Командор сам відкриває цілі (раніше зранку 1.01 цілі року питали до старту) */
   const dueTasks = () => { const DY = window.ORDO_DAY, lift = !entryGo() && DY && DY.liftDue && DY.liftDue(), T = pendingTasks().filter((t) => !(lift && t.t === "entry")); return !lateNight() ? T : entryGo() ? T.filter((t) => t.t === "entry" && (D.ENTRY_EARLY || {})[t.kind + ":" + t.key]) : []; };
-  /* черга чекає, доки екран звільниться: не лягає поверх розмови, аркуша чи брифінгу */
-  let soonT = 0;
-  function queueSoon(ms) {
-    if (!dueTasks().length) return;
-    clearTimeout(soonT);
-    soonT = setTimeout(function go() {
-      if (queueBusy) return;
-      const intro = $("intro");
-      if ((intro && !intro.hasAttribute("hidden")) || overlayOpen() || document.querySelector(".sty-intro")) { soonT = setTimeout(go, 1000); return; }
-      runQueue(dueTasks());
-    }, reduce ? 50 : ms);
-  }
   function updateGoalsDot() { const d = $("goalsDot"); if (d) d.hidden = !pendingTasks().some((t) => t.t === "review"); }
 
   /* ---------------------------------------------------------- типи цілей --
@@ -2132,9 +2120,11 @@ window.ORDO_START = function () {
   /* 24.12.2026: ревю й цілі, що чекають (1 січня — ревю грудня й року), стають у чергу одразу після ритуалу — сцени екіпажу бачать queueBusy і чекають.
      Уже відкриту розмову не перебиваємо: доти ревю стартувало під нею, і виконані цілі відмічались самі, поки пілот їх не бачив */
   function queueSoon(ms) {
-    if (queueBusy || !pendingTasks().length) return;
+    if (queueBusy || !dueTasks().length) return;
     queueBusy = true;
-    const go = () => { if ((window.ORDO_HALL && window.ORDO_HALL.isOpen()) || document.querySelector(".sheet.open, .confirm.open, .sty-intro, .ach-ban")) { setTimeout(go, 600); return; } queueBusy = false; runQueue(pendingTasks()); };
+    const go = () => { const intro = $("intro");
+      if ((intro && !intro.hasAttribute("hidden")) || (window.ORDO_HALL && window.ORDO_HALL.isOpen()) || overlayOpen() || document.querySelector(".sheet.open, .confirm.open, .sty-intro, .ach-ban")) { setTimeout(go, 600); return; }
+      queueBusy = false; runQueue(dueTasks()); };
     setTimeout(go, reduce ? 50 : ms);
   }
   async function runQueue(tasks) {
@@ -2523,7 +2513,7 @@ window.ORDO_START = function () {
       if (dayChanged) { $("intro") && $("intro").setAttribute("hidden", ""); $("board") && $("board").classList.add("reveal"); }
       /* ритуал сьогодні вже був — але цілі чи ревю, що чекають, відкриваються при будь-якому вході */
       const intro = $("intro"), idle = !intro || intro.hasAttribute("hidden");
-      if (idle && !queueBusy) queueSoon(1200);
+      if (idle) queueSoon(1200);
     }
     shownDay = today;
     briefHint();

@@ -2985,3 +2985,25 @@ body[data-place="p1"] .scene i{background-image:url(art/s/bg-p1.webp)}
 body[data-place="p2"] .scene i{background-image:url(art/s/bg-p2.webp)}
 body[data-place="p3"] .scene i{background-image:url(art/s/bg-p3.webp)}
 body[data-place="p4"] .scene i{background-image:url(art/s/bg-p4.webp)}
+
+/* ---------- Журнал: покерний тренажер (24.12.2026, trainer.js) ---------- */
+.tn{margin-bottom:24px}.tn .st-note{margin-top:14px}
+.tn-ch{display:flex;align-items:flex-end;gap:2px;height:72px;margin-top:4px}
+.tn-ch i{flex:1;display:flex;align-items:flex-end;background:rgba(143,208,255,.2);border-radius:2px 2px 0 0;overflow:hidden}
+.tn-ch i.is-0{height:2px;background:var(--edge-soft)}
+.tn-ch u{display:block;width:100%;background:var(--gold)}
+.tn-ax{display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:var(--ash-2)}
+.tn-key{display:flex;align-items:center;gap:5px}
+.tn-key i{width:8px;height:8px;border-radius:2px;background:var(--gold)}.tn-key i.r{margin-left:7px;background:rgba(143,208,255,.2)}
+.tn-l,.tn-w{list-style:none;margin:16px 0 0;padding:0}
+.tn-l li{display:grid;grid-template-columns:1fr auto 52px;column-gap:10px;align-items:baseline;padding:7px 0;font-size:15px;color:var(--bone)}
+.tn-l em,.tn-w em,.tn-pos em{font-style:normal;font-size:12.5px;color:var(--ash-2)}
+.tn-l b{text-align:right;font-family:var(--f-display);font-variant-numeric:tabular-nums}
+.tn-l .gl-bar{grid-column:1/-1;margin-top:5px}
+.tn-l .is-few{grid-template-columns:1fr auto auto}.tn-l .is-few b{font-weight:400;font-size:12.5px;color:var(--ash-2)}
+.tn-pos{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:14px;text-align:center}
+.tn-pos span,.tn-pos b,.tn-pos em{display:block}.tn-pos span{font-size:12px;color:var(--ash)}.tn-pos b{font-family:var(--f-display);font-size:16px;color:var(--bone)}
+.tn-sub{margin-top:18px;font-size:13px;color:var(--ash)}
+.tn-w{margin-top:4px}.tn-w li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:15px;color:var(--bone);border-bottom:1px solid var(--edge-soft)}.tn-w em{flex:none}
+.tn-act{display:flex;gap:10px;margin-top:12px}.tn-act .btn{margin-top:0;padding:12px;font-size:14px}
+.tn-code code{display:block;margin-top:12px;padding:12px;border:1px solid var(--edge);border-radius:10px;font-family:var(--f-mono);font-size:14px;overflow-wrap:anywhere;-webkit-user-select:all;user-select:all;color:var(--gold-2)}

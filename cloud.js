@@ -369,6 +369,11 @@
     if (!active) return false;
     try { const { error } = await sb.functions.invoke(fn, { body: body || {} }); return !error; } catch (e) { return false; }
   }
+  /* функції SQL (з 24.12.2026: trainer_stats, trainer_key, trainer_off); false — помилка чи нема звʼязку */
+  async function rpc(fn, args) {
+    if (!active) return false;
+    try { const { data, error } = await sb.rpc(fn, args || {}); return error ? false : data; } catch (e) { return false; }
+  }
   /* «Швидкі команди»: адреса й токен для подій з iPhone */
   async function ingestKey() {
     if (!active) return null;
@@ -435,7 +440,7 @@
   }
   window.ORDO_CLOUD = {
     backupList, backupRead, backupOpen,
-    artBlob, srvGet, srvSet, srvOn, call, ingestKey, pushSub,
+    artBlob, srvGet, srvSet, srvOn, call, rpc, ingestKey, pushSub,
     init, whenReady, signIn, signUp, signOut, claim, claimStrict, catchUp, onSet, flush: sendDirty, resyncAll, restored: () => put("ordo.k.cloud.push", 1),
     active: () => active, user: () => user && user.email, status: () => ({ status, err: lastErr, pend: pend.size, ts: lastTs, caughtAt }),
     _t: { flatten, unflatten, applyRows }

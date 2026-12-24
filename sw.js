@@ -3,9 +3,9 @@
    тож нова версія приходить одразу після деплою; кеш — запасний для офлайну.
    Версію бампати при кожній зміні (+1 до номера нижче): так телефон дізнається
    про оновлення й тихо перезавантажить додаток. */
-const CACHE = "ordo-v406";
+const CACHE = "ordo-v407";
 const ASSETS = [
-  "./", "./index.html", "./styles.css", "./desk.css", "./rules.js", "./app.js", "./hall.js", "./day.js", "./treasury.js", "./gold.js", "./arm.js", "./boot.js", "./story.js", "./panel.js", "./sb.js", "./cloud.js", "./vault.json",
+  "./", "./index.html", "./styles.css", "./desk.css", "./rules.js", "./app.js", "./hall.js", "./day.js", "./treasury.js", "./gold.js", "./arm.js", "./boot.js", "./story.js", "./panel.js", "./trainer.js", "./sb.js", "./cloud.js", "./vault.json",
   "./manifest.webmanifest", "./art/s/bg-day.webp", "./art/s/bg-night.webp",
   "./art/s/commander.webp", "./art/s/commander-full.webp", "./art/s/doctor.webp", "./art/s/navigator.webp", "./art/s/engineer.webp", "./art/s/alien.webp",
   "./art/s/quartermaster.webp", "./art/s/ai.webp", "./art/s/narrator.webp", "./art/s/letter.webp", "./art/s/hall-day.webp", "./art/s/hall-night.webp",
@@ -26,8 +26,9 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil(
     caches.keys()
+      /* лише свої (ordo-…): кеші спільні на всю адресу cluckh.github.io, тут живе й покерний тренажер (24.12.2026) */
       /* арти (ordo-art) — не частина версії додатку: при оновленні не стираємо, інакше після кожного оновлення все качається заново */
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== "ordo-call" && k !== "ordo-art").map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("ordo-") && k !== CACHE && k !== "ordo-call" && k !== "ordo-art").map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

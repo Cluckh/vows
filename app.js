@@ -1084,7 +1084,7 @@ window.ORDO_START = function () {
     const seg = `<div class="st-seg" role="tablist">
       <button type="button" data-mode="month" class="${statsMode === "month" ? "is-on" : ""}">Місяць</button>
       <button type="button" data-mode="year" class="${statsMode === "year" ? "is-on" : ""}">Рік</button></div>`;
-    box.innerHTML = tzHTML("chronicle") + chronicler() + libLink() + (window.ORDO_DAY ? window.ORDO_DAY.gloryHTML() : "") + seg + (statsMode === "year" ? yearHTML() : monthHTML()) + renderLog() + (window.ORDO_DAY && window.ORDO_DAY.orderArchiveHTML ? window.ORDO_DAY.orderArchiveHTML() : "");
+    box.innerHTML = tzHTML("chronicle") + chronicler() + libLink() + (window.ORDO_DAY ? window.ORDO_DAY.gloryHTML() : "") + (window.ORDO_TRAINER ? window.ORDO_TRAINER.html() : "") + seg + (statsMode === "year" ? yearHTML() : monthHTML()) + renderLog() + (window.ORDO_DAY && window.ORDO_DAY.orderArchiveHTML ? window.ORDO_DAY.orderArchiveHTML() : "");
     on("stPrev", "click", () => { if (statsMode === "year") statsYearOff--; else statsOffset--; renderStats(); FX.buzz("light"); });
     on("stNext", "click", () => {
       if (statsMode === "year") { if (statsYearOff < 0) statsYearOff++; } else if (statsOffset < 0) statsOffset++;
@@ -2540,6 +2540,7 @@ window.ORDO_START = function () {
       { tab: "treasury", box: "#treasuryBody > section", mode: "sec", sub: ":scope > .st-h--sub" },
       { tab: "treasury", box: "#treasuryBody .tr-jar", mode: "sec" },
       { tab: "goals", box: "#goalsBody .sty-arcs", mode: "sec" },
+      { tab: "stats", box: "#statsBody > .tn", mode: "sec" },
       { tab: "stats", box: "#statsBody > .dy-glory", mode: "run", head: ":scope > .st-h" },
       { tab: "stats", box: "#statsBody", mode: "run", head: ":scope > .st-h, :scope > .st-month", stop: "section, .md, .lb-open, .st-seg" },
       { tab: "day", box: "#dayBody section.dy-sec:not(.dy-qsec)", mode: "sec" }      // квести згортаються своєю кнопкою (ordo.k.qOpen)
@@ -2561,6 +2562,7 @@ window.ORDO_START = function () {
       "goals:sty-arcs": (a) => { const t = a.filter((x) => !x.classList.contains("is-done")).length; return t ? `${a.length}, триває ${t}` : String(a.length); },
       "armory:ar-sp": (a) => `${cnt(a, "li")} ${pluralUk(cnt(a, "li"), ["день", "дні", "днів"])}`, "armory:ar-month": (a) => `зали ${txt(q1(a, ".ar-bars b"))}`,
       "armory:ar-table": (a) => `${cnt(a, "li")} ${pluralUk(cnt(a, "li"), ["вправа", "вправи", "вправ"])}`,
+      "stats:tn": (a) => txt(q1(a, ".st-sum b")) && `сьогодні ${txt(q1(a, ".st-sum b"))}`,
       "stats:хроніка місій": (a) => `${txt(q1(a, ".dy-qlog li span")).split(" · ")[0]}`, "stats:записи": (a) => txt(q1(a, ".lg-d")),
       "treasury:нещодавно": (a) => txt(q1(a, "li b")), "treasury:виведено й витрачено": (a) => txt(q1(a, "li b")), "treasury:найбільші витрати": (a) => txt(q1(a, "li b")),
       "treasury:збережено протоколами": (a) => txt(q1(a, ".tr-save__all b")), "treasury:сторожа": (a) => txt(q1(a, "li span")).split(" · ")[0] };

@@ -760,7 +760,16 @@
       /* синк — лише через базу (cloud.js): записи замість цілих знімків, живі підписки; перед стартом — свіже з бази (не довше 6 с). GitHub — лише резервна копія */
       const CL = window.ORDO_CLOUD;
       let r = null;
-      if (CL && navigator.onLine !== false) { r = await Promise.race([CL.init(mergeData).catch(() => ({ active: false })), new Promise((res) => setTimeout(() => res({ active: CL.active() }), 6000))]); cloudOn = !!(r && r.active); }
+      /* 24.12.2026: пристрій, що ще не прийняв даних із бази (новий чи очищений), не стартує за таймером 6 с: зі слабким інтернетом
+         порожній корабель стартував посеред першої звірки й далі стирав у базі щойно прийняте. Чекаємо, скільки треба, і стартуємо начисто */
+      if (CL && !LS.get("ordo.k.cloud.init", 0)) {
+        const slow = setTimeout(() => gate(`<p class="gate__lead">Приймаю твої дані з бази… Зі слабким звʼязком це може тривати довше.</p>`), 2500);
+        r = await CL.init(mergeData).catch(() => ({ active: false }));
+        while (CL.active() && !LS.get("ordo.k.cloud.init", 0)) { await new Promise((ok) => setTimeout(ok, 3000)); await CL.catchUp(); }      // звʼязок обірвався посередині — ще раз
+        clearTimeout(slow); closeGate();
+        if (CL.active()) { location.reload(); return; }
+      }
+      else if (CL) { r = await Promise.race([CL.init(mergeData).catch(() => ({ active: false })), new Promise((res) => setTimeout(() => res({ active: CL.active() }), 6000))]); cloudOn = !!(r && r.active); }
       /* 25.11.2026: модулі (кредити, Спортвідсік, трюм, книжки) читають свій стан ще під час завантаження сторінки — до того, як база
          принесла свіже з іншого пристрою. Тож комп відкривав учорашню контейнер вдруге. Прийшло нове перед стартом — один чистий перезапуск
          (не частіше ніж раз на 30 с, щоб не зациклитись) */

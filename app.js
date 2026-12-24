@@ -377,7 +377,8 @@ window.ORDO_START = function () {
   function plSettle(P) {                        // протокол зірвалась після дати присяги — присяга зламана (і так лишається)
     let ch = false;
     Object.values(P.list).forEach((x) => { if (!x || x.broken || !x.vow) return;
-      const b = LOG.filter((e) => e.k === "breach" && e.v === x.vow && e.d >= (x.from || x.d)).map((e) => e.d).sort()[0];
+      /* зрив того ж дня, але ще до присяги, її не ламає (24.12.2026) */
+      const b = LOG.filter((e) => e.k === "breach" && e.v === x.vow && (e.d > (x.from || x.d) || (e.d === (x.from || x.d) && (e.ts || 0) >= (x.at || 0)))).map((e) => e.d).sort()[0];
       if (b) { x.broken = b; x.auto = 1; x.mt = Date.now(); ch = true; logPush({ k: "pledge", t: x.t, d: b, st: "broken" }); } });
     if (ch) plSave(P);
   }
@@ -1068,7 +1069,7 @@ window.ORDO_START = function () {
       ["Квантовий стрибок", "Флуктуація на користь корабля: 5 % шансу, що кредити за місію чи ідеальну добу подвояться. Талісмани додають шанс."],
       ["Переноси", "Два ручні переноси на тиждень — без наслідків; далі доба, з якої переніс, не буде ідеальною. Галочка «причина не від мене» — перенос не рахується."],
       ["Тривожний протокол", "Червона кнопка на «Добі»: навантаження справ удвічі менше, нагороди дня — половина, доки не виконаєш місію відновлення. Повна доба одразу після — Перезапуск, кредити ×1,5."],
-      ["Вікна (Фільтр, Раціон)", "4 на місяць: доба заморожена — стрік не росте й не згорає. П'яте — зрив. Фільтр — не частіше ніж раз на 7 діб."],
+      ["Вікна (Фільтр, Раціон)", "4 на місяць: доба заморожена — стрік не росте й не згорає. П'яте — зрив. Фільтр — не частіше ніж раз на 7 діб. Раціон з 1 січня 2027 рахує оцінка їжі в доповіді: 80 і вище — нічого, від 80 до 30 — до половини вікна, доба лишається чистою; нижче 30 — від половини до цілого, доба заморожена."],
       ["Місії", "Пропонують офіцери (уранці, за подіями) і Каллі вночі. Рідкісні, легендарні, міфічні, сингулярні. Виконана — кредити, інколи жетон, контейнер чи обладнання."],
       ["Маневр", "Ризикова місія із заставою кредитів: виконав — застава вертається подвоєною; ні — згорає."],
       ["Обладнання", "5 слотів: шолом, скафандр, гаджет, модуль корабля, талісман. Випадає з місій і контейнерів; дає бонуси — більше кредитів, шанс квантового стрибка, перекидання місій тощо. Стріків протоколів не захищає жодне."],
@@ -1256,6 +1257,9 @@ window.ORDO_START = function () {
   const earlyOK = (kind, key) => !!(D.REVIEW_EARLY || {})[kind + ":" + key];
   const periodLabel = (kind, key) => kind === "y" ? `${key} рік` : `${monthName(key)} ${key.slice(0, 4)}`;
 
+  /* до 04:30 ранок ще не настав; entryGo — за останню годину власник сам попросив Командора прокласти цілі */
+  const MORN = 270, lateNight = () => { const n = new Date(); return n.getHours() * 60 + n.getMinutes() < MORN; };
+  const entryGo = () => Date.now() - (LS.get("ordo.k.entryGo", 0) || 0) < 3600e3;
   function pendingTasks() {
     const now = new Date(), Y = String(now.getFullYear()), M = monthKey(now), tasks = [];
     Object.keys(G.m).sort().forEach((k) => {
@@ -1266,16 +1270,32 @@ window.ORDO_START = function () {
       const P = G.y[k];
       if (P.items.length && !P.res && (k < Y || (k === Y && earlyOK("y", k)))) tasks.push({ t: "review", kind: "y", key: k });
     });
-    const py = peek("y", Y);
-    if ((!py || (!py.items.length && !py.skip)) && now.getMonth() < 11) tasks.push({ t: "entry", kind: "y", key: Y });
-    /* 30.11.2026: цілі наступного місяця — раніше строку (вміст ENTRY_EARLY), після «Готовий» Командору; «Ще ні» — спитає знову за 3 год */
-    const go = Date.now() - (LS.get("ordo.k.entryGo", 0) || 0) < 3600e3;
+    const py = peek("y", Y), go = entryGo();
+    /* 24.12.2026: «Ще ні» Командору — тиша до наступного ранку (раніше питав при кожному вході); «Пізніше» не глушить власного прохання (go) */
+    const asked = LS.get("ordo.k.entryAsk", 0) || 0, hush = !go && asked && keyOf(new Date(asked - MORN * 6e4)) === keyOf(new Date(Date.now() - MORN * 6e4));
+    if ((!py || (!py.items.length && (!py.skip || go))) && !hush && now.getMonth() < 11) tasks.push({ t: "entry", kind: "y", key: Y });
+    /* 30.11.2026: цілі наступного місяця — раніше строку (вміст ENTRY_EARLY), після «Готовий» Командору */
     Object.keys(D.ENTRY_EARLY || {}).forEach((ek) => { const [kd, k] = ek.split(":"); if ((kd !== "m" && kd !== "y") || k <= (kd === "m" ? M : Y)) return; const P = peek(kd, k);
       if ((!P || !P.items.length) && go) tasks.push({ t: "entry", kind: kd, key: k }); });          // 31.12.2026: цілі 2027 — після сцени старту (y:2027)     // власник сам попросив Командора — навіть якщо колись натиснув «Пізніше»
     const pm = peek("m", M);
     const manualM = !!(D.ENTRY_EARLY || {})["m:" + M];     // цілі цього місяця — лише коли власник покличе Командора («Визначити цілі»)
     if ((!pm || (!pm.items.length && (!pm.skip || (manualM && go)))) && now.getDate() <= 20 && (!manualM || go) && !tasks.some((x) => x.t === "entry" && x.key === M)) tasks.push({ t: "entry", kind: "m", key: M });
     return tasks;
+  }
+  /* 24.12.2026: ревю й нові цілі відкриваються зранку, як і обіцяно («зранку 1-го»), а не о 00:30, коли віддаєш доповідь за останній день.
+     Уночі — лише те, про що щойно просив Командора (після сцени старту чи з його меню) */
+  const dueTasks = () => { const T = pendingTasks(); return !lateNight() ? T : entryGo() ? T.filter((t) => t.t === "entry" && (D.ENTRY_EARLY || {})[t.kind + ":" + t.key]) : []; };
+  /* черга чекає, доки екран звільниться: не лягає поверх розмови, аркуша чи брифінгу */
+  let soonT = 0;
+  function queueSoon(ms) {
+    if (!dueTasks().length) return;
+    clearTimeout(soonT);
+    soonT = setTimeout(function go() {
+      if (queueBusy) return;
+      const intro = $("intro");
+      if ((intro && !intro.hasAttribute("hidden")) || overlayOpen() || document.querySelector(".sty-intro")) { soonT = setTimeout(go, 1000); return; }
+      runQueue(dueTasks());
+    }, reduce ? 50 : ms);
   }
   function updateGoalsDot() { const d = $("goalsDot"); if (d) d.hidden = !pendingTasks().some((t) => t.t === "review"); }
 
@@ -1346,6 +1366,13 @@ window.ORDO_START = function () {
     }
     const n = parseNum(s);
     return n ? { type: "count", target: n } : { type: "once" };
+  }
+  /* 1.12.2026: «0 зривів у грудні» — це лічильник «дні всіх протоколів» на всі дні періоду (вікна — не зрив), а не стрік ≥ N (вікно заморожує день).
+     24.12.2026: спільне для аркуша цілі й обряду 1-го числа (там ставала «разовою» і сама не рахувалась) */
+  function zeroGuess(t, kind, key) {
+    if (!/(^|[^0-9])(0|нуль|без|жодного)\s*зрив/i.test(t || "")) return null;
+    const all = kind === "y" ? (+key % 4 ? 365 : 366) : daysIn(key), n = t.match(/(\d{1,3})\s*(?:дн|ден|діб|доб)/i);     // «25 днів без зривів» — рівно 25
+    return { type: "count", target: n && +n[1] > 0 ? Math.min(all, +n[1]) : all, src: "allvows" };
   }
   function complete(it, key) {
     if (it.lost) return false;                                   // провалена достроково — лишається невиконаною до ревю
@@ -1480,7 +1507,8 @@ window.ORDO_START = function () {
   }
 
   /* ---------------------------------------------------- конструктор цілі --- */
-  function composer(root) {
+  function composer(root, kind, key) {
+    const guess1 = (t) => zeroGuess(t, kind, key) || guess(t || "");
     let type = "once", touched = false, op = ">=", vsel = null;
     root.innerHTML = `
       <textarea class="cmp__t" rows="2" maxlength="140" enterkeyhint="next" placeholder="Одна ціль — коротко і вимірно"></textarea>
@@ -1492,7 +1520,7 @@ window.ORDO_START = function () {
     function drawFields(fill) {
       root.querySelectorAll("[data-ty]").forEach((b) => b.classList.toggle("is-on", b.dataset.ty === type));
       hint.textContent = GT[type].hint;
-      const g = guess(ta.value || "");
+      const g = guess1(ta.value);
       if (type === "count") fl.innerHTML = `<label class="cmp__f">Ціль<input type="text" inputmode="decimal" data-f="target" placeholder="напр. 40000"></label>`;
       else if (type === "vows") fl.innerHTML = `${vowChips(vsel, "data-cv")}<label class="cmp__f">Стрік ≥<input type="text" inputmode="numeric" data-f="target" placeholder="напр. 20"></label>`;
       else if (type === "measure") fl.innerHTML = `<div class="cmp__ops">${Object.keys(OPS).map((o) => `<button type="button" data-op="${o}" class="${o === op ? "is-on" : ""}">${OPS[o]} ${OPW[o]}</button>`).join("")}</div>
@@ -1510,10 +1538,10 @@ window.ORDO_START = function () {
       fl.querySelectorAll("[data-pt]").forEach((el) => { parts[+el.dataset.pt].t = el.value; });
       fl.querySelectorAll("[data-pn]").forEach((el) => { parts[+el.dataset.pn].target = numIn(el.value); });
     }
-    ta.addEventListener("input", () => { if (touched) return; const g = guess(ta.value); type = g.type; if (g.op) op = g.op; drawFields(true); });
+    ta.addEventListener("input", () => { if (touched) return; const g = guess1(ta.value); type = g.type; if (g.op) op = g.op; drawFields(true); });
     root.addEventListener("click", (e) => {
       const b = e.target.closest("[data-ty]");
-      if (b) { type = b.dataset.ty; touched = true; const g = guess(ta.value); if (g.op) op = g.op; drawFields(true); FX.buzz("light"); return; }
+      if (b) { type = b.dataset.ty; touched = true; const g = guess1(ta.value); if (g.op) op = g.op; drawFields(true); FX.buzz("light"); return; }
       const cv = e.target.closest("[data-cv]");
       if (cv) {
         const r = toggleVow(vsel, cv.dataset.cv); if (r === false) { FX.buzz("medium"); return; }
@@ -1538,7 +1566,7 @@ window.ORDO_START = function () {
           if (!(tv > 0)) { if (tf) { tf.focus(); tf.classList.add("is-bad"); } return null; }
           it.target = tv;
         }
-        if (type === "count") { it.cur = 0; it.hist = []; }
+        if (type === "count") { const zg = zeroGuess(t, kind, key); if (zg) it.src = zg.src; it.cur = 0; it.hist = []; }
         if (type === "measure") { it.op = op; it.hist = []; }
         if (type === "vows" && vsel) it.vows = vsel.slice();
         if (type === "stages") {
@@ -1639,6 +1667,8 @@ window.ORDO_START = function () {
     const nd = new Date(now.getFullYear(), now.getMonth() + 1, 1), N = monthKey(nd), pn = peek("m", N), pmC = peek("m", M);
     const showN = !!((D.ENTRY_EARLY || {})["m:" + N] || (pn && pn.items.length));
     let h = seneschal() + (showN && pmC && pmC.res ? section("m", N) + section("m", M) : section("m", M) + (showN ? section("m", N) : "")) + section("y", Y);
+    /* 24.12.2026: цілі року, прокладені наперед (31 грудня після старту), видно й можна правити одразу, а не лише з 1 січня */
+    const NY = String(+Y + 1), pyN = peek("y", NY); if (pyN && pyN.items.length) h += section("y", NY);
     pend.filter((t) => t.t === "review" && !(t.kind === "m" && t.key === M) && !(t.kind === "y" && t.key === Y)).forEach((t) => { h += section(t.kind, t.key); });
 
     const earned = Object.keys(G.m).sort().filter((k) => G.m[k].res && G.m[k].items.length);
@@ -1666,7 +1696,7 @@ window.ORDO_START = function () {
     const fh = e.target.closest(".gl-fold-h"), fb = fh && fh.closest("[data-fold]");
     if (fb) { const F = LS.get("ordo.k.glFold", {}) || {}, sh = !fb.classList.contains("is-shut"); F[fb.dataset.fold] = sh; LS.set("ordo.k.glFold", F); fb.classList.toggle("is-shut", sh); FX.buzz("light"); return; }
     const cm = e.target.closest("[data-cmd]");
-    if (cm) { LS.set("ordo.k.entryGo", Date.now()); LS.del("ordo.k.entryAsk"); const t = pendingTasks().filter((x) => x.t === "entry"); if (t.length) runQueue(t); return; }
+    if (cm) { LS.set("ordo.k.entryGo", Date.now()); LS.del("ordo.k.entryAsk"); const t = pendingTasks().filter((x) => x.t === "entry" && `${x.kind}|${x.key}` === cm.dataset.cmd); if (t.length) runQueue(t); return; }
     const dn = e.target.closest("[data-done]");
     if (dn) {
       const [kind, key, id] = dn.dataset.done.split("|"), P = peek(kind, key), it = P && P.items.find((i) => i.id === id);
@@ -1910,8 +1940,7 @@ window.ORDO_START = function () {
         /* «дочитати до 400 сторінки» — це не 400 сторінок, а скільки лишилось від поточної сторінки книжки */
         const pm = (d.t || "").match(/до\s*(?:с(?:тор)?\.?\s*)?(\d{2,5})(?:\s*-?\s*(?:ї|ої|й|ой))?\s*(?:сторін|стор\.|с\.)/i), bn = pm && window.ORDO_DAY && window.ORDO_DAY.bookNow ? window.ORDO_DAY.bookNow() : null;
         if (pm && bn && +pm[1] > bn.page) { g.type = "count"; g.target = +pm[1] - bn.page; keep.src = "pages"; }
-        /* 1.12.2026: «0 зривів у грудні» — це лічильник «дні всіх протоколів» на всі дні періоду (вікна — не зрив), а не стрік ≥ N (вікно заморожує день) */
-        if (/(^|[^0-9])(0|нуль|без|жодного)\s*зрив/i.test(d.t || "")) { g.type = "count"; g.target = gs.kind === "y" ? (+gs.key % 4 ? 365 : 366) : daysIn(gs.key); keep.src = "allvows"; }
+        const zg = zeroGuess(d.t, gs.kind, gs.key); if (zg) { Object.assign(g, zg); keep.src = zg.src; }
         if (g.type !== tyOf(d) || ((g.type === "count" || g.type === "measure" || g.type === "vows") && g.target && g.target !== d.target)) { Object.keys(d).forEach((k) => delete d[k]); Object.assign(d, keep, blankFor(g.type, keep.t, null)); if (g.target && g.type === "count") d.target = g.target; } }
       renderGoalSheet();
     }, 450);
@@ -1949,10 +1978,10 @@ window.ORDO_START = function () {
       const ti = $("enTitle"); if (ti) ti.textContent = kind === "y" ? `Цілі на ${key} рік` : `Цілі на ${monthName(key)}`;
       const le = $("enLead"); if (le) le.textContent = kind === "y"
         ? (key === "2026" ? "До кінця 2026. По одній; тип підкажу з тексту. 31 грудня ти чесно відмітиш кожну, і рік отримає звання."
-                          : "На весь рік. Тап по доданій — рідкість (і сингулярна), дані, привʼязка. По одній; тип підкажу з тексту. 31 грудня ти чесно відмітиш кожну, і рік отримає звання.")
-        : `Весь ${monthName(key)}. По одній; тип підкажу з тексту. Тап по доданій — рідкість, дані, привʼязка. Останнього числа — ревю й медаль.`;
+                          : "На весь рік. Тап по доданій — рідкість (і сингулярна), дані, привʼязка. По одній; тип підкажу з тексту. Зранку 1 січня ти чесно відмітиш кожну, і рік отримає звання.")
+        : `Весь ${monthName(key)}. По одній; тип підкажу з тексту. Тап по доданій — рідкість, дані, привʼязка. Зранку 1-го, коли місяць мине, — ревю й медаль.`;
       const list = $("enList"), done = $("enDone"), cmpBox = $("enComposer");
-      const cmp = composer(cmpBox);
+      const cmp = composer(cmpBox, kind, key);
       const draw = (anim) => {
         if (list) list.innerHTML = P.items.map((it, i) => `<li class="en-it rar-${it.rar || "rare"}${anim && i === P.items.length - 1 ? " is-new" : ""}" data-eid="${it.id}" role="button"><div><span>${esc(it.t)}</span><em>${RARN[it.rar || "rare"]} · ${GT[tyOf(it)].name}${tyOf(it) === "count" || tyOf(it) === "vows" ? ` · ${fmtN(it.target)}` : tyOf(it) === "measure" ? ` · ${OPS[it.op]} ${fmtN(it.target)}` : tyOf(it) === "stages" ? ` · ${it.parts.length} ${pluralUk(it.parts.length, ["частина", "частини", "частин"])}` : ""}</em></div></li>`).join("");
         if (done) done.hidden = !P.items.length;
@@ -1984,7 +2013,7 @@ window.ORDO_START = function () {
   }
   function reviewTask(kind, key) {
     return new Promise(async (resolve) => {
-      const P = per(kind, key), res = {};
+      const P = per(kind, key), res = {}, fin = [];
       settleAll();
       const k = $("rvKicker"); if (k) k.textContent = kind === "y" ? `Ревю року · ${key}` : `Ревю · ${monthName(key)}`;
       const card = $("rvCard"), txt = $("rvText"), stamp = $("rvStamp"), cnt = $("rvCount"), yes = $("rvYes"), no = $("rvNo"), ex = $("rvExtra");
@@ -2048,7 +2077,7 @@ window.ORDO_START = function () {
         if (mInput) { const v = numIn(mInput.value); const lv = lastVal(it); if (v != null && (!lv || lv.v !== v)) { it.hist = it.hist || []; it.hist.push({ d: todayKey(), v }); } }
         [yes, no].forEach((b) => { if (b) { b.disabled = true; b.classList.remove("is-suggest"); } });
         res[it.id] = ok;
-        if (ok && !it.done) { it.done = todayKey(); logPush({ k: "goal", gid: it.id, kind, key, t: it.t, d: it.done }); }
+        if (ok) fin.push(it);
         if (stamp) { stamp.textContent = ok ? "Виконано" : "Ні"; stamp.className = "rv__stamp " + (ok ? "is-yes" : "is-no"); }
         testify(it, ok ? "yes" : "no");
         FX.play(ok ? "yes" : "no", true); FX.buzz(ok ? "medium" : "light");
@@ -2056,6 +2085,8 @@ window.ORDO_START = function () {
         if (card) { card.classList.remove("in"); card.classList.add("out"); }
         await wait(800);
       }
+      /* 24.12.2026: «Виконав» записується разом із підсумком: доки ревю триває, свіжі кроки чи роздачі перераховують цілі (settle) і стирали позначку — разом із нагородою */
+      fin.forEach((it) => { if (!it.done) { it.done = todayKey(); logPush({ k: "goal", gid: it.id, kind, key, t: it.t, d: it.done }); } });
       P.res = res; P.at = todayKey(); saveG();
       await resultScene(kind, key);
       resolve();
@@ -2159,7 +2190,7 @@ window.ORDO_START = function () {
     document.body.classList.remove("in-rite");
     countUp();
     setTimeout(verToast, reduce ? 50 : 1400);
-    if (afterRitual) { afterRitual = false; const tasks = pendingTasks(); if (tasks.length) setTimeout(() => runQueue(tasks), reduce ? 50 : 1800); }
+    if (afterRitual) { afterRitual = false; queueSoon(1800); }
   }
   function runIntro() {
     introDone = false; sealWait = null; clearTimers(); afterRitual = true;
@@ -2472,19 +2503,18 @@ window.ORDO_START = function () {
     LS.set("ordo.lastIntro", today);
     if (mine) { runIntro(); return; }
     $("intro") && $("intro").setAttribute("hidden", ""); $("board") && $("board").classList.add("reveal");
-    const tasks = pendingTasks(); if (tasks.length && !queueBusy) setTimeout(() => { if (!queueBusy) runQueue(tasks); }, reduce ? 50 : 1200);
+    queueSoon(1200);
   }
   function sync() {
     const today = todayKey(), dayChanged = shownDay !== today;
     if (dayChanged) { STARTS = loadStarts(); settleAll(); renderBoard(); updateGoalsDot(); if (TAB === "stats") renderStats(); if (TAB === "goals") renderGoals(); }
-    const nw = new Date(), lateNight = nw.getHours() * 60 + nw.getMinutes() < 270;     // до 04:30 ранок ще не настав — вступ почекає (уночі приходить нічна варта)
-    if (LS.get("ordo.lastIntro", "") !== today && !lateNight) introGate(today);
+    if (LS.get("ordo.lastIntro", "") !== today && !lateNight()) introGate(today);     // до 04:30 вступ почекає (уночі приходить нічна варта)
     else if (introWaiting) { /* ще питаємо базу, чи ритуал уже був на іншому пристрої */ }
     else {
       if (dayChanged) { $("intro") && $("intro").setAttribute("hidden", ""); $("board") && $("board").classList.add("reveal"); }
       /* ритуал сьогодні вже був — але цілі чи ревю, що чекають, відкриваються при будь-якому вході */
       const intro = $("intro"), idle = !intro || intro.hasAttribute("hidden");
-      if (idle && !queueBusy) { const tasks = pendingTasks(); if (tasks.length) setTimeout(() => { if (!queueBusy) runQueue(tasks); }, reduce ? 50 : 1200); }
+      if (idle && !queueBusy) queueSoon(1200);
     }
     shownDay = today;
     briefHint();
@@ -2614,7 +2644,8 @@ window.ORDO_START = function () {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") resume(); });
   window.addEventListener("pageshow", (e) => { if (e.persisted) resume(); });
   /* вікно на компі лежало під іншими, і браузер вважав його видимим — новий день помічаємо, коли повертаєшся у вікно */
-  window.addEventListener("focus", () => { if (shownDay !== todayKey()) resume(); });
+  /* 24.12.2026: вікно було видиме через північ (день уже перемальовано) чи відкрите вночі — зранку, повернувшись у нього, теж починаємо з брифінгу */
+  window.addEventListener("focus", () => { if (shownDay !== todayKey() || (LS.get("ordo.lastIntro", "") !== todayKey() && !lateNight() && !introWaiting && !overlayOpen())) resume(); });
   /* 18.12: застосунок на екрані через північ (31.12 → 1.01) — новий день підхоплюємо щохвилини, а не лише при поверненні у вікно.
      Не посеред відкритої розмови чи аркуша — тоді за хвилину */
   setInterval(() => { if (document.hidden || shownDay === todayKey() || (window.ORDO_HALL && window.ORDO_HALL.isOpen && window.ORDO_HALL.isOpen()) || document.querySelector(".sheet.open, .confirm.open, .rite.open")) return;

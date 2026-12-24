@@ -170,10 +170,13 @@
     /* День: цілі — новіша правка; відмітки — новіша за часом; квести — новіший стан; досвід і нагороди — обʼєднання */
     if (L["ordo.day"] || R["ordo.day"]) {
       const a = P(L, "ordo.day", {}), b = P(R, "ordo.day", {}), tasks = Object.assign({}, b.tasks, a.tasks), log = {};
+      /* 24.12.2026: опівнічне автоперенесення робить і пристрій, що проспав вечірні відмітки: справжня відмітка сильніша за нього, хоч і раніша */
+      const auto = (x) => x.st === "moved" && x.auto, real = (x, y) => auto(y) && !auto(x) && (!!x.st || (x.cur || 0) > (y.cur || 0));
+      const newerRec = (x, y) => (real(x, y) ? true : real(y, x) ? false : (x.at || 0) > (y.at || 0));
       Object.keys(b.tasks || {}).forEach((id) => { const x = (a.tasks || {})[id], y = b.tasks[id]; if (x && (y.mt || 0) > (x.mt || 0)) tasks[id] = y; });
       new Set(Object.keys(a.log || {}).concat(Object.keys(b.log || {}))).forEach((k) => {
         const A2 = (a.log || {})[k] || {}, B2 = (b.log || {})[k] || {}; log[k] = Object.assign({}, B2, A2);
-        Object.keys(B2).forEach((id) => { if (A2[id] && (B2[id].at || 0) > (A2[id].at || 0)) log[k][id] = B2[id]; });
+        Object.keys(B2).forEach((id) => { if (A2[id] && newerRec(B2[id], A2[id])) log[k][id] = B2[id]; });
       });
       const wake = Object.assign({}, b.wake, a.wake); Object.keys(b.wake || {}).forEach((k) => { if (a.wake && a.wake[k] && b.wake[k] < a.wake[k]) wake[k] = b.wake[k]; });   // підйом — найраніше відкриття
       const journal = Object.assign({}, b.journal, a.journal); Object.keys(b.journal || {}).forEach((k) => { if (a.journal && a.journal[k] && (b.journal[k].at || 0) > (a.journal[k].at || 0)) journal[k] = b.journal[k]; });
@@ -555,6 +558,7 @@
     const cloud = !CL ? "" : CL.active()
       ? `<div class="vt-cloud"><p class="vt-lead"><b>База:</b> увімкнено · ${esc(CL.user() || "")}</p><div class="vt-row"><span class="vt-st ${cs.status === "err" ? "is-err" : "is-ok"}">${cs.status === "err" ? "помилка: " + esc(cs.err || "") : cs.status === "saving" ? "записую…" : cs.pend ? `чекає відправки: ${cs.pend}` : "усе синхронізовано"}</span></div>
           <button class="btn btn--ghost" type="button" data-vt="cloudout">Вийти з бази на цьому пристрої</button></div>`
+      : CL.linked && CL.linked() ? `<div class="vt-cloud"><p class="vt-lead"><b>База:</b> нема звʼязку. Усе, що робиш, збережено тут і поїде в базу, щойно зʼявиться інтернет.</p><div class="vt-row"><span class="vt-st is-err">чекає відправки: ${cs.pend}</span></div></div>`
       : `<div class="vt-cloud"><p class="vt-lead"><b>База корабля</b> — миттєвий синк телефона й компа без дублів. Увійди на кожному пристрої один раз.</p>
           <form id="vtForm" onsubmit="return false" style="display:contents">
           <input class="dy-in" id="vtMail" name="email" type="email" autocomplete="username" autocapitalize="off" placeholder="пошта">
@@ -778,13 +782,15 @@
       /* 25.11.2026: модулі (кредити, Спортвідсік, трюм, книжки) читають свій стан ще під час завантаження сторінки — до того, як база
          принесла свіже з іншого пристрою. Тож комп відкривав учорашню контейнер вдруге. Прийшло нове перед стартом — один чистий перезапуск
          (не частіше ніж раз на 30 с, щоб не зациклитись) */
-      if (cloudOn && CL.active() && r && r.changed && r.changed.length) {
-        let last = 0; try { last = +sessionStorage.getItem("ordo.bootReload") || 0; } catch (e) {}
-        if (Date.now() - last > 30e3) { try { sessionStorage.setItem("ordo.bootReload", String(Date.now())); } catch (e) {} location.reload(); return; }
+      const late = !!(cloudOn && CL.active() && r && r.changed && r.changed.length); let last = 0;
+      if (late) {
+        try { last = +sessionStorage.getItem("ordo.bootReload") || 0; } catch (e) {}
+        if (Math.abs(Date.now() - last) > 30e3) { try { sessionStorage.setItem("ordo.bootReload", String(Date.now())); } catch (e) {} location.reload(); return; }
       }
       if (CL && !CL.active() && !LS.get("ordo.k.cloud.init", 0) && !LS.get("ordo.k.localOnly", 0)) { cloudGate(data); return; }
+      if (late) { reloadPending = true; guardWrites(); setTimeout(reloadWhenCalm, 30e3); }      // щойно перезапускались, а прийшло ще: модулі мають старе — їхні записи зливаємо, перезапуск трохи згодом
       start(data); setTimeout(() => syncNow("now"), 20e3);      // резервна копія — у фоні, коли корабель уже відкритий
-      if (!(CL && CL.active()) && LS.get("ordo.k.cloudAsk", "") !== day()) setTimeout(() => { LS.set("ordo.k.cloudAsk", day()); openVault(); }, 2600);   // ще не увійшов у базу — раз на день нагадати
+      if (!(CL && (CL.active() || (CL.linked && CL.linked()))) && LS.get("ordo.k.cloudAsk", "") !== day()) setTimeout(() => { LS.set("ordo.k.cloudAsk", day()); openVault(); }, 2600);   // ще не увійшов у базу — раз на день нагадати
       return;
     }
     stepToken(vault);

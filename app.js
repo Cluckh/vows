@@ -1367,6 +1367,13 @@ window.ORDO_START = function () {
     const n = parseNum(s);
     return n ? { type: "count", target: n } : { type: "once" };
   }
+  /* 1.12.2026: «0 зривів у грудні» — це лічильник «дні всіх протоколів» на всі дні періоду (вікна — не зрив), а не стрік ≥ N (вікно заморожує день).
+     24.12.2026: спільне для аркуша цілі й обряду 1-го числа (там ставала «разовою» і сама не рахувалась) */
+  function zeroGuess(t, kind, key) {
+    if (!/(^|[^0-9])(0|нуль|без|жодного)\s*зрив/i.test(t || "")) return null;
+    const all = kind === "y" ? (+key % 4 ? 365 : 366) : daysIn(key), n = t.match(/(\d{1,3})\s*(?:дн|ден|діб|доб)/i);     // «25 днів без зривів» — рівно 25
+    return { type: "count", target: n && +n[1] > 0 ? Math.min(all, +n[1]) : all, src: "allvows" };
+  }
   function complete(it, key) {
     if (it.lost) return false;                                   // провалена достроково — лишається невиконаною до ревю
     const t = tyOf(it);
@@ -1500,7 +1507,8 @@ window.ORDO_START = function () {
   }
 
   /* ---------------------------------------------------- конструктор цілі --- */
-  function composer(root) {
+  function composer(root, kind, key) {
+    const guess1 = (t) => zeroGuess(t, kind, key) || guess(t || "");
     let type = "once", touched = false, op = ">=", vsel = null;
     root.innerHTML = `
       <textarea class="cmp__t" rows="2" maxlength="140" enterkeyhint="next" placeholder="Одна ціль — коротко і вимірно"></textarea>
@@ -1512,7 +1520,7 @@ window.ORDO_START = function () {
     function drawFields(fill) {
       root.querySelectorAll("[data-ty]").forEach((b) => b.classList.toggle("is-on", b.dataset.ty === type));
       hint.textContent = GT[type].hint;
-      const g = guess(ta.value || "");
+      const g = guess1(ta.value);
       if (type === "count") fl.innerHTML = `<label class="cmp__f">Ціль<input type="text" inputmode="decimal" data-f="target" placeholder="напр. 40000"></label>`;
       else if (type === "vows") fl.innerHTML = `${vowChips(vsel, "data-cv")}<label class="cmp__f">Стрік ≥<input type="text" inputmode="numeric" data-f="target" placeholder="напр. 20"></label>`;
       else if (type === "measure") fl.innerHTML = `<div class="cmp__ops">${Object.keys(OPS).map((o) => `<button type="button" data-op="${o}" class="${o === op ? "is-on" : ""}">${OPS[o]} ${OPW[o]}</button>`).join("")}</div>
@@ -1530,10 +1538,10 @@ window.ORDO_START = function () {
       fl.querySelectorAll("[data-pt]").forEach((el) => { parts[+el.dataset.pt].t = el.value; });
       fl.querySelectorAll("[data-pn]").forEach((el) => { parts[+el.dataset.pn].target = numIn(el.value); });
     }
-    ta.addEventListener("input", () => { if (touched) return; const g = guess(ta.value); type = g.type; if (g.op) op = g.op; drawFields(true); });
+    ta.addEventListener("input", () => { if (touched) return; const g = guess1(ta.value); type = g.type; if (g.op) op = g.op; drawFields(true); });
     root.addEventListener("click", (e) => {
       const b = e.target.closest("[data-ty]");
-      if (b) { type = b.dataset.ty; touched = true; const g = guess(ta.value); if (g.op) op = g.op; drawFields(true); FX.buzz("light"); return; }
+      if (b) { type = b.dataset.ty; touched = true; const g = guess1(ta.value); if (g.op) op = g.op; drawFields(true); FX.buzz("light"); return; }
       const cv = e.target.closest("[data-cv]");
       if (cv) {
         const r = toggleVow(vsel, cv.dataset.cv); if (r === false) { FX.buzz("medium"); return; }
@@ -1558,7 +1566,7 @@ window.ORDO_START = function () {
           if (!(tv > 0)) { if (tf) { tf.focus(); tf.classList.add("is-bad"); } return null; }
           it.target = tv;
         }
-        if (type === "count") { it.cur = 0; it.hist = []; }
+        if (type === "count") { const zg = zeroGuess(t, kind, key); if (zg) it.src = zg.src; it.cur = 0; it.hist = []; }
         if (type === "measure") { it.op = op; it.hist = []; }
         if (type === "vows" && vsel) it.vows = vsel.slice();
         if (type === "stages") {
@@ -1659,6 +1667,8 @@ window.ORDO_START = function () {
     const nd = new Date(now.getFullYear(), now.getMonth() + 1, 1), N = monthKey(nd), pn = peek("m", N), pmC = peek("m", M);
     const showN = !!((D.ENTRY_EARLY || {})["m:" + N] || (pn && pn.items.length));
     let h = seneschal() + (showN && pmC && pmC.res ? section("m", N) + section("m", M) : section("m", M) + (showN ? section("m", N) : "")) + section("y", Y);
+    /* 24.12.2026: цілі року, прокладені наперед (31 грудня після старту), видно й можна правити одразу, а не лише з 1 січня */
+    const NY = String(+Y + 1), pyN = peek("y", NY); if (pyN && pyN.items.length) h += section("y", NY);
     pend.filter((t) => t.t === "review" && !(t.kind === "m" && t.key === M) && !(t.kind === "y" && t.key === Y)).forEach((t) => { h += section(t.kind, t.key); });
 
     const earned = Object.keys(G.m).sort().filter((k) => G.m[k].res && G.m[k].items.length);
@@ -1930,8 +1940,7 @@ window.ORDO_START = function () {
         /* «дочитати до 400 сторінки» — це не 400 сторінок, а скільки лишилось від поточної сторінки книжки */
         const pm = (d.t || "").match(/до\s*(?:с(?:тор)?\.?\s*)?(\d{2,5})(?:\s*-?\s*(?:ї|ої|й|ой))?\s*(?:сторін|стор\.|с\.)/i), bn = pm && window.ORDO_DAY && window.ORDO_DAY.bookNow ? window.ORDO_DAY.bookNow() : null;
         if (pm && bn && +pm[1] > bn.page) { g.type = "count"; g.target = +pm[1] - bn.page; keep.src = "pages"; }
-        /* 1.12.2026: «0 зривів у грудні» — це лічильник «дні всіх протоколів» на всі дні періоду (вікна — не зрив), а не стрік ≥ N (вікно заморожує день) */
-        if (/(^|[^0-9])(0|нуль|без|жодного)\s*зрив/i.test(d.t || "")) { g.type = "count"; g.target = gs.kind === "y" ? (+gs.key % 4 ? 365 : 366) : daysIn(gs.key); keep.src = "allvows"; }
+        const zg = zeroGuess(d.t, gs.kind, gs.key); if (zg) { Object.assign(g, zg); keep.src = zg.src; }
         if (g.type !== tyOf(d) || ((g.type === "count" || g.type === "measure" || g.type === "vows") && g.target && g.target !== d.target)) { Object.keys(d).forEach((k) => delete d[k]); Object.assign(d, keep, blankFor(g.type, keep.t, null)); if (g.target && g.type === "count") d.target = g.target; } }
       renderGoalSheet();
     }, 450);
@@ -1969,10 +1978,10 @@ window.ORDO_START = function () {
       const ti = $("enTitle"); if (ti) ti.textContent = kind === "y" ? `Цілі на ${key} рік` : `Цілі на ${monthName(key)}`;
       const le = $("enLead"); if (le) le.textContent = kind === "y"
         ? (key === "2026" ? "До кінця 2026. По одній; тип підкажу з тексту. 31 грудня ти чесно відмітиш кожну, і рік отримає звання."
-                          : "На весь рік. Тап по доданій — рідкість (і сингулярна), дані, привʼязка. По одній; тип підкажу з тексту. 31 грудня ти чесно відмітиш кожну, і рік отримає звання.")
-        : `Весь ${monthName(key)}. По одній; тип підкажу з тексту. Тап по доданій — рідкість, дані, привʼязка. Останнього числа — ревю й медаль.`;
+                          : "На весь рік. Тап по доданій — рідкість (і сингулярна), дані, привʼязка. По одній; тип підкажу з тексту. Зранку 1 січня ти чесно відмітиш кожну, і рік отримає звання.")
+        : `Весь ${monthName(key)}. По одній; тип підкажу з тексту. Тап по доданій — рідкість, дані, привʼязка. Зранку 1-го, коли місяць мине, — ревю й медаль.`;
       const list = $("enList"), done = $("enDone"), cmpBox = $("enComposer");
-      const cmp = composer(cmpBox);
+      const cmp = composer(cmpBox, kind, key);
       const draw = (anim) => {
         if (list) list.innerHTML = P.items.map((it, i) => `<li class="en-it rar-${it.rar || "rare"}${anim && i === P.items.length - 1 ? " is-new" : ""}" data-eid="${it.id}" role="button"><div><span>${esc(it.t)}</span><em>${RARN[it.rar || "rare"]} · ${GT[tyOf(it)].name}${tyOf(it) === "count" || tyOf(it) === "vows" ? ` · ${fmtN(it.target)}` : tyOf(it) === "measure" ? ` · ${OPS[it.op]} ${fmtN(it.target)}` : tyOf(it) === "stages" ? ` · ${it.parts.length} ${pluralUk(it.parts.length, ["частина", "частини", "частин"])}` : ""}</em></div></li>`).join("");
         if (done) done.hidden = !P.items.length;

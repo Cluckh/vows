@@ -13,6 +13,7 @@
     set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const fmtN = (n) => Math.round(n).toLocaleString("uk-UA");
+  const CRED = (n) => window.ORDO_RULES.pl(Math.round(n), ["кредит", "кредити", "кредитів"]);
   const roll = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return ((h >>> 0) % 10000) / 10000; };
   const DAY = () => window.ORDO_DAY, T = () => window.ORDO_TREASURY, API = () => window.ORDO_API || {}, D = () => window.ORDO_DATA || {};
   const p2 = (n) => String(n).padStart(2, "0");
@@ -424,7 +425,7 @@
     /* «+N кредитів» показуємо раз: позначка — у спільному стані (G.seenE), тож зароблене на телефоні не «приходить» удруге на компі */
     const e = earned(), seen = G.seenE ? G.seenE.v : LS.get("ordo.k.goldSeen", null), setSeen = () => { G.seenE = { v: e, at: Date.now() }; save(); };
     if (seen === null) setSeen();
-    else if (e > seen) { setSeen(); if (!(window.ORDO_VAULT && window.ORDO_VAULT.hold && window.ORDO_VAULT.hold())) setTimeout(() => toast(`${coin()}<b>+${fmtN(e - seen)}</b> кредитів`), 1900); }
+    else if (e > seen) { setSeen(); if (!(window.ORDO_VAULT && window.ORDO_VAULT.hold && window.ORDO_VAULT.hold())) setTimeout(() => toast(`${coin()}<b>+${fmtN(e - seen)}</b> ${CRED(e - seen)}`), 1900); }
     else if (e < seen) setSeen();
     if (reveals.length) setTimeout(nextReveal, 3200);
   }
@@ -620,7 +621,7 @@
     } else if (m === "out") {
       amt = Math.min(b, amt || Math.min(b, 500));
       el.innerHTML = `${grip}<div class="gs-kicker">Кредити корабля</div><div class="sheet__title dy-sht">Вивести на білу картку</div>
-        <p class="dy-note">Є ${coin()}<b>${fmtN(b)}</b>. 1 кредити = 1 ₴.</p>
+        <p class="dy-note">Є ${coin()}<b>${fmtN(b)}</b>. 1 кредит = 1 ₴.</p>
         <div class="dy-f dy-f--row"><label>Скільки</label><input class="dy-in dy-in--n" id="gdAmt" inputmode="numeric" value="${amt}"><span class="dy-unit">₴</span></div>
         <div class="dy-chips">${[100, 300, 500].filter((v) => v < b).map((v) => `<button type="button" data-gdv="${v}">${v}</button>`).join("")}<button type="button" data-gdv="${b}">усе · ${fmtN(b)}</button></div>
         <button type="button" class="btn btn--gold" id="gdOk" data-gd="ok" ${amt > 0 ? "" : "disabled"}>Вивести ${coin()}</button><button type="button" class="btn btn--ghost" data-gd="close">Скасувати</button>`;
@@ -663,11 +664,11 @@
         <div class="sheet__title dy-sht">${arg.n} ідеальних днів за тиждень</div><p class="dy-note dy-note--t">Інтендант сам приносить контейнер: «За такий тиждень — заслужено».</p>
         <div class="gd-big">${coin("gd-coin--big")}<b>+${fmtN(arg.g)}</b></div>${arg.relic ? `<p class="rl-bonus">і обладнання — <span class="rw rw--${relic(arg.relic).rar}">«${esc(relic(arg.relic).n)}»</span></p>` : arg.token ? `<p class="rl-bonus">і ${tkIc(arg.token)} жетон ${arg.token === "reroll" ? "перекидання" : "відстрочки"}</p>` : ""}
         <button type="button" class="btn btn--gold" data-gd="close">${arg.relic ? "Подивитися обладнання" : "Забрати"}</button>`;
-        if (arg.relic) reveals.unshift({ id: arg.relic, why: "З недільної контейнери" });
+        if (arg.relic) reveals.unshift({ id: arg.relic, why: "З недільного контейнера" });
         return; }
       if (arg.bless && arg.demo) el.innerHTML = `${grip}<div class="gs-kicker">Квантовий стрибок · показ</div>${leapHTML()}<div class="sheet__title dy-sht">Кредити ×2</div><p class="dy-note dy-note--t">Так виглядатиме квантовий стрибок, коли він випаде (шанс 5 % на місію чи ідеальну добу). Це лише показ — кредити не нараховано.</p><button type="button" class="btn btn--gold" data-gd="close">Ясно</button>`;
-      else if (arg.bless) el.innerHTML = `${grip}<div class="gs-kicker">Квантовий стрибок</div>${leapHTML()}<div class="sheet__title dy-sht">Кредити ×2</div><p class="dy-note dy-note--t">«${esc(arg.why)}» — флуктуація на користь корабля, нагорода подвоїлась: <b>+${fmtN(arg.g)}</b> кредитів понад звичне.</p><button type="button" class="btn btn--gold" data-gd="close">Дякую</button>`;
-      else if (arg.dup) el.innerHTML = `${grip}<div class="gs-kicker">Обладнання</div><div class="sheet__title dy-sht">${esc(relic(arg.id).n)} — уже є</div><p class="dy-note dy-note--t">Інтендант переплавив дублікат: <b>+${fmtN(arg.g)}</b> кредитів.</p><button type="button" class="btn btn--gold" data-gd="close">Добре</button>`;
+      else if (arg.bless) el.innerHTML = `${grip}<div class="gs-kicker">Квантовий стрибок</div>${leapHTML()}<div class="sheet__title dy-sht">Кредити ×2</div><p class="dy-note dy-note--t">«${esc(arg.why)}» — флуктуація на користь корабля, нагорода подвоїлась: <b>+${fmtN(arg.g)}</b> ${CRED(arg.g)} понад звичне.</p><button type="button" class="btn btn--gold" data-gd="close">Дякую</button>`;
+      else if (arg.dup) el.innerHTML = `${grip}<div class="gs-kicker">Обладнання</div><div class="sheet__title dy-sht">${esc(relic(arg.id).n)} — уже є</div><p class="dy-note dy-note--t">Інтендант переплавив дублікат: <b>+${fmtN(arg.g)}</b> ${CRED(arg.g)}.</p><button type="button" class="btn btn--gold" data-gd="close">Добре</button>`;
       else { const r = relic(arg.id); el.innerHTML = `${grip}<div class="gs-kicker rl-k--${r.rar}">нове обладнання · ${RN[r.rar]}</div><div class="rl-big rl--${r.rar} is-new">${face(r, "rl-face")}</div>
         <div class="sheet__title dy-sht">${esc(r.n)}</div>${effects(r).map((b) => `<p class="rl-bonus">${esc(bonusText(b))}</p>`).join("")}<p class="dy-note dy-note--t rl-lore">${esc(r.lore)}</p>${arg.why ? `<p class="tr-at">${esc(arg.why)}</p>` : ""}
         <p class="dy-note">${G.eq.includes(r.id) ? "Слот був порожній — уже на тобі." : `Слот «${esc(((SLOTS().find((x) => x.id === slotOf(r)) || {}).n || "").toLowerCase())}» зайнятий — замінити можна у Трюмі.`}</p><button type="button" class="btn btn--gold" data-gd="close">Прийняти</button>`; }
@@ -694,7 +695,7 @@
         breath: ["Жетон «Друге дихання»", "Провалена місія — друга спроба: ще 2 доби, 85% мети."], rest: ["Пломба відпочинку", "Вчорашній пропуск повторюваної справи не порве ланцюжка."],
         elixir: ["Капсула перезапуску", "Уже діє: завтрашній ідеальний день — ×1,5 до нагороди."] }[L.t] || ["Жетон", ""];
       return `<div class="gd-tkbig">${tkIc(L.t, "gd-tk--big")}</div><div class="sheet__title dy-sht">${TK[0]}</div><p class="dy-note dy-note--t">${TK[1]}</p>`; }
-    return `<div class="gd-big">${coin("gd-coin--big")}<b>+${fmtN(L.g)}</b></div><div class="sheet__title dy-sht">${L.jack ? "СКАРБ!" : L.g >= 250 ? "Щедра контейнер" : "Кредити"}</div><p class="dy-note dy-note--t">${L.jack ? "Інтендант мовчки дивиться на контейнер. Таке трапляється раз на сотню." : "Інтендант перелічує кредити й киває."}</p>`;
+    return `<div class="gd-big">${coin("gd-coin--big")}<b>+${fmtN(L.g)}</b></div><div class="sheet__title dy-sht">${L.jack ? "СКАРБ!" : L.g >= 250 ? "Щедрий контейнер" : "Кредити"}</div><p class="dy-note dy-note--t">${L.jack ? "Інтендант мовчки дивиться на контейнер. Таке трапляється раз на сотню." : "Інтендант перелічує кредити й киває."}</p>`;
   }
   /* контейнер: звичайний випадок (Math.random) — здобич записується в синхронізовану книгу */
   /* seed — для дарованих контейнерів (квест, сцена): та сама здобич на всіх пристроях; куплена — звичайний випадок */
@@ -763,7 +764,7 @@
   /* що відкрило звання: місце для реліквії, товар у крамниці */
   function perkLine(ri) {
     const P = D().PERKS || {}, sl = (P.slots || []).find((x) => x.rank === ri), sh = (P.shop || []).filter((x) => x.rank === ri);
-    const bits = [].concat(sl ? [`${sl.n}-те місце для обладнання`] : []).concat(sh.map((x) => `у крамниці — «${x.n}»`));
+    const bits = [].concat(sl ? [`${sl.n}-те місце для обладнання`] : []).concat(sh.map((x) => `у крамниці — ${/«/.test(x.n) ? x.n : `«${x.n}»`}`));
     return bits.length ? `<p class="rl-bonus">Звання відкрило: ${bits.map(esc).join(" · ")}</p>` : "";
   }
   function onSheet(e) {
@@ -772,7 +773,7 @@
     if (buy) {
       const it = shopItems().find((s) => s.id === buy.dataset.gdbuy); if (!it || Date.now() - boughtAt < 1500) return;   // подвійний тап — не друга покупка
       if (it.perk && rankIdx() < it.rank) { toast(`Відкриється зі званням «${esc(rankName(it.rank))}»`); return; }
-      if (balance() < it.p) { toast(`${coin()} Не вистачає <b>${fmtN(it.p - balance())}</b> кредитів`); return; }
+      if (balance() < it.p) { toast(`${coin()} Не вистачає <b>${fmtN(it.p - balance())}</b> ${CRED(it.p - balance())}`); return; }
       /* перший тап — «Купити?», другий (за 4 с) — покупка */
       clearTimeout(armT);
       if (armId !== it.id) { armId = it.id; render("shop"); armT = setTimeout(() => { armId = null; if (el && el.classList.contains("open") && mode === "shop") render("shop"); }, 4000); return; }

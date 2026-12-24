@@ -108,7 +108,7 @@
     const done = st.slice(0, i0 + 1).map((s, i) => `${i ? "L" : "M"}${s.x} ${s.y}`).join(" ") + ` L${sx} ${sy}`;
     return `<div class="sty-map__ov${anim ? " is-anim" : ""}"><svg class="sty-map__svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       <path class="sty-route" vector-effect="non-scaling-stroke" d="${path}"/><path class="sty-route sty-route--done" pathLength="1" vector-effect="non-scaling-stroke" d="${done}"/></svg>
-      ${st.map((s, i) => `<div class="sty-pin${s.d <= today() ? " is-past" : ""}${s.x > 66 ? " is-r" : ""}" style="left:${s.x}%;top:${s.y}%;--i:${i}"><i></i>${s.mini ? "" : `<b>${esc(s.t)}</b><em>${esc(human(s.d))}</em>`}</div>`).join("")}
+      ${st.map((s, i) => `<div class="sty-pin${s.d <= today() ? " is-past" : ""}${(s.x > 66) !== (i === i0 && sx - s.x > .3 && sx - s.x < 10 && s.x > 24 && s.x <= 66) ? " is-r" : ""}" style="left:${s.x}%;top:${s.y}%;--i:${i}"><i></i>${s.mini ? "" : `<b>${esc(s.t)}</b><em>${esc(human(s.d))}</em>`}</div>`).join("")}
       <div class="sty-ship" style="left:${sx}%;top:${sy}%"><i></i><svg viewBox="-3 -3 6 6"><path d="M0 -2.6 L1.6 1.8 L0 1 L-1.6 1.8 Z"/></svg></div></div>`;
   }
 
@@ -117,7 +117,7 @@
   /* --- картка для «Курсу» (і коротка для «Доби») --- */
   function gateHTML(g) {
     if (!g) return "";
-    const state = g.passed ? (g.over || today() >= g.to ? (g.period === "p0" ? "Старт підтверджено" : "Курс підтверджено") : `Умову виконано — ${g.period === "p0" ? "старт" : "перехід"} ${human(g.to)}`) : g.over ? "Не встигли — етап зсувається" : `${g.done} з ${g.need} · лишилось ${g.left} ${g.left === 1 ? "доба" : g.left < 5 ? "доби" : "діб"}`;
+    const state = g.passed ? (g.over || today() >= g.to ? (g.period === "p0" ? "Старт підтверджено" : "Курс підтверджено") : `Умову виконано — ${g.period === "p0" ? "старт" : "перехід"} ${human(g.to)}`) : g.over ? "Не встигли — етап зсувається" : today() < g.from ? `рахуємо з ${human(g.from)}` : `${g.done} з ${g.need} · лишилось ${g.left} ${g.left === 1 ? "доба" : g.left < 5 ? "доби" : "діб"}`;
     return `<div class="sty-gate${g.passed ? " is-ok" : ""}"><div class="sty-gate__h"><span class="sty-tag">СЮЖЕТ</span><b>${esc(g.t)}</b><em>${esc(state)}</em></div>
       <p class="sty-gate__sub">${esc(g.sub)}</p>
       <ul class="sty-gate__list">${g.items.map((it) => { const pct = Math.min(100, Math.round(100 * it.v / it.n)); const K = (D().KEEPERS || {})[it.who] || (it.who === "chronicler" ? D().CHRONICLER : null) || {};
@@ -129,7 +129,7 @@
     return `<div class="sty-card" data-sty="1"><div class="sty-map" style="background-image:url(${esc(p.map)})">${mapSVG(p, false)}
         <div class="sty-map__cap"><span class="sty-kicker">Маршрут «Сталої» · ${idx === 0 ? "передстарт" : `етап ${idx} з ${St.periods.length - 1}`}</span><b>${esc(p.t)}</b><em>${esc(p.sub)}</em></div>
         <ol class="sty-legs">${St.periods.map((q, i) => `<li class="${q === p ? "is-on" : q.to < today() ? "is-past" : ""}" title="${esc(q.t)}"><i></i></li>`).join("")}</ol></div>
-      ${p.stops.some((s) => s.ev || s.lib) ? `<ol class="sty-tl">${p.stops.map((s) => `<li class="${s.d < today() ? "is-past" : s.d === today() ? "is-on" : ""}">${artOf(s)}<b>${esc(human(s.d))} · ${esc(s.t)}</b><span>${esc(s.ev || "")}</span></li>`).join("")}</ol>${p.stops.length > 2 ? `<button type="button" class="dy-more-t sty-tl__all" data-stytl></button>` : ""}` : ""}
+      ${p.stops.some((s) => s.ev || s.lib) ? `<ol class="sty-tl">${p.stops.map((s) => `<li class="${s.d < today() ? "is-past" : s.d === today() ? "is-on" : ""}">${artOf(s)}<b>${esc(human(s.d))} · ${esc(s.t)}</b><span>${esc(s.ev || "")}</span></li>`).join("")}</ol>${p.stops.length > 2 ? `<button type="button" class="dy-more-t sty-tl__all" data-stytl aria-label="Увесь маршрут або лише найближче"></button>` : ""}` : ""}
       ${gateHTML(gateOf(p))}${arcsHTML()}</div>`;
   }
   /* 4.12.2026: «Історії на борту» — сюжетні арки писаря, зібрані по частинах (лише вже побачене); тап по частині — перечитати */
@@ -143,7 +143,7 @@
   function miniHTML() {
     const p = period(), g = p && gateOf(p); if (!g || g.over || !g.open) return "";          // 18.12: місії наступного етапу — лише коли відкрились (не «0/3 · до старту 0 діб» у січні)
     const n = Math.max(0, days(today(), g.to)), dw = n === 1 ? "доба" : n > 1 && n < 5 ? "доби" : "діб";
-    return `<button type="button" class="sty-mini${g.passed ? " is-ok" : ""}" data-sty-go="1"><span class="sty-tag">СЮЖЕТ</span><b>${esc(g.t)}</b><em>${g.done}/${g.need} місій · ${n ? `${p.id === "p0" ? "до старту" : "лишилось"} ${n} ${dw}` : "останній день"}</em></button>`;
+    return `<button type="button" class="sty-mini${g.passed ? " is-ok" : ""}" data-sty-go="1"><span class="sty-tag">СЮЖЕТ</span><b>${esc(g.t)}</b><em>${g.done}/${g.need} ${g.need === 1 ? "місії" : "місій"} · ${n ? `${p.id === "p0" ? "до старту" : "лишилось"} ${n} ${dw}` : "останній день"}</em></button>`;
   }
 
   /* --- анімована заставка етапу: раз на етап (спільно для всіх пристроїв) --- */
@@ -173,17 +173,18 @@
   window.ORDO_STORY = { place, mark, period, gate, gateOf, story: S, launched, cardHTML, miniHTML, intro, progress };
 })();
 /* заставка етапу: коли ранковий брифінг і сцени вже позаду (сторінка спокійна) */
+/* спокійно: брифінг позаду, ні ревю, ні розмови, ні вікна (24.12.2026: ще й черга ревю — 1 січня карта етапу лягала поверх ревю грудня) */
+const ordoCalm = () => { const it = document.getElementById("intro"), H = window.ORDO_HALL, A = window.ORDO_API; return (!it || it.hasAttribute("hidden")) && !document.body.classList.contains("in-rite") && !document.querySelector(".rite:not([hidden]), .sty-intro, .sheet.open, .confirm.open, .ach-ban") && !(H && H.isOpen && H.isOpen()) && !(A && A.queueBusy && A.queueBusy()); };
 (() => { let n = 0; const t = setInterval(() => { n++; if (n > 300) return clearInterval(t);
-  const intro = document.getElementById("intro"), calm = (!intro || intro.hasAttribute("hidden")) && !document.querySelector(".rite:not([hidden]), .sty-intro") && !(window.ORDO_HALL && window.ORDO_HALL.isOpen && window.ORDO_HALL.isOpen()) && !document.body.classList.contains("in-rite");
   /* 18.12: заставка етапу I — лише після сцени старту (інакше 1.01 вранці карта етапу випереджала сам старт) */
   const S2 = window.ORDO_STORY, P = S2 && S2.period ? S2.period() : null, St = S2 && S2.story ? S2.story() : null, afterLaunch = !P || !St || St.periods.indexOf(P) !== 1 || !(window.ORDO_DAY && window.ORDO_DAY.cond) || window.ORDO_DAY.cond({ seen: "s2-st-1231-launch" }) || Date.now() > Date.parse("2027-01-04T00:00:00+02:00");
-  if (calm && afterLaunch && window.ORDO_DATA && window.ORDO_DATA.STORY && window.ORDO_DAY && window.ORDO_STORY.onbDone && window.ORDO_STORY.onbDone()) { clearInterval(t); setTimeout(() => window.ORDO_STORY.intro(), 1500); } }, 2000); })();
+  if (ordoCalm() && afterLaunch && window.ORDO_DATA && window.ORDO_DATA.STORY && window.ORDO_DAY && window.ORDO_STORY.onbDone && window.ORDO_STORY.onbDone()) { clearInterval(t); const go = () => { if (ordoCalm()) window.ORDO_STORY.intro(); else setTimeout(go, 2000); }; setTimeout(go, 1500); } }, 2000); })();
 /* 30.11.2026 (v2): ВСТУП нової епохи — як історія й туторіал у грі, раз (спільно для всіх пристроїв):
    брифінг (дата, етап, порада дня) → Оповідач → карта етапу → екіпаж по черзі (що змінилось) → лише тоді цілі на грудень (Командор). */
 (() => {
   const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
   const KEY = "ordo.k.onb.s2", wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const calm = () => { const it = document.getElementById("intro"); return (!it || it.hasAttribute("hidden")) && !document.querySelector(".rite.show, #riteEntry.show, .sty-intro") && !(window.ORDO_HALL && window.ORDO_HALL.isOpen && window.ORDO_HALL.isOpen()); };
+  const calm = ordoCalm;
   const untilCalm = async (ms) => { let ok = 0; for (let i = 0; i < 600 && ok < (ms || 2) ; i++) { await wait(1000); ok = calm() ? ok + 1 : 0; } };
   let busy = false;
   async function onboarding(force) {

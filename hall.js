@@ -797,7 +797,7 @@
     const r = await say(fresh("fall." + vowId, k.fall, 2).v); if (r === "closed") return;
     /* 24.12.2026: «герметизація» — решта дня має свою ціль і нагороду (rules.js holdOf) */
     const DY = window.ORDO_DAY, hd = DY && DY.holdOf ? DY.holdOf(crewDay()) : null, on = hd && hd.st === "on";
-    const i = await ask(on ? `Починаю герметизацію. Решта протоколів ціла, і це ще добрий день. ${hd.need ? `Закрий ${hd.need === 1 ? "одну справу" : "дві справи"} й дотягни` : "Дотягни"} до півночі без нового зриву: +${hd.pay[0]} досвіду, +${hd.pay[1]} кредитів.`
+    const i = await ask(on ? `Починаю герметизацію. Решта протоколів ціла, і це ще добрий день. ${hd.need ? `Закрий ${hd.need === 1 ? "одну справу" : "дві справи"} й дотягни` : "Дотягни"} до півночі без нового зриву: +${hd.pay[0]} досвіду, +${hd.pay[1]} ${window.ORDO_RULES.many(hd.pay[1], ["кредит", "кредити", "кредитів"])}.`
       : "І памʼятай: одне падіння — не причина для другого. Решта протоколів стоять.", ["Покликати Командора", on ? "Тримаю" : "Зрозумів"], "hall__acts--row");
     if (i === 0) { const P = D().PANIC; show(SUPREME); const dlg = fresh("panic.cascade", P.dialogs.filter((d) => d.st === "cascade"), 3);
       const A = API(); if (A.logPush) A.logPush({ k: "call", v: "supreme", d: A.todayKey(), st: "cascade" });

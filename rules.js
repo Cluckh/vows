@@ -20,6 +20,7 @@
   const WD = ["", "пн", "вт", "ср", "чт", "пт", "сб", "нд"];
   const MG = ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"];
   const human = (k) => `${+k.slice(8)} ${MG[+k.slice(5, 7) - 1]}`;
+  const pl = (n, f) => { const a = Math.abs(n) % 100, b = a % 10; return n % 1 ? f[1] : a > 10 && a < 20 ? f[2] : b === 1 ? f[0] : b > 1 && b < 5 ? f[1] : f[2]; };      // 1 кредит, 2 кредити, 5 кредитів
   const many = (n, few, lot) => n % 10 > 1 && n % 10 < 5 && !(n % 100 > 11 && n % 100 < 15) ? few : lot;
 
   /* =============================================== ЕКОНОМІКА КОРАБЛЯ =====
@@ -285,7 +286,7 @@
     return /крок/i.test(s) ? "steps" : /роздач/i.test(s) ? "poker" : /медит|calm/i.test(s) ? "mind" : ty === "measure" && /ваг/i.test(s) ? "weight" : "";
   }
 
-  root.ORDO_RULES = { p2, dt, add, diff, wd, dim, endOfMonth, wkKey, WD, MG, human, many, ECON, RK, rarOf, effRar, XP_START_DAY, RANKS, need, levelOf,
+  root.ORDO_RULES = { p2, dt, add, diff, wd, dim, endOfMonth, wkKey, WD, MG, human, many, pl, ECON, RK, rarOf, effRar, XP_START_DAY, RANKS, need, levelOf,
     VKEYS, ver, lohHalf, lohCut, occurs, repText, rec, items, stOf, carryPlan, chainBefore, MOVE_FROM, MOVE_FREE, moveIdx, srcOf, isGym, qAuto,
     r2, streak, streakAt, winOf, windowsUsed, overWin, logOn, usedToday, sinceMark, markPlan, MEAL_FROM, foodZone, mealCost, HOLD_FROM, HOLD_TASKS, HOLD_LATE, holdOf, CREW_FROM, CREW_MAX, VOW2CREW, crewLevel, crewSim, goalSrc };
 })(globalThis);

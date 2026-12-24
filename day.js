@@ -1887,9 +1887,13 @@
       if (held()) return scenesLater();
       while (pendingBroke.length) { const q = pendingBroke.shift(), h = H(); h.stage(q.giver || "supreme", { glow: glowOf(q.rar) });
         if ((await h.say(`Пілоте. Ти попросив ${q.broke.replace(/^попросив\s+/i, "")}. Це нова фішка, а не лагодження — протокол «${q.t}» порушено, місію провалено. Ми так домовлялись, чесно.`)) === "closed") return;
-        if ((await h.say("Не карай себе. Фортецю, яку хочеться перебудовувати, ти любиш. Наступного разу — спершу поживи в ній.")) === "closed") return; }
+        if ((await h.say("Не карай себе. Корабель, який хочеться перебудовувати, ти любиш. Наступного разу — спершу політай на ньому.")) === "closed") return; }
       await smartReset();
       dailyRoll();
+      /* 24.12.2026: сцена старту («Стала» злітає чи ще на Землі) — раніше за місії й події: вони вже говорять про політ */
+      const lift = momentsAt("open").find((m) => /^s2-(st-1231|launch-r\d)/.test(m.id));
+      if (lift && !(await playMoment(lift))) return;
+      if (held()) return later();
       /* пропозицію, яку просто зараз показує інший пристрій (shDev, останні 10 хв), тут не відкриваємо — відповідь прийде звідти */
       for (const q of Q.list.filter((x) => x.st === "offer" && !(x.shDev && x.shDev !== MY_DEV && Date.now() - (x.shAt || 0) < 10 * 60e3))) { if (held()) return later(); if (!(await offerScene(q))) break; }
       Q.list.forEach((q) => { if (q.st === "done" && !q.dShown && (q.at || 0) >= DS_FROM && !pendingDone.includes(q)) pendingDone.push(q); });
@@ -1897,7 +1901,7 @@
       if (held()) return later();
       if (!(await eventScene())) return;
       if (held()) return later();
-      if (!(await momentScene("open"))) return;
+      if (!lift && !(await momentScene("open"))) return;      // одна велика сцена за раз
       if (held()) return later();
       if (!(await letterScene())) return;
       if (held()) return later();

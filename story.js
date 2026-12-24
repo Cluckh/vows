@@ -9,6 +9,7 @@
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const fmt = (n) => Math.round(n).toLocaleString("uk-UA").replace(/,/g, " ");
   const MON = ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"];
+  const MONN = ["січень", "лютий", "березень", "квітень", "травень", "червень", "липень", "серпень", "вересень", "жовтень", "листопад", "грудень"];
   const human = (k) => `${+k.slice(8)} ${MON[+k.slice(5, 7) - 1]}`;
   const days = (a, b) => Math.round((Date.parse(b + "T12:00:00") - Date.parse(a + "T12:00:00")) / 864e5);
   const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
@@ -43,6 +44,13 @@
      Раніше зсув чекав ручної правки дат у data.js, тож 1 січня застосунок показав би етап I і заставку навіть без старту. */
   const nextMk = (m) => { const [y, mo] = m.split("-").map(Number); return mo === 12 ? `${y + 1}-01` : `${y}-${p2(mo + 1)}`; };
   const lastDay = (m) => { const [y, mo] = m.split("-").map(Number); return `${m}-${p2(new Date(y, mo, 0).getDate())}`; };
+  /* 24.12.2026: етап почався пізніше — точки, чиї дати вже минули, стають рівномірно між новим початком і найближчою точкою, яка ще попереду (вона й далі лишаються на своїх
+     датах: маршрут наздоганяє). Раніше після перенесеного старту карта й 3D показували Місяць уже позаду, хоча корабель щойно злетів */
+  function squeeze(stops, from) {
+    const j = stops.findIndex((s, i) => i > 0 && s.d > from), n = j < 0 ? stops.length : j; if (stops[0].d >= from) return stops;
+    const end = j < 0 ? stops[stops.length - 1].d : stops[j].d, step = Math.max(0, days(from, end)) / (j < 0 ? Math.max(1, n - 1) : n);
+    return stops.map((s, i) => (i < n ? Object.assign({}, s, { d: keyOf(new Date(Date.parse(from + "T12:00:00") + Math.round(step * i) * 864e5)) }) : s));
+  }
   let effK = "", effSrc = null, effV = null;
   function S() {
     const St = S0(); if (!St) return null; const k = today();
@@ -52,8 +60,13 @@
       let g = g0; gates.push(g);
       for (let n = 1; n <= 2 && k > g.to && !evalGate(g).passed; n++) {
         const m = nextMk(g.month), ng = Object.assign({}, g0, { id: `${g0.id}+${n}`, month: m, from: `${m}-01`, to: lastDay(m), retry: n, base: g0.id });
+        /* 24.12.2026: текст повтору — про новий строк («до 31 січня», «середнє за січень»), а не слова першої спроби */
+        if (g0.again) ng.sub = g0.again.replace(/\{to\}/g, human(ng.to));
+        ng.items = g0.items.map((it) => Object.assign({}, it, { d: String(it.d || "").replace(/середнє за [а-яіїєґ]+/i, `середнє за ${MONN[+m.slice(5) - 1]}`) }));
         const i = periods.findIndex((p) => p.id === g0.period); if (i < 0) break;
-        periods[i].to = ng.to; if (periods[i + 1]) periods[i + 1].from = nextKey(ng.to);
+        const was = periods[i].to; periods[i].to = ng.to;
+        if (i === 0) periods[i].stops = periods[i].stops.map((s) => (s.d === was ? Object.assign({}, s, { d: ng.to }) : s));       // точка «Старт» — у новий день старту
+        if (periods[i + 1]) { periods[i + 1].from = nextKey(ng.to); periods[i + 1].stops = squeeze(St.periods[i + 1].stops, periods[i + 1].from); }
         gates.push(ng); g = ng;
       }
     });
@@ -67,9 +80,9 @@
   /* сюжетні місії етапу: остання спроба, що вже почалась (інакше перша) */
   const gateOf = (p) => { const St = S(); const gs = St ? St.gates.filter((x) => x.period === p.id) : []; const g = gs.filter((x) => x.from <= today()).pop() || gs[0]; return g ? gate(g.id) : null; };
   /* старт відбувся: передстартова умова виконана (з першої спроби — 31.12, з повтору — в останній день його місяця) і настав день старту */
-  function launched() { const St = S(); if (!St) return false; const a = St.gates.filter((x) => x.period === St.gates[0].period).map((x) => gate(x.id)).find((g) => g && g.passed); if (!a || today() < a.to) return false;
-    /* 23.12.2026: у сам день старту корабель іще на столі, доки не зіграла сцена старту (повтор умови своєї сцени не має — тоді з 21:00) */
-    const c = DY().cond; return today() > a.to || (a.retry ? new Date().getHours() >= 21 : !!(c && c({ seen: "s2-st-1231-launch" }))); }
+  function launched() { const St = S(); if (!St) return false; if (St.periods.indexOf(period()) > 0) return true; const a = St.gates.filter((x) => x.period === St.gates[0].period).map((x) => gate(x.id)).find((g) => g && g.passed); if (!a || today() < a.to) return false;
+    /* 23.12.2026: у сам день старту корабель іще на столі, доки не зіграла сцена старту (сцену повтору пише Каллі з id s2-launch-r1 / -r2; без неї — з 21:00) */
+    const c = DY().cond; return today() > a.to || (a.retry ? new Date().getHours() >= 21 || !!(c && c({ seen: "s2-launch-r" + a.retry })) : !!(c && c({ seen: "s2-st-1231-launch" }))); }
   /* ДЕ КОРАБЕЛЬ (23.12.2026, Андрій: «він же ще на землі в грудні… корегувати згідно розвитку подій все з ним повʼязане») — одне джерело для
      3D-сторінки (ship.html читає ordo.k.ship) і тла застосунку (body[data-place]): pad — стартовий стіл, fly — точка маршруту, home — сів на Землю */
   function place() {
@@ -95,7 +108,7 @@
     const done = st.slice(0, i0 + 1).map((s, i) => `${i ? "L" : "M"}${s.x} ${s.y}`).join(" ") + ` L${sx} ${sy}`;
     return `<div class="sty-map__ov${anim ? " is-anim" : ""}"><svg class="sty-map__svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
       <path class="sty-route" vector-effect="non-scaling-stroke" d="${path}"/><path class="sty-route sty-route--done" pathLength="1" vector-effect="non-scaling-stroke" d="${done}"/></svg>
-      ${st.map((s, i) => `<div class="sty-pin${s.d <= today() ? " is-past" : ""}${s.x > 66 ? " is-r" : ""}" style="left:${s.x}%;top:${s.y}%;--i:${i}"><i></i><b>${esc(s.t)}</b><em>${esc(human(s.d))}</em></div>`).join("")}
+      ${st.map((s, i) => `<div class="sty-pin${s.d <= today() ? " is-past" : ""}${s.x > 66 ? " is-r" : ""}" style="left:${s.x}%;top:${s.y}%;--i:${i}"><i></i>${s.mini ? "" : `<b>${esc(s.t)}</b><em>${esc(human(s.d))}</em>`}</div>`).join("")}
       <div class="sty-ship" style="left:${sx}%;top:${sy}%"><i></i><svg viewBox="-3 -3 6 6"><path d="M0 -2.6 L1.6 1.8 L0 1 L-1.6 1.8 Z"/></svg></div></div>`;
   }
 

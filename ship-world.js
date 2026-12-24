@@ -20,9 +20,10 @@ const v3 = (c) => `vec3(${c.map((x) => x.toFixed(4)).join(",")})`;
 /* небо: tint — колір туманності (два), g — її сила, band — Чумацький Шлях */
 const DEEP = { tint: [[0.03, 0.05, 0.095], [0.1, 0.05, 0.03]], g: 1, neb: 0 };
 const EARTH = { k: "earth", at: [0.14, 0.38, 0.9] };
+const MOON = { k: "rock", c: [[0.16, 0.16, 0.17], [0.36, 0.35, 0.34]], cr: 1 };      // база й темний бік — той самий Місяць: між ними корабель на орбіті, нічого не меншає
 const WHERE = {
   "": { body: EARTH }, "cosmodrome-snow": { body: EARTH }, landing: { body: EARTH },
-  "lunar-base": { body: { k: "rock", c: [[0.16, 0.16, 0.17], [0.36, 0.35, 0.34]], cr: 1 } },
+  "lunar-base": { body: MOON }, "moon-far-side": { body: MOON },
   "mars-dunes": { body: { k: "rock", c: [[0.2, 0.065, 0.03], [0.46, 0.2, 0.095]], cr: 0.35, pole: 1, at: [0.55, 0.3, 0.2] } },
   "saturn-relay": { body: { k: "gas", c: [[0.36, 0.26, 0.15], [0.62, 0.5, 0.33], [0.24, 0.16, 0.1]], ring: [0.75, 0.62, 0.45], at: [0.5, 0.42, 0.28] } },
   heliopause: { body: { k: "star", c: [1, 0.86, 0.6], s: 0.05 }, sky: { tint: [[0.02, 0.06, 0.12], [0.06, 0.05, 0.05]], g: 0.8, neb: 0.35 } },
@@ -163,9 +164,9 @@ export function makeWorld({ ren, scene, ship, sun, hemi, rim, glow, hullMat, dar
       const a = WHERE[p.lib] || WHERE[""], b = WHERE[p.next] || a, f = clamp(p.f || 0), sk = f > 0.6 ? b : a; spaceSky("s-" + (f > 0.6 ? p.next : p.lib), sk.sky || DEEP); scene.fog = null; stars.material.uniforms.o.value = 1; dome.material.uniforms.k.value = 1; belt.visible = !!(a.belt && f < 0.8 || b.belt && f > 0.5);
       sun.color.set(0xffecd2); sun.intensity = 4.2; sun.position.set(-9, 13, 11); hemi.color.set(0x2a3444); hemi.groundColor.set(0x44688f); hemi.intensity = 0.6; rim.color.set(0x7db4f0); rim.intensity = 1.1; rim.position.set(6, -9, -10);
       /* позаду — меншає, попереду — росте; прибуття (f=1) і наступний відліт (f=0) — той самий кадр */
-      const A = body(p.lib || ""), Z = p.next && p.next !== p.lib ? body(p.next) : null; Object.values(bodies).forEach((g) => { if (g) g.visible = g === A || g === Z; });
+      const same = !!(p.next && a.body && a.body === b.body), A = body(p.lib || ""), Z = p.next && p.next !== p.lib && !same ? body(p.next) : null; Object.values(bodies).forEach((g) => { if (g) g.visible = g === A || g === Z; });
       const near = wide ? V3(26, -72, -58) : V3(14, -78, -58), put = (g, far, e) => { if (!g) return; const soft = g.k === "star" || g.k === "rift", N1 = soft ? (wide ? V3(46, -8, -150) : V3(16, 30, -150)) : near; g.position.copy(far).lerp(N1, e); g.scale.setScalar(mix(0.05, 1, e)); g.rotation.set(0.35, 3.4, 0.3); };
-      put(Z, wide ? V3(74, 26, -200) : V3(24, 62, -200), Math.pow(f, 2.4)); put(A, wide ? V3(-34, -46, -200) : V3(-22, -34, -200), Math.pow(1 - f, 2.4));
+      put(Z, wide ? V3(74, 26, -200) : V3(24, 62, -200), Math.pow(f, 2.4)); put(A, wide ? V3(-34, -46, -200) : V3(-22, -34, -200), same ? 1 : Math.pow(1 - f, 2.4));
     }
   }
 

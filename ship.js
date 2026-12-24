@@ -10,7 +10,7 @@
    Three.js — three.min.js (лише потрібне, збірка esbuild; r188).
    ========================================================================== */
 import * as T from "./three.min.js";
-import { makeWorld, GROUND } from "./ship-world.js?v=1";
+import { makeWorld, GROUND } from "./ship-world.js?v=2";
 
 const R = window.ORDO_RULES, $ = (id) => document.getElementById(id), V3 = (x, y, z) => new T.Vector3(x, y, z);
 const LS = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };

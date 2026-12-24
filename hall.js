@@ -759,7 +759,7 @@
   async function keeperChest(vowId, k) {
     const GD = window.ORDO_GOLD, A = API(), day = A.todayKey ? A.todayKey() : new Date().toISOString().slice(0, 10);
     if (!GD || !GD.freeChest || GD.chestUsed("talk:" + day) || (GD.chestOk && !GD.chestOk())) return;
-    await say(`Постривай, пілоте. Я дещо приберіг для тебе — ось, тримай контейнер. Відкриєш, коли вийдеш із зали.`);
+    await say(`Постривай, пілоте. Тут для тебе дещо лишилось — тримай контейнер. Відкриєш, коли договоримо.`);
     if (GD.freeChest("talk:" + day, `${(k && k.name) || "Офіцер"} лишив тобі контейнер`, "Контейнер від офіцера")) close();
   }
   /* «Що ти мені казав»: архів слів і сцен офіцера — переглянути знову */
@@ -830,7 +830,7 @@
     /* спершу — сам лист із сургучем, тоді той, хто писав */
     show({ id: "letter", art: "art/s/letter.webp", name: "Бортова пошта", title: L.title ? `«${L.title}»` : "Лист із пломбою корабля" });
     if (o && o.offer) {
-      const i = await ask(`✉ Голуб приніс лист із пломбою корабля${fromName ? ". Від: " + fromName : ""}.`, ["Зламати пломбу", "Пізніше"], "hall__acts--row");
+      const i = await ask(`✉ Бортова пошта: лист із пломбою корабля${fromName ? ". Від: " + fromName : ""}.`, ["Зламати пломбу", "Пізніше"], "hall__acts--row");
       if (i === "closed") return false;
       if (i === 1) { await say("Лист чекатиме в «Дні» — до кінця тижня."); if (isOpen()) close(); return "later"; }
     } else if ((await say(`✉ Лист із пломбою корабля${fromName ? ". Від: " + fromName : ""}. Торкнись, щоб зламати пломбу.`)) === "closed") return false;

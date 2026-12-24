@@ -1985,7 +1985,7 @@ window.ORDO_START = function () {
   }
   function reviewTask(kind, key) {
     return new Promise(async (resolve) => {
-      const P = per(kind, key), res = {};
+      const P = per(kind, key), res = {}, fin = [];
       settleAll();
       const k = $("rvKicker"); if (k) k.textContent = kind === "y" ? `Ревю року · ${key}` : `Ревю · ${monthName(key)}`;
       const card = $("rvCard"), txt = $("rvText"), stamp = $("rvStamp"), cnt = $("rvCount"), yes = $("rvYes"), no = $("rvNo"), ex = $("rvExtra");
@@ -2049,7 +2049,7 @@ window.ORDO_START = function () {
         if (mInput) { const v = numIn(mInput.value); const lv = lastVal(it); if (v != null && (!lv || lv.v !== v)) { it.hist = it.hist || []; it.hist.push({ d: todayKey(), v }); } }
         [yes, no].forEach((b) => { if (b) { b.disabled = true; b.classList.remove("is-suggest"); } });
         res[it.id] = ok;
-        if (ok && !it.done) { it.done = todayKey(); logPush({ k: "goal", gid: it.id, kind, key, t: it.t, d: it.done }); }
+        if (ok) fin.push(it);
         if (stamp) { stamp.textContent = ok ? "Виконано" : "Ні"; stamp.className = "rv__stamp " + (ok ? "is-yes" : "is-no"); }
         testify(it, ok ? "yes" : "no");
         FX.play(ok ? "yes" : "no", true); FX.buzz(ok ? "medium" : "light");
@@ -2057,6 +2057,8 @@ window.ORDO_START = function () {
         if (card) { card.classList.remove("in"); card.classList.add("out"); }
         await wait(800);
       }
+      /* 24.12.2026: «Виконав» записується разом із підсумком: доки ревю триває, свіжі кроки чи роздачі перераховують цілі (settle) і стирали позначку — разом із нагородою */
+      fin.forEach((it) => { if (!it.done) { it.done = todayKey(); logPush({ k: "goal", gid: it.id, kind, key, t: it.t, d: it.done }); } });
       P.res = res; P.at = todayKey(); saveG();
       await resultScene(kind, key);
       resolve();

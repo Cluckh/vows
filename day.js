@@ -3342,7 +3342,9 @@
       let nk = null; for (let i = 1; i <= 40 && !nk; i++) { const c = add(k, i), rc = rec(c, id); if (occurs(t, c) && !(rc && (rc.st === "moved" || isFull(stOf(t, rc, c))))) nk = c; }
       if (nk) setRec(nk, id, { st: "moved", to: k, early: 1 }); setRec(k, id, { from: nk || k });
     }
-    setRec(k, id, { st: "done" }); fx("yes"); buzz("medium"); after(before);
+    setRec(k, id, { st: "done" });
+    if (k < add(today(), -3) && k >= add(today(), -6)) { const x = items(k).find((y) => y.t.id === id); if (x) putXP(`t:${id}:${k}`, xpTask(x.t, x.r, k), "task", t.t, k); }     // 24.12.2026: відкладений лист (4–6 діб) — settle() рахує лише 3 доби, і ревю «зараховувалось» без досвіду
+    fx("yes"); buzz("medium"); after(before);
     return t;
   }
   /* лист пройдено до кінця (кличе ORDO_HALL.letter — з картки, з автопоказу й з пуша) */

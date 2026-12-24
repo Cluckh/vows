@@ -24,6 +24,7 @@
   const buzz = (s) => { const F = API().FX; if (F) F.buzz(s || "light"); };
   const fmtN = (v) => v == null || isNaN(v) ? "—" : Number(v).toLocaleString("uk-UA", { maximumFractionDigits: 1 });
   const numIn = (s) => { if (s == null) return null; const v = parseFloat(String(s).replace(/\s/g, "").replace(",", ".")); return isNaN(v) ? null : v; };
+  const CRED = (n) => R.pl(n, ["кредит", "кредити", "кредитів"]);
   const pick = (a) => a && a.length ? a[Math.floor(Math.random() * a.length)] : "";
 
   /* ------------------------------------------------------------- дати --- */
@@ -771,7 +772,7 @@
     const head = P.warn.length && P.k === k ? P.warn[0] : P.k === k ? `${when} день ${P.type}: ${P.label}.${P.prog ? ` Прогресія — ${P.prog.n.toLowerCase()}.` : ""}` : `За планом зал ${human(P.k)} — день ${P.type}. Сьогодні можна, але плечам і графіку краще ${human(P.k)}.`;
     return { giver: "sobriety", head, tips: P.k === k ? P.ex.slice(0, 6).map((x) => `${x.prog ? "↑ " : ""}${x.n}: ${U(x)}`) : [], arm: 1,
       line: P.k === k ? `Зал · день ${P.type}: ${P.label}` : k > P.k ? `Зал — ${human(k)}` : `Зал за планом — ${human(P.k)}, день ${P.type}`,
-      sub: P.k === k ? (P.warn.length ? P.warn[0] : `${P.ex.length} вправ${P.prog ? ` · прогресія: ${P.prog.n.toLowerCase()}` : ""}`)
+      sub: P.k === k ? (P.warn.length ? P.warn[0] : `${P.ex.length} ${R.pl(P.ex.length, ["вправа", "вправи", "вправ"])}${P.prog ? ` · прогресія: ${P.prog.n.toLowerCase()}` : ""}`)
         : k > P.k ? `спершу день ${P.type} (${human(P.k)}) — після нього складеться план` : k === today() ? "сьогодні можна, але плечам і графіку краще за планом" : "цього дня можна, але плечам і графіку краще за планом" };
   }
   const gymSig = (g) => JSON.stringify([g.ex.map((e) => [e.n, (e.sets || []).map((z) => [z.r, z.w])]), g.note || ""]);
@@ -1188,7 +1189,7 @@
     const P = D().PERKS || {}, out = [];
     if (ri > 0) out.push(ri >= 6 ? "легендарне обладнання при підвищенні" : "рідкісне обладнання при підвищенні");
     (P.slots || []).filter((x) => x.rank === ri).forEach((x) => out.push(`${x.n}-те місце для обладнання`));
-    (P.shop || []).filter((x) => x.rank === ri).forEach((x) => out.push(`у крамниці — «${x.n}»`));
+    (P.shop || []).filter((x) => x.rank === ri).forEach((x) => out.push(`у крамниці — ${/«/.test(x.n) ? x.n : `«${x.n}»`}`));
     return out;
   }
   const lvGold = (L) => ECON.lvGold(L);
@@ -1649,7 +1650,7 @@
       desc: "2 тренування за 5 днів — зал або кардіо.", offer: `Пілоте, за два тижні — ${gym} ${gym === 1 ? "зал" : "залів"}. Два виходи за пʼять днів. Ваги легші, мета одна — повернути звичку.`, accept: "Спортвідсік памʼятає тебе.", done: "Два виходи. Звичка повертається." } });
     const pages = days.reduce((a, k) => a + (pagesOn(k) || 0), 0);
     if (curBook() && pages < 60) out.push({ score: (60 - pages) / 60 * 0.7, p: { id: "smart:pages", rar: "rare", giver: "chronicler", t: "Повернення до книги", type: "count", target: 50, unit: "сторінок", scope: "day", days: 6,
-      desc: "50 сторінок за 6 днів — у будь-якій паперовій книжці.", offer: `Пілоте, за два тижні — ${pages} сторінок. «${curBook().t}» чекає. Пʼятдесят за шість днів — менше десяти на вечір.`, accept: "Закладку я збережу.", done: "Пʼятдесят сторінок. Книга знову твоя." } });
+      desc: "50 сторінок за 6 днів — у будь-якій паперовій книжці.", offer: `Пілоте, за два тижні — ${pages} ${R.pl(pages, ["сторінка", "сторінки", "сторінок"])}. «${curBook().t}» чекає. Пʼятдесят за шість днів — менше десяти на вечір.`, accept: "Закладку я збережу.", done: "Пʼятдесят сторінок. Книга знову твоя." } });
     const used = new Set(), res = [];
     out.sort((a, b) => b.score - a.score).forEach((c) => { if (res.length < (n || 3) && !used.has(c.p.giver)) { used.add(c.p.giver); res.push(c.p); } });
     return res;
@@ -1779,10 +1780,13 @@
   /* ============================================================ СЦЕНИ ====== */
   const glowOf = (rar) => rar;
   const fill = (s, o) => String(s || "").replace(/\{(\w+)\}/g, (_, k) => o[k] != null ? o[k] : "");
+  /* строк ще не прийнятої місії: той самий, що порахує untilFor (24.12.2026: місії на кілька днів і «Полегшене» казали «на сьогодні») */
+  const offerDue = (q) => { const u = q.until || (q.replaces && q.until0) || (q.retry ? add(today(), 1) : ""); if (u) return u === today() ? "до кінця дня" : `до ${human(u)}`;
+    return q.days > 1 ? `на ${q.days} ${R.pl(q.days, ["день", "дні", "днів"])}` : q.scope === "day" ? "на сьогодні" : q.scope === "week" ? "на тиждень" : q.scope === "month" ? "на 30 днів" : "до кінця року"; };
   function questCard(q) {
-    const r = RAR[q.rar], due = q.until ? (q.until === today() ? "до кінця дня" : `до ${human(q.until)}`) : q.scope === "day" ? "на сьогодні" : q.scope === "week" ? "на тиждень" : q.scope === "month" ? "на 30 днів" : "до кінця року";
+    const r = RAR[q.rar], due = offerDue(q);
     const lim = q.type === "budget" ? (q.limitPct && T() ? ` Ліміт — близько ${T().money(q.limitPct * (T().avgWeek(q.cats) || 0) * ((q.days || (q.scope === "week" ? 7 : q.scope === "month" ? 30 : 1))) / 7)}.` : q.limit ? ` Ліміт — ${T() ? T().money(q.limit) : q.limit}.` : " Жодної гривні.") + " Перевірить виписка банку." : "";
-    return `«${q.t}»${q.desc ? ` — ${q.desc}` : ""} ${r.n.slice(0, -2)}а місія, ${due}, +${fmtN(qGold(q))} кредитів й ${fmtN(q.xp)} досвіду.${lim}`;
+    return `«${q.t}»${q.desc ? ` — ${q.desc}` : ""} ${r.n.slice(0, -2)}а місія, ${due}, +${fmtN(qGold(q))} ${CRED(qGold(q))} й ${fmtN(q.xp)} досвіду.${lim}`;
   }
   async function offerScene(q) {
     const h = H(); if (!h) return false;
@@ -1797,7 +1801,7 @@
     const G = window.ORDO_GOLD, rr = !q.stake && G && G.can("reroll");     // реліквія чи жетон перекидання — можна попросити інше доручення (маневр — ні)
     if (q.stake) {                                                               // Маневр: застава — те саме кредити, що й ціна квесту
       const V = q.stake, bal = G && G.balance ? G.balance() : 0;
-      const card = `«${q.t}» — ${q.desc} ${RAR[q.rar].n} виклик, ${q.until ? "" : q.scope === "day" ? "на сьогодні" : q.scope === "week" ? "на тиждень" : `на ${q.days || 1} дн.`}. Застава — ${fmtN(V)} кредитів: виконаєш — отримаєш ${fmtN(V * 3)} (застава ×2 і ще ${fmtN(V)} за місію), ні — застава згорить. Перекинути чи відстрочити не можна.`;
+      const card = `«${q.t}» — ${q.desc} ${RAR[q.rar].n} виклик, ${offerDue(q)}. Застава — ${fmtN(V)} ${CRED(V)}: виконаєш — отримаєш ${fmtN(V * 3)} (застава ×2 і ще ${fmtN(V)} за місію), ні — застава згорить. Перекинути чи відстрочити не можна.`;
       if (bal < V) { await h.say(`${card} На рахунку зараз ${fmtN(bal)} — застави не вистачає. Наступного разу.`); q.st = "declined"; q.at = Date.now(); saveQ(); render(); return h.isOpen(); }
       const j = await h.choose(card, ["Беру маневр", "Не цього разу"], "hall__acts--row");
       if (j === "closed") return false;
@@ -1878,7 +1882,7 @@
   /* катсцени в черзі: якщо екран зайнятий (аркуш нагороди, контейнер, ритуал, картка) — не губимо, а пробуємо знову, щойно звільниться */
   let sceneT = null;
   /* ще тягнемо копію з іншого пристрою (або вона вже тут, а памʼять стара) — побачене там не повториться тут; перевіряємо перед кожною сценою */
-  const held = () => !!(window.ORDO_VAULT && window.ORDO_VAULT.hold && window.ORDO_VAULT.hold());
+  const held = () => !!(window.ORDO_VAULT && window.ORDO_VAULT.hold && window.ORDO_VAULT.hold()) || !!(API().queueBusy && API().queueBusy());      // іде синк або черга ревю й цілей
   /* «один показ»: перед сценою, що зʼявляється сама, — атомарна позначка в базі; другий пристрій отримає false і сцену не відкриє */
   const claimOk = (k) => { const C = window.ORDO_CLOUD; return C && C.active && C.active() ? C.claim(k) : Promise.resolve(true); };
   const scenesLater = () => { clearTimeout(sceneT); if (!document.hidden) sceneT = setTimeout(scenes, 2500); };
@@ -1889,9 +1893,9 @@
     if (!H() || H().isOpen() || (A.queueBusy && A.queueBusy())) return scenesLater();
     if (held()) return scenesLater();
     const intro = $("intro"); if (intro && !intro.hasAttribute("hidden")) return scenesLater();
-    if (document.querySelector(".rite.open, .sheet.open, .confirm.open, .kc")) return scenesLater();
+    if (document.querySelector(".rite.open, .sheet.open, .confirm.open, .kc, .ach-ban, .sty-intro")) return scenesLater();
     { const V = window.ORDO_VAULT; if (V && V.fresh && !(await V.fresh())) return scenesLater();       // показане щойно на іншому пристрої тут не повториться
-      if (busy || !H() || H().isOpen() || document.querySelector(".rite.open, .sheet.open, .confirm.open, .kc")) return scenesLater(); }
+      if (busy || !H() || H().isOpen() || document.querySelector(".rite.open, .sheet.open, .confirm.open, .kc, .ach-ban, .sty-intro")) return scenesLater(); }
     busy = true;
     try {
       if (isNight()) { if (X.knighted) await nightScene(); return; }           // уночі — лише варта, без доручень і подій
@@ -2174,7 +2178,7 @@
     const L = Object.entries(S.arch || {}).filter(([, e]) => oldArch(e) && realArch(e) && e.n && e.n.length).sort((a, b) => (b[1].at || 0) - (a[1].at || 0));
     const LT = (D().LETTERS || []).filter((l) => l.id <= "2026-11-30").slice().reverse();
     if (!L.length && !LT.length) return "";
-    return `<section class="st-sec oa"><details><summary class="st-h">Архів Ордену <em>30.09 — 30.11.2026 · ${L.length} розмов · ${LT.length} листів</em></summary>
+    return `<section class="st-sec oa"><details><summary class="st-h">Архів Ордену <em>30.09 — 30.11.2026 · ${L.length} ${R.pl(L.length, ["розмова", "розмови", "розмов"])} · ${LT.length} ${R.pl(LT.length, ["лист", "листи", "листів"])}</em></summary>
       <p class="oa__lead">Перша книга: усе, що сказали храмовники. Лише для читання — покликати їх уже не можна.</p>
       <ul class="oa__list">${LT.map((l) => `<li><button type="button" data-oa="l:${esc(l.id)}"><b>«${esc(l.title || "Лист")}»</b><span>${human(l.id)} · лист</span></button></li>`).join("")}
       ${L.map(([k, e]) => `<li><button type="button" data-oa="a:${esc(k)}"><b>${esc(e.title || (e.n[0].s || "").slice(0, 60))}</b><span>${human(e.d)} · ${esc(ORDER_N[e.who] || "Орден")}</span></button></li>`).join("")}</ul></details></section>`;
@@ -2216,7 +2220,7 @@
     if (!replay && m.reward && !isTestMo(m.id) && !X.e["mo:" + m.id]) {
       const before = totalXP(), [xp, gold] = MO_REW[rarOk(m.rar)];
       X.e["mo:" + m.id] = { d: today(), xp, gold, src: "moment", why: m.title || "Слово офіцера" }; saveX();
-      after(before); toast(`Дар офіцера: <b>+${xp}</b> досвіду · <b>+${gold}</b> кредитів`, "is-gift");
+      after(before); toast(`Дар офіцера: <b>+${xp}</b> досвіду · <b>+${gold}</b> ${CRED(gold)}`, "is-gift");
     }
     if (!replay && m.gift && window.ORDO_GOLD) window.ORDO_GOLD.gift(m.gift, m.id);
     if (h.isOpen() && !replay) h.close();
@@ -2356,9 +2360,9 @@
     if (hd.steps != null || hd.sleepMin || hd.up || hd.mind || hd.duo || apm.length || wl || slLine || canFix) h += `<div class="dy-body-line dy-body-line--fix">${hd.up ? `<span${hf("up")}><svg><use href="#i-sun"/></svg>підйом <b>${hd.up}</b>${fxm("up")}</span>` : ""}${hd.sleepMin ? `<span${hf("sleep")}><svg><use href="#i-moon"/></svg>сон <b>${hm(hd.sleepMin)}</b>${fxm("sleep")}</span>` : ""}${slLine}${hd.steps != null ? `<span${hf("steps")}><svg><use href="#i-steps"/></svg><b>${fmtN(hd.steps)}</b> кроків${fxm("steps")}</span>` : ""}${hd.mind ? `<span${hf("app:" + mindN)}>медитація${hd.mind > 1 ? ` <b>×${hd.mind}</b>` : ""}</span>` : ""}${hd.duo && (hd.duo.streak || hd.duo.today) && !(hd.apps && hd.apps.duolingo && hd.apps.duolingo.min >= 1) ? `<span${hf("app:duolingo")}>duolingo${hd.duo.streak ? ` <b>${hd.duo.streak}</b>🔥` : ""}${hd.duo.today ? ` · +${hd.duo.today} XP` : ""}</span>` : ""}${apm.map(([n, a]) => `<span${hf("app:" + n)}>${n === "reading" ? `<svg><use href="#i-book"/></svg>` : ""}${esc(appName(n))} <b>${Math.floor(a.min)}</b> хв${fxm("app:" + n)}${n === "duolingo" && hd.duo && hd.duo.streak ? ` · <b>${hd.duo.streak}</b>🔥` : ""}</span>`).join("")}${wl ? `<span${hf("weight", wDay)}>вага <b>${fmtN(wl)}</b>${fxm("weight", wDay)}${wa && wa !== wl ? ` · ~${fmtN(wa)}` : ""}</span>` : ""}${canFix ? `<button type="button" class="dy-fx-add" data-hfix="" aria-label="виправити чи додати показник">✎</button>` : ""}</div>`;
     let more = "";                              // другорядне (кроки за місяць/рік, синхронізація) — під «більше»
     const pk = pDay(k);
-    if (pk && pk.hands) h += `<div class="dy-body-line dy-body-line--sub"><span>покер <b>${fmtN(pk.hands)}</b> роздач${pk.sessions ? ` · ${pk.sessions} ${pk.sessions === 1 ? "сесія" : pk.sessions < 5 ? "сесії" : "сесій"}, ${(pk.min || 0) < 60 ? `${pk.min || 0} хв` : hm(pk.min).replace(" 00 хв", "")}` : ""}${pk.bb != null ? ` · <b class="${pk.bb >= 0 ? "pk-up" : "pk-down"}">${pk.bb >= 0 ? "+" : "−"}${fmtN(Math.abs(pk.bb))} bb</b>` : ""}</span></div>`;
+    if (pk && pk.hands) h += `<div class="dy-body-line dy-body-line--sub"><span>покер <b>${fmtN(pk.hands)}</b> ${R.pl(pk.hands, ["роздача", "роздачі", "роздач"])}${pk.sessions ? ` · ${pk.sessions} ${pk.sessions === 1 ? "сесія" : pk.sessions < 5 ? "сесії" : "сесій"}, ${(pk.min || 0) < 60 ? `${pk.min || 0} хв` : hm(pk.min).replace(" 00 хв", "")}` : ""}${pk.bb != null ? ` · <b class="${pk.bb >= 0 ? "pk-up" : "pk-down"}">${pk.bb >= 0 ? "+" : "−"}${fmtN(Math.abs(pk.bb))} bb</b>` : ""}</span></div>`;
     { const pm = k === today() ? periodHands(k.slice(0, 7)) : null, usd = (c) => `${c >= 0 ? "+" : "−"}$${(Math.abs(c) / 100).toFixed(2).replace(".", ",")}`;
-      if (pm && pm.vpip != null) more += `<div class="dy-body-line dy-body-line--sub pk-stats"><span>покер, ${MN[+k.slice(5, 7) - 1]}: <b>${fmtN(pm.hands)}</b> роздач · <b class="${pm.net >= 0 ? "pk-up" : "pk-down"}">${usd(pm.net)}</b></span><span>VPIP ${fmtN(pm.vpip)} / PFR ${fmtN(pm.pfr)} · 3-bet ${fmtN(pm.tbet)} · вскриття ${fmtN(pm.wtsd)}%, виграно ${fmtN(pm.wsd)}%</span></div>`; }
+      if (pm && pm.vpip != null) more += `<div class="dy-body-line dy-body-line--sub pk-stats"><span>покер, ${MN[+k.slice(5, 7) - 1]}: <b>${fmtN(pm.hands)}</b> ${R.pl(pm.hands, ["роздача", "роздачі", "роздач"])} · <b class="${pm.net >= 0 ? "pk-up" : "pk-down"}">${usd(pm.net)}</b></span><span>VPIP ${fmtN(pm.vpip)} / PFR ${fmtN(pm.pfr)} · 3-bet ${fmtN(pm.tbet)} · вскриття ${fmtN(pm.wtsd)}%, виграно ${fmtN(pm.wsd)}%</span></div>`; }
     /* з 20.11.2026 скрипт HM3 шле й гру: VPIP/PFR, вскриття, ліміт і кожну сесію (тривалість, bb) */
     if (pk && pk.hands && pk.vpip != null) more = `<div class="dy-body-line dy-body-line--sub pk-stats"><span>${pk.stakes ? `${esc(pk.stakes)} · ` : ""}VPIP ${fmtN(pk.vpip)} / PFR ${fmtN(pk.pfr || 0)}${pk.wtsd ? ` · вскриття ${fmtN(pk.wtsd)}%, виграно ${fmtN(pk.wsd || 0)}%` : ""}</span>${(pk.sess || []).length ? `<span class="pk-sess">${pk.sess.map((x) => `<em>${x.s} · ${x.m} хв · <i class="${x.bb >= 0 ? "pk-up" : "pk-down"}">${x.bb >= 0 ? "+" : "−"}${fmtN(Math.abs(x.bb))}</i></em>`).join("")}</span>` : ""}</div>` + more;
     const sync = k !== today() ? "" : `<div class="dy-hsync"><button type="button" data-hsync>${Date.now() - hSyncAt < 2 * 60e3 ? "оновлюю… (до хвилини)" : IOS ? "↻ оновити з телефона" : "↻ оновити дані"}</button></div>`;
@@ -2375,7 +2379,7 @@
     const hd1 = k <= today() ? holdHTML(k) : "";
     h += hd1;
     if (cb && !(cb.today && hd1)) h += `<div class="dy-ret"><span class="dy-ret__t">Повернення на курс</span><span class="dy-ret__pips">${[1, 2, 3, 4, 5, 6, 7].map((i) => `<i class="${i <= cb.n ? "is-on" : ""}"></i>`).join("")}</span>
-      <span class="dy-ret__s">${cb.today ? "після зриву: 7 чистих діб — і корабель знову на курсі. Перша доба — завтра" : `${(() => { const y = holdOf(add(k, -1)); return y && y.st === "won" ? `Учора решту втримано: +${y.pay[0]} досвіду · +${y.pay[1]} кредитів. Д` : "д"; })()}оба ${cb.n + 1} з 7 без зривів · +3 досвіду щодня · на 7-й — медаль «Друге дихання»`}</span></div>`;
+      <span class="dy-ret__s">${cb.today ? "після зриву: 7 чистих діб — і корабель знову на курсі. Перша доба — завтра" : `${(() => { const y = holdOf(add(k, -1)); return y && y.st === "won" ? `Учора решту втримано: +${y.pay[0]} досвіду · +${y.pay[1]} ${CRED(y.pay[1])}. Д` : "д"; })()}оба ${cb.n + 1} з 7 без зривів · +3 досвіду щодня · на 7-й — медаль «Друге дихання»`}</span></div>`;
     /* справа «зал» на цей день; якщо відкрита лише кардіо — картка каже про кардіо, а не про план силового дня (і кнопка веде туди ж) */
     const gymLeft = ({ t, r }) => isGym(t) && !isWin(stOf(t, r, k)) && stOf(t, r, k) !== "moved" && stOf(t, r, k) !== "cancel";
     const gymT = its.find((x) => gymLeft(x) && !CARDIO_RE.test(x.t.t || "")) || its.find(gymLeft);
@@ -2402,7 +2406,7 @@
     h += `<ul class="dy-list">${open.map(({ t, r }) => rowHTML(t, r, k)).join("")}</ul>`;
     if (shut.length) h += `<ul class="dy-list dy-list--shut">${shut.map(({ t, r }) => rowHTML(t, r, k)).join("")}</ul>`;
     h += `<button class="gl-new" type="button" data-dnew="1"><svg><use href="#i-plus"/></svg>Нова ціль</button></section>`;
-    if (dayXP) h += `<button type="button" class="dy-sum" data-dxp="${k}">${k === today() ? "За сьогодні" : "За день"}: ${(() => { const g = dayGold(k); return g ? `${coinXs()}<b>+${fmtN(g)}</b> кредитів · ` : ""; })()}<b>+${fmtN(dayXP)}</b> досвіду${perfect(k) ? " · чистий день" : ""} <span class="dy-sum__more">за що ›</span></button>`;
+    if (dayXP) h += `<button type="button" class="dy-sum" data-dxp="${k}">${k === today() ? "За сьогодні" : "За день"}: ${(() => { const g = dayGold(k); return g ? `${coinXs()}<b>+${fmtN(g)}</b> ${CRED(g)} · ` : ""; })()}<b>+${fmtN(dayXP)}</b> досвіду${perfect(k) ? " · чистий день" : ""} <span class="dy-sum__more">за що ›</span></button>`;
     if (k === today() && !bad.length) h += `<button type="button" class="dy-watch-ok" data-dwatch="1">сторож: усе на місці</button>`;
     patch(box, [segR, segA + segN, segQ, h]); teaserDots();          // квести — над справами (компактно), справи — одразу під ними
   }
@@ -2717,7 +2721,7 @@
       const groups = [...new Set(rows.map((r) => r.c))].map((c) => ({ c, rows: rows.filter((r) => r.c === c) })).sort((a, b) => b.rows.reduce((s, r) => s + r.e.xp, 0) - a.rows.reduce((s, r) => s + r.e.xp, 0));
       const sx = rows.reduce((a, r) => a + r.e.xp, 0), sg = rows.reduce((a, r) => a + r.g, 0);
       h += `<div class="gs-kicker">${rel(k)}, ${human(k)}</div><div class="sheet__title dy-sht">За що досвід</div>
-        <div class="xp-tot"><b>+${fmtN(sx)}</b> досвіду${sg ? ` · ${coin}<b>+${fmtN(sg)}</b> кредитів` : ""}</div>
+        <div class="xp-tot"><b>+${fmtN(sx)}</b> досвіду${sg ? ` · ${coin}<b>+${fmtN(sg)}</b> ${CRED(sg)}` : ""}</div>
         ${groups.map((g) => `<div class="st-h st-h--sub">${g.c} <em>+${fmtN(g.rows.reduce((s, r) => s + r.e.xp, 0))}</em></div><ul class="tr-top xp-list">${g.rows.map((r) => `<li><span>${esc(lbl(r.id, r.e))}</span><b>+${r.e.xp}</b>${r.g ? `<em>${coin}${r.g}</em>` : "<em></em>"}</li>`).join("")}</ul>`).join("")}
         <p class="tr-at">справи: звичайна 8 · рідкісна 15 · легендарна 30 · міфічна 60, ланцюжок днів підряд — до +30%; «з поправкою» — частка зробленого, не більше 70%</p>
         <button type="button" class="btn btn--ghost" data-ds="close">Закрити</button>`;
@@ -2749,9 +2753,9 @@
       const perks = rankPerks(ri);
       h += `<div class="rk-big">${rankFace(ri, true)}</div><div class="gs-kicker">звання · з ${R.lv}-го рівня · ${esc(st)}</div><div class="sheet__title dy-sht">${esc(R.name)}</div>
         ${perks.length ? `<div class="gs-h">Що дає звання</div><ul class="ar-rules">${perks.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-        <div class="gs-h">Рівні</div><ul class="rk-lv">${Array.from({ length: Math.max(1, to - R.lv + 1) }, (_, i) => R.lv + i).map((L) => `<li class="${L <= lv.L ? "is-got" : ""}"><b>${L}</b><span>${lvGold(L) ? `+${lvGold(L)} кредитів · ` : ""}${L % 2 ? (L % 4 === 1 ? "жетон перекидання" : "жетон відстрочки") : "контейнер"}${chapterOf(L) ? " · сторінка хроніки" : ""}</span><i>${L <= lv.L ? "✓" : ""}</i></li>`).join("")}</ul>
+        <div class="gs-h">Рівні</div><ul class="rk-lv">${Array.from({ length: Math.max(1, to - R.lv + 1) }, (_, i) => R.lv + i).map((L) => `<li class="${L <= lv.L ? "is-got" : ""}"><b>${L}</b><span>${lvGold(L) ? `+${lvGold(L)} ${CRED(lvGold(L))} · ` : ""}${L % 2 ? (L % 4 === 1 ? "жетон перекидання" : "жетон відстрочки") : "контейнер"}${chapterOf(L) ? " · сторінка хроніки" : ""}</span><i>${L <= lv.L ? "✓" : ""}</i></li>`).join("")}</ul>
         ${ch ? `<button class="btn btn--gold" type="button" data-ds="chron" data-ch="${ch.n}" ${lv.L >= Math.min(...Object.keys(ch.pages).map(Number)) ? "" : "disabled"}>Хроніка · розділ ${ch.n}: «${esc(ch.t)}»</button>` : ""}
-        <button class="btn btn--ghost" type="button" data-ds="close">Закрити</button>`;
+        <button class="btn btn--ghost rk-close" type="button" data-ds="close">Закрити</button>`;
     } else if (sh.mode === "chron") {                   // хроніка корабля: розділ з артом, сторінки відкриваються рівнями
       const C = D().CHRONICLE || [], ch = C.find((c) => c.n === +sh.id) || C[0], lv = levelOf(totalXP()), GD = window.ORDO_GOLD;
       if (GD && GD.want) GD.want(["chron:" + ch.n]);
@@ -2769,7 +2773,7 @@
         <div class="sheet__title dy-sht">${esc(a.n)}</div><p class="dy-note dy-note--t">${esc(a.h)}</p>
         ${(() => { const w = window.ORDO_ARM && window.ORDO_ARM.achWhy ? window.ORDO_ARM.achWhy(a.id) : ""; return w ? `<p class="ach-src">${esc(w)}</p>` : ""; })()}
         ${got ? `<p class="ach-when">здобуто ${human(got)}</p>` : pr ? `<div class="gl-bar ach-bar"><i style="width:${Math.round((pr[0] / pr[1]) * 100)}%"></i></div><p class="ach-when">${fmtN(pr[0])} з ${fmtN(pr[1])}</p>` : `<p class="ach-when">ще попереду</p>`}
-        <p class="ach-rew">${a.xp || gold ? `${got ? "Дала" : "Дасть"}${gold ? ` <b>+${fmtN(gold)}</b> кредитів` : ""}${a.xp ? `${gold ? " ·" : ""} <b>+${fmtN(a.xp)}</b> досвіду` : ""}` : "Почесна — без досвіду, на згадку"}</p>
+        <p class="ach-rew">${a.xp || gold ? `${got ? "Дала" : "Дасть"}${gold ? ` <b>+${fmtN(gold)}</b> ${CRED(gold)}` : ""}${a.xp ? `${gold ? " ·" : ""} <b>+${fmtN(a.xp)}</b> досвіду` : ""}` : "Почесна — без досвіду, на згадку"}</p>
         <button class="btn btn--ghost" type="button" data-ds="close">Закрити</button>`;
     } else if (sh.mode === "fix") {
       const t = S.tasks[sh.id], r = rec(sh.k, sh.id);
@@ -2854,7 +2858,7 @@
       if (!tag && b.last && !b.body) tag = (b.inv ? w < b.last.w : w > b.last.w) ? "↑ важче" : (b.inv ? w > b.last.w : w < b.last.w) ? "↓ легше" : "= як минулого";
       lines.push(`<li class="${tag.startsWith("★") ? "is-pr" : ""}"><span>${esc(e.n)}</span><b>${S.map((x) => `${x.r}${x.w ? "×" + fmtN(x.w) : ""}`).join(" · ")}</b><em>${tag}</em></li>`);
     });
-    return `<div class="gy-sum"><div class="gy-sum__h"><b>${g.ex.length}</b> вправ · <b>${sets}</b> підходів${vol ? ` · обʼєм <b>${fmtN(Math.round(vol))}</b> кг` : ""}</div><ul>${lines.join("")}</ul></div>`;
+    return `<div class="gy-sum"><div class="gy-sum__h"><b>${g.ex.length}</b> ${R.pl(g.ex.length, ["вправа", "вправи", "вправ"])} · <b>${sets}</b> ${R.pl(sets, ["підхід", "підходи", "підходів"])}${vol ? ` · обʼєм <b>${fmtN(Math.round(vol))}</b> кг` : ""}</div><ul>${lines.join("")}</ul></div>`;
   }
   /* чернетка тренування: відмітки й числа не губляться, якщо закрив аркуш посеред залу */
   function gymDraft() { if (!sh || !sh.gym || sh.mode !== "gym" || GYM.log[sh.k]) return; GYM.draft = { k: sh.k, id: sh.id, ex: sh.gym.ex, note: sh.gym.note || "", at: Date.now() }; saveG(); }
@@ -3177,10 +3181,10 @@
     const left = q.until ? diff(today(), q.until) : 0;
     el.innerHTML = `<div class="sheet__grip"></div><div class="gs-kicker dy-kick--${q.rar}">${RAR[q.rar].n.slice(0, -2)}а місія</div><div class="sheet__title dy-sht">${esc(q.t)}</div>
       ${q.desc ? `<p class="dy-note">${esc(q.desc)}</p>` : ""}
-      <div class="sheet__stat">${q.st === "active" ? (left < 0 ? "строк минув — звіряю останні дані" : left === 0 ? "сьогодні останній день" : `до ${human(q.until)}`) : q.st === "done" ? "виконано" : q.st === "fail" ? (q.broke ? `порушено: ${esc(q.broke)}` : "не встиг") : ""} · ${coinXs()}+${fmtN(qGold(q))} кредитів · +${fmtN(q.xp)} досвіду</div>
+      <div class="sheet__stat">${q.st === "active" ? (left < 0 ? "строк минув — звіряю останні дані" : left === 0 ? "сьогодні останній день" : `до ${human(q.until)}`) : q.st === "done" ? "виконано" : q.st === "fail" ? (q.broke ? `порушено: ${esc(q.broke)}` : "не встиг") : ""} · ${coinXs()}+${fmtN(qGold(q))} ${CRED(qGold(q))} · +${fmtN(q.xp)} досвіду</div>
       ${canBreath(q) ? `<button class="btn btn--gold" type="button" data-dqs="breath">${window.ORDO_GOLD.tkIc ? window.ORDO_GOLD.tkIc("breath", "gd-tk--btn") : ""}Друге дихання — ще 2 дні, 85% мети</button>` : ""}
       ${q.st === "active" && q.type === "count" ? `<div class="dy-f dy-f--row dy-f--cur"><label>Зараз</label><input class="dy-in dy-in--n" id="dqC" inputmode="decimal" value="${q.cur || 0}"><span class="dy-unit">/ ${fmtN(q.target)} ${esc(uShow(q.unit))}</span></div>` : ""}
-      ${q.stake ? `<p class="dy-note dy-note--t">Маневр: застава ${fmtN(q.stake)} ${q.st === "active" ? "заморожена" : q.st === "done" ? "вернулась подвоєною" : "згоріла"}. Виконаєш — ${fmtN(q.stake * 3)} кредитів разом; ні — застава згорає. Відмовитись — теж згорає.</p>` : ""}
+      ${q.stake ? `<p class="dy-note dy-note--t">Маневр: застава ${fmtN(q.stake)} ${q.st === "active" ? "заморожена" : q.st === "done" ? "вернулась подвоєною" : "згоріла"}. Виконаєш — ${fmtN(q.stake * 3)} ${CRED(q.stake * 3)} разом; ні — застава згорає. Відмовитись — теж згорає.</p>` : ""}
       ${q.st === "active" && !q.stake && q.until && q.type !== "budget" && !q.flash && !q.hold && window.ORDO_GOLD && window.ORDO_GOLD.can("extend") ? `<button class="btn btn--line" type="button" data-dqs="ext">${window.ORDO_GOLD.tkIc ? window.ORDO_GOLD.tkIc("extend", "gd-tk--btn") : ""}Відстрочка +1 день</button>` : ""}
       ${q.st === "active" && !q.stake && q.until && q.type !== "budget" && !q.flash && !q.hold && window.ORDO_GOLD && window.ORDO_GOLD.srcLabel && window.ORDO_GOLD.srcLabel("extend") ? `<p class="dy-note">${esc(window.ORDO_GOLD.srcLabel("extend"))}</p>` : ""}
       ${q.st === "active" && q.hold ? `<p class="dy-note dy-note--t">Це протокол на строк: виконано — коли витримаєш до ${human(q.until)} включно. Корабель зарахує сам${q.from ? ` · день ${Math.min(diff(q.from, today()) + 1, diff(q.from, q.until) + 1)} з ${diff(q.from, q.until) + 1}` : ""}.</p>` : ""}
@@ -3196,7 +3200,7 @@
       if (a === "cur") { const c = numIn(($("dqC") || {}).value); if (c != null) { q.cur = Math.max(0, c); q.at = Date.now(); if (q.target && q.cur >= q.target) { closeSheet(); el.onclick = null; qDone(q.id); return; } saveQ(); } closeSheet(); el.onclick = null; render(); return; }
       if (a === "ext") { const paid = q.type !== "budget" && !q.flash && !q.hold && window.ORDO_GOLD.use("extend", true); if (paid) { q.until = add(q.until, 1); q.at = Date.now(); saveQ(); fx("yes"); toast(`місія — до <b>${human(q.until)}</b> · ${paid}`); } closeSheet(); el.onclick = null; render(); return; }
       if (a === "breath") { if (canBreath(q) && window.ORDO_GOLD.use("breath")) { secondWind(q); fx("yes"); buzz("medium"); toast(`Друге дихання: <b>${esc(q.t)}</b> — до ${human(add(today(), 1))}`, "is-gift"); } closeSheet(); el.onclick = null; render(); return; }
-      if (a === "drop" && q.stake && q.st === "active" && !confirm(`Маневр: застава ${fmtN(q.stake)} кредитів згорить. Відмовитись?`)) return;
+      if (a === "drop" && q.stake && q.st === "active" && !confirm(`Маневр: застава ${fmtN(q.stake)} ${CRED(q.stake)} згорить. Відмовитись?`)) return;
       if (a === "drop" && q.st === "active" && window.ORDO_WHY && !(await window.ORDO_WHY({ what: "quest", t: q.t, title: "Відпустити місію", ok: "Відпустити місію" }))) return;     // «Чому?» — у Журнал
       if (a === "drop") { q.st = "declined"; q.at = Date.now(); saveQ(); buzz("light"); closeSheet(); el.onclick = null; render(); toast(`Місію «${esc(q.t)}» відпущено`); }
       if (a === "letgo") { q.revived = 1; q.at = Date.now(); q.stAt = Date.now(); saveQ(); buzz("light"); closeSheet(); el.onclick = null; render(); }
@@ -3224,7 +3228,7 @@
         <span class="dy-g__next">до ${lv.L + 1}-го рівня — ${fmtN(lv.to - lv.xp)}${lv.next ? ` · звання «${esc(lv.next.name)}» з ${lv.next.lv}-го` : ""}</span></div></div>
       <div class="dy-g__bars" aria-label="Досвід за 14 днів">${last14.map((x) => `<i style="height:${Math.round(4 + 40 * x.xp / mx)}px" title="${human(x.k)}: ${x.xp}"></i>`).join("")}</div>
       <div class="dy-g__qs"><span class="dy-q--rare"><b>${qn("rare")}</b>рідкісних</span><span class="dy-q--legend"><b>${qn("legend")}</b>легендарних</span><span class="dy-q--myth"><b>${qn("myth")}</b>міфічних</span></div>
-      ${(() => { const f = faith(); return `<div class="dy-g__qs dy-g__faith"><span><b>${f.total}</b>діб на курсі</span><span><b>${f.d30}/${f.n30}</b>за 30 днів</span><span><b>${f.best}</b>найдовше поспіль</span></div>`; })()}
+      ${(() => { const f = faith(); return `<div class="dy-g__qs dy-g__faith"><span><b>${f.total}</b>${R.pl(f.total, ["доба", "доби", "діб"])} на курсі</span><span><b>${f.d30}/${f.n30}</b>за 30 днів</span><span><b>${f.best}</b>найдовше поспіль</span></div>`; })()}
       ${medalsLink()}`;
     const done = Q.list.filter((q) => q.st === "done" && (q.from || q.offerOn || "9999") >= "2026-11-30").slice(-6).reverse();
     if (done.length) h += `<div class="st-h st-h--sub">Хроніка місій</div><ul class="dy-qlog">${done.map((q) => `<li class="dy-q--${q.rar}"><b><i class="dy-qlog__ok">✓</i>${esc(q.t)}</b><span>${human(q.end)} · ${qRew(q)}</span></li>`).join("")}</ul>`;
@@ -3261,7 +3265,7 @@
         ${on.length || (all && off.length) ? `<div class="dy-ach">${on.concat(all ? off : []).map((a) => medal(a)).join("")}</div>` : ""}
         ${off.length ? `<button type="button" class="md-more" data-mdg="${g}">${all ? "згорнути" : `ще ${off.length} ›`}</button>` : ""}</section>`; }).join("");
     const old = got.filter(achPast);                                        // здобуте до 1.12 — окремою згорнутою полицею, щоб не заступало нове
-    if (old.length) h += `<section class="md-sec"><div class="st-h">Архів Ордену <em class="md-c">${old.length}</em></div>${mdOpen.past ? `<div class="dy-ach">${old.map((a) => medal(a)).join("")}</div>` : ""}<button type="button" class="md-more" data-mdg="past">${mdOpen.past ? "сховати" : `${old.length} медалей до 1 грудня ›`}</button></section>`;
+    if (old.length) h += `<section class="md-sec"><div class="st-h">Архів Ордену <em class="md-c">${old.length}</em></div>${mdOpen.past ? `<div class="dy-ach">${old.map((a) => medal(a)).join("")}</div>` : ""}<button type="button" class="md-more" data-mdg="past">${mdOpen.past ? "сховати" : `${old.length} ${R.pl(old.length, ["медаль", "медалі", "медалей"])} до 1 грудня ›`}</button></section>`;
     h += `<section class="md-sec"><div class="st-h">Шлях звань</div><ol class="dy-ranks">${RANKS.map((r, i) => `<li class="${i < lv.ri ? "is-past" : i === lv.ri ? "is-on" : ""}" data-rank="${i}" role="button">${rankFace(i)}<b>${esc(r.name)}</b><span>з ${r.lv}-го</span></li>`).join("")}</ol></section>`;
     return h;
   }
@@ -3287,8 +3291,8 @@
     const seen = S.ban;
     const due = ACHS.filter((a) => ACH[a.id] && !seen[a.id]).sort((a, b) => (ACH[a.id] < ACH[b.id] ? -1 : 1));
     if (!due.length) return;
-    const h = H();
-    if ((h && h.isOpen()) || document.querySelector(".sheet.open, .confirm.open, .rite.open, .kc") || document.hidden || busy) { setTimeout(medalCheck, 2500); return; }
+    const taken = () => { const x = H(); return (x && x.isOpen()) || document.querySelector(".sheet.open, .confirm.open, .rite.open, .kc, .sty-intro") || document.hidden || busy; };
+    if (taken()) { setTimeout(medalCheck, 2500); return; }
     if (held()) { setTimeout(medalCheck, 2500); return; }                      // іде синк: можливо, цей банер уже показано на іншому пристрої
     { const V = window.ORDO_VAULT;                                              // і ще раз питаємо сервер просто перед показом
       if (V && V.fresh && !medalCheck.ok) { banBusy = true; V.fresh().then((ok) => { banBusy = false; if (ok) medalCheck.ok = 1; setTimeout(medalCheck, ok ? 0 : 2500); }).catch(() => { banBusy = false; }); return; }
@@ -3297,7 +3301,7 @@
     claimOk("ban:" + due[0].id).then((ok) => { if (!ok) { banBusy = false; setTimeout(medalCheck, 50); return; }
       /* 24.11: арт медалі — спершу просимо й чекаємо до ~4 с (банер без картинки виглядав порожнім); не встиг — підставимо, коли доїде */
       const GD = window.ORDO_GOLD, a = due[0]; if (GD && GD.want && !(GD.achArt && GD.achArt(a.id))) GD.want(["ach:" + a.id]);
-      let n = 0; const go = () => { if (GD && GD.achArt && !GD.achArt(a.id) && n++ < 8) { setTimeout(go, 500); return; } showBanner(a, due.length - 1, () => { banBusy = false; setTimeout(medalCheck, 350); }); }; go(); });
+      let n = 0; const go = () => { if (GD && GD.achArt && !GD.achArt(a.id) && n++ < 8) { setTimeout(go, 500); return; } if (taken() || held()) { setTimeout(go, 1200); return; } showBanner(a, due.length - 1, () => { banBusy = false; setTimeout(medalCheck, 350); }); }; go(); });
   }
   function showBanner(a, more, done) {
     const gname = (ACH_G.find(([g]) => g === achG(a)) || [])[1] || "", gold = ACH[a.id] >= "2026-11-08" ? ECON.achGold(a.xp, ACH[a.id]) : 0;
@@ -3307,8 +3311,8 @@
       <div class="ach-big tier-${a.tier || "gold"} is-on">${achFace(a, true)}</div>
       <div class="ach-ban__t">Нагороду здобуто</div><div class="ach-ban__n">${esc(a.n)}</div>
       <p class="ach-ban__h">${esc(a.h)}</p>
-      ${a.xp || gold ? `<p class="ach-ban__r">${gold ? `<b>+${fmtN(gold)}</b> кредитів` : ""}${a.xp ? `${gold ? " · " : ""}<b>+${fmtN(a.xp)}</b> досвіду` : ""}</p>` : `<p class="ach-ban__r">почесна — на згадку</p>`}
-      <button class="btn btn--gold" type="button">${more > 0 ? `Далі · ще ${more}` : "Слава корабля"}</button></div>`;
+      ${a.xp || gold ? `<p class="ach-ban__r">${gold ? `<b>+${fmtN(gold)}</b> ${CRED(gold)}` : ""}${a.xp ? `${gold ? " · " : ""}<b>+${fmtN(a.xp)}</b> досвіду` : ""}</p>` : `<p class="ach-ban__r">почесна — на згадку</p>`}
+      <button class="btn btn--gold" type="button">${more > 0 ? `Далі · ще ${more}` : "Прийняти"}</button></div>`;
     document.body.appendChild(el); void el.offsetWidth; el.classList.add("on"); fx("date"); buzz("heavy");
     const late = () => { const b = el.querySelector(".ach-big"); if (b && !b.querySelector("img") && window.ORDO_GOLD && window.ORDO_GOLD.achArt && window.ORDO_GOLD.achArt(a.id)) b.innerHTML = achFace(a, true); };
     window.addEventListener("ordo-art", late);

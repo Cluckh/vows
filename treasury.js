@@ -157,7 +157,7 @@
     const curve = rollCurve(R, 14), wk = curve.length > 7 ? R.bal - curve[curve.length - 8].v : null;
     const tip = nBI < ROLL_DOWN ? `менше ${ROLL_DOWN} БІ — за правилом даунгрейд на NL${LIMITS[i - 1] || 2}` : up && upNeed <= 0 ? `≥ ${ROLL_UP} БІ NL${up} — за правилом апгрейд відкрито` : up ? `до NL${up} (${ROLL_UP} БІ) — ще ${eur(Math.max(0, upNeed))} · даунгрейд нижче ${eur(bi * ROLL_DOWN)}` : "";
     return `<div class="tr-jar tr-roll"><div class="tr-jar__h"><span>покер · HM3 · NL${bb}</span><b>банкрол</b><strong>≈ ${eur(R.bal)}</strong></div>
-      <div class="tr-row"><span><b>${nBI.toLocaleString("uk-UA", { maximumFractionDigits: 1 })}</b> БІ</span><span>від звірки <b class="${R.w.c >= 0 ? "pk-up" : "pk-down"}">${eur(R.w.c, 1)}</b>${R.w.hands ? ` · ${R.w.hands.toLocaleString("uk-UA")} роздач` : ""}</span>${wk != null ? `<span>за тиждень <b class="${wk >= 0 ? "pk-up" : "pk-down"}">${eur(wk, 1)}</b></span>` : ""}</div>
+      <div class="tr-row"><span><b>${nBI.toLocaleString("uk-UA", { maximumFractionDigits: 1 })}</b> БІ</span><span>від звірки <b class="${R.w.c >= 0 ? "pk-up" : "pk-down"}">${eur(R.w.c, 1)}</b>${R.w.hands ? ` · ${R.w.hands.toLocaleString("uk-UA")} ${window.ORDO_RULES.pl(R.w.hands, ["роздача", "роздачі", "роздач"])}` : ""}</span>${wk != null ? `<span>за тиждень <b class="${wk >= 0 ? "pk-up" : "pk-down"}">${eur(wk, 1)}</b></span>` : ""}</div>
       ${sparkSVG(curve)}
       ${tip ? `<p class="tr-roll__tip">${tip}</p>` : ""}
       <p class="tr-at">звірка ${new Date(R.A.ts).toLocaleString("uk-UA", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}: ${eur(R.A.v)}${lastFix ? ` · остання поправка ${eur(lastFix.fix, 1)}` : ""} · рахується з HM3 приблизно, звіряти — коли захочеш</p>

@@ -91,7 +91,7 @@
     return { last, best, prs, H };
   }
   const unit = (e) => (e.body ? "" : e.inv ? " кг компенс." : e.per ? " кг/стор" : " кг");
-  const setsTxt = (x, e) => !x ? "—" : `${e.body ? "" : fmtN(x.w) + unit(e) + " · "}${x.reps.every((r) => r === x.reps[0]) ? `${x.reps.length}×${x.reps[0]}` : x.reps.join("+")}`;
+  const setsTxt = (x, e) => !x ? "—" : `${e.body || (!x.w && !e.inv) ? "" : fmtN(x.w) + unit(e) + " · "}${x.reps.every((r) => r === x.reps[0]) ? `${x.reps.length}×${x.reps[0]}` : x.reps.join("+")}`;
   const typeOf = (exs, cat) => { const cnt = {}; (exs || []).forEach((x) => { const e = findEx(x.n, cat); if (e && e.day && e.day !== "*") cnt[e.day] = (cnt[e.day] || 0) + 1; }); return topDay(cnt); };
 
   /* план наступного залу */
@@ -439,7 +439,7 @@
     if (a === "bdrop") { const o = LIB.books[sel] = LIB.books[sel] || {}; o.st = "drop"; o.dd = today(); o.mt = Date.now(); saveL(); mode = "lib"; render(); return; }
     if (a === "bback") { const o = LIB.books[sel] = LIB.books[sel] || {}; o.st = "queue"; o.dd = null; o.mt = Date.now(); saveL(); render(); return; }
     if (a === "addg" || a === "addb") {
-      const t = ($("lbT").value || "").trim(); if (!t) return;
+      const t = ($("lbT").value || "").trim(); if (!t) { $("lbT").focus(); return; }
       const id = (a === "addg" ? "g" : "b") + Date.now().toString(36);
       if (a === "addg") LIB.games[id] = { t, st: "play", mt: Date.now() }; else LIB.books[id] = { t, st: "queue", mt: Date.now() };
       saveL(); fx("yes"); render(); return;

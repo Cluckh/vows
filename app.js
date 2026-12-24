@@ -369,7 +369,7 @@ window.ORDO_START = function () {
      одним тонким рядком (можна сховати). Зламана — назавжди: пломба розбита (арт scene:sealx), повернути не можна.
      Прив'язана до протоколу (vow) — ламається сама, якщо після дати присяги цей протокол зірвався.
      Дані — ordo.pledge.list (синхронізується), події «дав / зламав» — у Журнал. */
-  const PL_TAB = { board: "Протоколи", day: "День", armory: "Спортвідсік", stats: "Журнал", goals: "Цілі", treasury: "Трюм" };
+  const PL_TAB = { board: "Протоколи", day: "Доба", armory: "Спортвідсік", stats: "Журнал", goals: "Курс", treasury: "Трюм" };
   const plGet = () => { const P = LS.get("ordo.pledge", null) || {}; P.list = P.list || {}; return P; };
   const plSave = (P) => LS.set("ordo.pledge", P);
   const plDays = (a, b) => Math.max(0, Math.round((parseLocal(b) - parseLocal(a)) / 864e5) + 1);
@@ -991,7 +991,7 @@ window.ORDO_START = function () {
   /* медальйон офіцера з реплікою (Каллі, Інтендант) */
   const cardId = (who) => who === D.SENESCHAL ? "seneschal" : who === D.CHRONICLER ? "chronicler" : Object.keys(D.KEEPERS || {}).find((k) => D.KEEPERS[k] === who) || "";
   const medallion = (who, fig, text, cls) => window.ORDO_HALL && who ? `<div class="md${cls ? " " + cls : ""}"><div class="md__fig${who.art ? relCls(cardId(who)) : ""}"${who.art ? ` data-card="${cardId(who)}"` : ""}>${who.art ? relB(cardId(who)) : ""}${who.art ? `<img class="md__img" src="${esc(who.art)}" alt="">` : window.ORDO_HALL.figure(typeof fig === "string" ? { head: fig } : fig)}</div>
-    <div class="md__txt"><div class="md__who">${esc(who.name)} · ${esc(who.title)}</div><p class="md__say">${esc(text)}</p></div></div>` : "";
+    <div class="md__txt"><div class="md__who">${esc(who.name)} · ${esc(who.title)}</div><p class="md__say">${window.ORDO_MARK ? window.ORDO_MARK(esc(text)) : esc(text)}</p></div></div>` : "";
   const fill = (tpl, o) => tpl.replace(/\{(\w+)\}/g, (_, k) => o[k] != null ? o[k] : "");
   function chronicler() {
     const C = D.CHRONICLER; if (!C) return "";
@@ -1081,7 +1081,7 @@ window.ORDO_START = function () {
   }
   function renderStats() {
     const box = $("statsBody"); if (!box) return;
-    const sub = $("stSub"); if (sub) sub.textContent = `усе записується з ${fmtKey(SINCE)}`;
+    const sub = $("stSub"); if (sub) sub.textContent = `записи з ${fmtKey(SINCE)}`;
     const seg = `<div class="st-seg" role="tablist">
       <button type="button" data-mode="month" class="${statsMode === "month" ? "is-on" : ""}">Місяць</button>
       <button type="button" data-mode="year" class="${statsMode === "year" ? "is-on" : ""}">Рік</button></div>`;
@@ -1623,7 +1623,7 @@ window.ORDO_START = function () {
     const box = $("goalsBody"); if (!box) return;
     settleAll();
     const now = new Date(), Y = String(now.getFullYear()), M = monthKey(now);
-    const sub = $("glSub"); if (sub) sub.textContent = "ставляться й підсумовуються зранку 1-го";
+    const sub = $("glSub"); if (sub) sub.textContent = "підсумок — зранку 1-го";
     const pend = pendingTasks();
     /* 30.11.2026: блоки «Курсу» згортаються тапом по заголовку; вибір пам'ятає цей пристрій. Без вибору — згорнуті підсумовані періоди й довідка */
     const FOLD = LS.get("ordo.k.glFold", {}) || {};
@@ -1768,7 +1768,7 @@ window.ORDO_START = function () {
       if (E) { const DY = window.ORDO_DAY, law = (r) => DY && DY.goalLaw ? DY.goalLaw(gs.kind, gs.key, (draft ? P.items.concat([it]) : P.items).map((x) => (x.id === it.id ? Object.assign({}, x, { rar: r }) : x)), Object.assign({}, it, { rar: r })) : 1;
         const m = law(it.rar || "rare"), [xp, gold] = E[ek][it.rar || "rare"].map((v) => Math.round(v * m)), old = it.done && it.done < "2026-10-26";
         h += `<div class="gs-h">Рідкість</div><div class="cmp__ops gs-src gs-rar">${Object.keys(RN).map((r) => `<button type="button" data-grar="${r}" class="rar-${r}${(it.rar || "rare") === r ? " is-on" : ""}">${RN[r]} · ${Math.round(E[ek][r][0] * law(r))} досв · ${Math.round(E[ek][r][1] * law(r))} кр</button>`).join("")}</div>${m < 1 ? `<p class="cmp__hint">Закон рідкості: ${it.done ? `ця ${it.rar === "myth" ? "міфічна" : "легендарна"} виконана не першою в ${gs.kind === "y" ? "році" : "місяці"} — ${Math.round(m * 100)}%` : `цього ${gs.kind === "y" ? "року" : "місяця"} вже виконано ${it.rar === "myth" ? "міфічну" : "легендарну"} ціль — наступна платить ${Math.round(m * 100)}%`}, але не менше за ${it.rar === "myth" ? "легендарну" : "рідкісну"}.</p>` : ""}
-          <p class="cmp__hint">${old ? "Виконано до 26 жовтня, коли корабель ще не платив досвідом і кредитами, — нагороди за неї нема." : it.done ? `Зараховано: ${xp} досвіду й ${gold} кредитів.` : `Коли виконаєш: ${xp} досвіду й ${gold} кредитів.`}</p>`; } }
+          <p class="cmp__hint">${old ? "Виконано до 26 жовтня, коли корабель ще не платив досвідом і кредитами, — нагороди за неї нема." : it.done ? `Зараховано: ${xp} досвіду й ${gold} ${pluralUk(gold, ["кредит", "кредити", "кредитів"])}.` : `Коли виконаєш: ${xp} досвіду й ${gold} ${pluralUk(gold, ["кредит", "кредити", "кредитів"])}.`}</p>`; } }
     const withPlus = !locked && t === "count";
     h += `<p class="cmp__hint">${GT[t].hint}</p><div class="gs-detail${withPlus ? " gs-detail--plus" : ""}" data-stepbox="cur"><div>${detailHTML(it, gs.kind, gs.key, true)}</div>${withPlus ? plusBtn("cur", true) : ""}</div>`;
     if (!locked && (t === "count" || t === "measure")) {
@@ -1978,9 +1978,9 @@ window.ORDO_START = function () {
       if (C) voice("enVoice", witness(kind, null), pickR(C.ready));
       const ti = $("enTitle"); if (ti) ti.textContent = kind === "y" ? `Цілі на ${key} рік` : `Цілі на ${monthName(key)}`;
       const le = $("enLead"); if (le) le.textContent = kind === "y"
-        ? (key === "2026" ? "До кінця 2026. По одній; тип підкажу з тексту. 31 грудня ти чесно відмітиш кожну, і рік отримає звання."
+        ? (key === "2026" ? "До кінця 2026. По одній; тип підкажу з тексту. Зранку 1 січня ти чесно відмітиш кожну, і рік отримає звання."
                           : "На весь рік. Тап по доданій — рідкість (і сингулярна), дані, привʼязка. По одній; тип підкажу з тексту. Зранку 1 січня ти чесно відмітиш кожну, і рік отримає звання.")
-        : `Весь ${monthName(key)}. По одній; тип підкажу з тексту. Тап по доданій — рідкість, дані, привʼязка. Зранку 1-го, коли місяць мине, — ревю й медаль.`;
+        : `Весь ${monthName(key)}. По одній; тип підкажу з тексту. Тап по доданій — рідкість, дані, привʼязка. Зранку 1-го — ревю й медаль.`;
       const list = $("enList"), done = $("enDone"), cmpBox = $("enComposer");
       const cmp = composer(cmpBox, kind, key);
       const draw = (anim) => {
@@ -2129,6 +2129,14 @@ window.ORDO_START = function () {
     });
   }
   let queueBusy = false;
+  /* 24.12.2026: ревю й цілі, що чекають (1 січня — ревю грудня й року), стають у чергу одразу після ритуалу — сцени екіпажу бачать queueBusy і чекають.
+     Уже відкриту розмову не перебиваємо: доти ревю стартувало під нею, і виконані цілі відмічались самі, поки пілот їх не бачив */
+  function queueSoon(ms) {
+    if (queueBusy || !pendingTasks().length) return;
+    queueBusy = true;
+    const go = () => { if ((window.ORDO_HALL && window.ORDO_HALL.isOpen()) || document.querySelector(".sheet.open, .confirm.open, .sty-intro, .ach-ban")) { setTimeout(go, 600); return; } queueBusy = false; runQueue(pendingTasks()); };
+    setTimeout(go, reduce ? 50 : ms);
+  }
   async function runQueue(tasks) {
     if (queueBusy || !tasks.length) return;
     queueBusy = true;
@@ -2657,7 +2665,9 @@ window.ORDO_START = function () {
   if ("serviceWorker" in navigator) {
     const sw = navigator.serviceWorker;
     let hadCtl = !!sw.controller, reloadPending = false, reloading = false;
-    const reloadNow = () => { if (reloading) return; reloading = true; location.reload(); };
+    /* 24.12.2026: недописаний текст (доповідь, коментар, присяга) чи відкрита сцена — оновлення чекає до наступного згортання */
+    const busyNow = () => (window.ORDO_HALL && window.ORDO_HALL.isOpen && window.ORDO_HALL.isOpen()) || [...document.querySelectorAll(".open textarea, .open input:not([type=range]):not([type=checkbox])")].some((x) => x.value.trim() && x.value !== x.defaultValue);
+    const reloadNow = () => { if (reloading || busyNow()) { reloadPending = true; return; } reloading = true; location.reload(); };
     sw.addEventListener("controllerchange", () => {
       if (!hadCtl) { hadCtl = true; return; }   // перша установка — сторінка вже свіжа
       if (document.visibilityState === "hidden") reloadNow(); else reloadPending = true;       // нова версія — коли згорнеш, не на очах

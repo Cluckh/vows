@@ -3,13 +3,18 @@
    тож нова версія приходить одразу після деплою; кеш — запасний для офлайну.
    Версію бампати при кожній зміні (+1 до номера нижче): так телефон дізнається
    про оновлення й тихо перезавантажить додаток. */
-const CACHE = "ordo-v411";
+const CACHE = "ordo-v412";
+const SLOW = 4000;
+let deaf = 0;                    // коли мережа востаннє промовчала: далі пів хвилини чекаємо недовго, інакше паузи складаються
 const ASSETS = [
   "./", "./index.html", "./styles.css", "./desk.css", "./rules.js", "./app.js", "./hall.js", "./day.js", "./treasury.js", "./gold.js", "./arm.js", "./boot.js", "./story.js", "./panel.js", "./trainer.js", "./sb.js", "./cloud.js", "./vault.json",
-  "./manifest.webmanifest", "./art/s/bg-day.webp", "./art/s/bg-night.webp",
+  "./ship.html", "./ship.js", "./ship-world.js", "./three.min.js",
+  "./manifest.webmanifest", "./art/s/bg-day.webp", "./art/s/bg-night.webp", "./art/s/bg-p1.webp", "./art/s/bg-p2.webp", "./art/s/bg-p3.webp", "./art/s/bg-p4.webp",
   "./art/s/commander.webp", "./art/s/commander-full.webp", "./art/s/doctor.webp", "./art/s/navigator.webp", "./art/s/engineer.webp", "./art/s/alien.webp",
   "./art/s/quartermaster.webp", "./art/s/ai.webp", "./art/s/narrator.webp", "./art/s/letter.webp", "./art/s/hall-day.webp", "./art/s/hall-night.webp",
   "./art/s/map-0.webp", "./art/s/map-1.webp", "./art/s/map-2.webp", "./art/s/map-3.webp", "./art/s/map-4.webp",
+  "./art/s/ai-cold.webp", "./art/s/ai-warm.webp", "./art/s/alien-cold.webp", "./art/s/alien-warm.webp", "./art/s/commander-cold.webp", "./art/s/commander-warm.webp", "./art/s/doctor-cold.webp", "./art/s/doctor-warm.webp",
+  "./art/s/engineer-cold.webp", "./art/s/engineer-warm.webp", "./art/s/navigator-cold.webp", "./art/s/navigator-warm.webp", "./art/s/quartermaster-cold.webp", "./art/s/quartermaster-warm.webp",
   "./s2-icon-180.png", "./s2-icon-192.png", "./s2-icon-512.png",
   "./fonts/Exo2-cyrillic.woff2", "./fonts/Exo2-latin.woff2", "./fonts/Exo2i-cyrillic.woff2", "./fonts/Exo2i-latin.woff2", "./fonts/Mono-cyrillic.woff2", "./fonts/Mono-latin.woff2", "./music/steller-dreams.mp3"
 ];
@@ -18,7 +23,7 @@ self.addEventListener("install", (e) => {
   /* по одному: якщо якийсь файл недоступний, установка все одно не падає */
   e.waitUntil(
     caches.open(CACHE)
-      .then((c) => Promise.allSettled(ASSETS.map((a) => c.add(new Request(a, { cache: "reload" })))))
+      .then((c) => Promise.allSettled(ASSETS.map((a) => c.add(new Request(a, { cache: /art\/|fonts\/|music\/|three/.test(a) ? "no-cache" : "reload" })))))   // важке й незмінне — з перевіркою, не качаємо наново
       .then(() => self.skipWaiting())
   );
 });
@@ -33,25 +38,23 @@ self.addEventListener("activate", (e) => {
   );
 });
 
-/* 24.12.2026: інтернет є, але не тягне (метро, ліфт) — запит висить без кінця, і застосунок не відкривався зовсім. Через 6 с беремо кеш, але лише
-   точно ту саму адресу (з ?v=…): стара сторінка бере свої старі файли, нова чекає нових — версії не змішуються. Далі пів хвилини мережу чекаємо по 1 с */
-let lame = 0;
-const orCache = (req, p) => { let t = 0;
-  const late = new Promise((ok) => { t = setTimeout(ok, Date.now() - lame < 30e3 ? 1000 : 6000); }).then(() => caches.match(req)).then((hit) => { if (hit) lame = Date.now(); return hit || p; });
-  return Promise.race([p.then((r) => { clearTimeout(t); return r; }), late]); };
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   /* чужі адреси (GitHub API зі сховищем) не чіпаємо й не кешуємо */
   if (new URL(req.url).origin !== self.location.origin) return;
   /* свої файли — завжди свіжі з мережі (з перевіркою, без 10-хв кешу) */
-  const net = fetch(req.url, { cache: "no-cache", credentials: "same-origin" });
-  e.respondWith(orCache(req, net
-      .then((r) => { if (r.ok) { const cp = r.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); } return r; })
-      .catch(() => caches.match(req)
-        .then((hit) => hit || caches.match(req, { ignoreSearch: true }))
-        .then((hit) => hit || caches.match("./index.html")))
-  ));
+  let came = false;
+  const net = fetch(req.url, { cache: "no-cache", credentials: "same-origin" })
+    .then((r) => { came = true; if (r.ok) { const cp = r.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(req, cp)).catch(() => {})); } return r; });
+  const page = req.mode === "navigate";
+  /* копія для офлайну. Сторінку-запаску віддаємо лише на відкриття сторінки: картинка чи скрипт, яких у копії немає, — чесна помилка,
+     а не index.html замість них (24.12.2026) */
+  const any = () => caches.match(req).then((hit) => hit || caches.match(req, { ignoreSearch: true })).then((hit) => hit || (page ? caches.match("./index.html") : null));
+  /* мережа є, але мовчить (ліфт, метро): через SLOW мс — копія, а свіже докачається у фоні. Скрипт чи стиль — лише точнісінько тієї ж версії (?v=),
+     щоб не змішати дві збірки */
+  const slow = new Promise((ok) => setTimeout(() => (page ? any() : caches.match(req)).then((hit) => { if (hit && !came) { deaf = Date.now(); ok(hit); } }).catch(() => {}), Date.now() - deaf < 30000 ? 400 : SLOW));
+  e.respondWith(Promise.race([net.catch(() => any().then((hit) => hit || Response.error())), slow]));
 });
 
 /* вісті від екіпажу: показати сповіщення; тап — відкрити «Сталу» на потрібній сцені (11.12.2026: іконка — s2-icon, старої icon-192 вже нема) */

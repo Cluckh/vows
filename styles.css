@@ -3007,3 +3007,25 @@ body[data-place="p4"] .scene i{background-image:url(art/s/bg-p4.webp)}
 .tn-w{margin-top:4px}.tn-w li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-size:15px;color:var(--bone);border-bottom:1px solid var(--edge-soft)}.tn-w em{flex:none}
 .tn-act{display:flex;gap:10px;margin-top:12px}.tn-act .btn{margin-top:0;padding:12px;font-size:14px}
 .tn-code code{display:block;margin-top:12px;padding:12px;border:1px solid var(--edge);border-radius:10px;font-family:var(--f-mono);font-size:14px;overflow-wrap:anywhere;-webkit-user-select:all;user-select:all;color:var(--gold-2)}
+
+/* ---------- iPhone: дрібниці перед 2027 (24.12.2026) ---------- */
+@media (max-width:700px){
+  .sheet input[type=date],.sheet .dy-in,.exile__add input,.exile__add select,textarea.gs-note{font-size:16px}      /* менше 16px — iPhone збільшує всю сторінку при дотику до поля */
+  .loh-slide__t{padding:0 16px 0 62px;font-size:11.5px;letter-spacing:.08em;line-height:1.25;text-align:center}       /* текст не ховається під ✋ */
+  .replay,.dy-today,.dy-sum,.gd-sync,.dy-fx-add{position:relative}                                                    /* палець влучає і повз тонкий рядок */
+  .replay::after,.dy-today::after,.dy-sum::after,.gd-sync::after,.dy-fx-add::after{content:"";position:absolute;inset:-12px -6px}
+}
+/* сюжетні місії: опис — до двох рядків (на телефоні обривався на півслові) */
+@media (max-width:700px){
+  .sty-gate__list span{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.3}
+  .st-goal .st-vow__name{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.25}
+}
+.dy-a--vow{cursor:default}                 /* пломба протоколу — лише знак, вікна в неї немає */
+.rk-close{margin-top:10px}
+@media (max-width:700px){.md-open__t em{white-space:normal;line-height:1.3}}
+/* картки медалі й звання: значок, назва й пояснення — по центру, як і решта рядків */
+.ach-big~.gs-kicker,.ach-big~.dy-sht,.ach-big~.dy-note,.ach-big~.ach-src,.rk-big~.gs-kicker,.rk-big~.dy-sht{text-align:center}
+/* форма цілі: пояснення й поля не липнуть до кнопок над ними */
+.gsheet .cmp__ops+.cmp__hint{margin-top:8px}
+.gsheet .cmp__ops+.cmp__ops{margin-top:6px}
+.gsheet .gs-h{margin-bottom:7px}

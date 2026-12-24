@@ -377,7 +377,8 @@ window.ORDO_START = function () {
   function plSettle(P) {                        // протокол зірвалась після дати присяги — присяга зламана (і так лишається)
     let ch = false;
     Object.values(P.list).forEach((x) => { if (!x || x.broken || !x.vow) return;
-      const b = LOG.filter((e) => e.k === "breach" && e.v === x.vow && e.d >= (x.from || x.d)).map((e) => e.d).sort()[0];
+      /* зрив того ж дня, але ще до присяги, її не ламає (24.12.2026) */
+      const b = LOG.filter((e) => e.k === "breach" && e.v === x.vow && (e.d > (x.from || x.d) || (e.d === (x.from || x.d) && (e.ts || 0) >= (x.at || 0)))).map((e) => e.d).sort()[0];
       if (b) { x.broken = b; x.auto = 1; x.mt = Date.now(); ch = true; logPush({ k: "pledge", t: x.t, d: b, st: "broken" }); } });
     if (ch) plSave(P);
   }

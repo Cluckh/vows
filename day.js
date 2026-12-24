@@ -3514,14 +3514,19 @@
     const cb2 = $("confessBtn"); if (cb2) cb2.addEventListener("click", () => openJournal(today())); confessStatus();
     render(); loadHealth(true); afterPhoneSync(); loadPoker(true); applyDrop(); loadDrop(); setTimeout(writerSync, 8000); setTimeout(stamp, 1200);
     let day = today();
+    /* 24.12.2026: після ночі чи сну вкладка ще не знає, що зроблено на іншому пристрої (комп «переносив» на сьогодні вже зроблене з телефона) — тож спершу
+       база (не довше 4 с; без мережі — одразу), потім перенесення й підсумок. Прийшло нове — усе зробить перезапуск зі свіжим станом.
+       Сьогоднішній день показуємо не чекаючи: відмітка вранці не має піти у вчора */
+    const turn = () => { if (today() === day) return false; if (view === day) view = today(); day = today(); render(); return true; };
+    const caught = (fn) => { const C = window.ORDO_CLOUD, V = window.ORDO_VAULT; (C && C.sync ? C.sync(4000) : Promise.resolve()).then(() => { if (V && V.hold && V.hold()) return; fn(); }); };
     setInterval(() => {
-      if (today() !== day) { if (view === day) view = today(); day = today(); carryOver(); applyHealth(); settle(); render(); return; }
+      if (turn()) { caught(() => { carryOver(); applyHealth(); settle(); render(); }); return; }
       /* сесія стає «завершеною» через 20 хв після кінця — без нових даних з HM3; не чекаємо перевідкриття */
       if (!document.hidden) teaserDots();                              // вість чи сцена з часом (from/to) — крапка й портрет загоряються без перезапуску
       if (!document.hidden && Q.list.some((q) => isSessQ(q) && (() => { const t = sessTally(q); return t.bust || t.n !== (q.cur || 0); })())) { settle(); render(); }
     }, 60000);
     setInterval(() => { if (!document.hidden) loadHealth(); }, 90e3);                 // поки корабель відкритий — кроки й хвилини з телефона підтягуються самі
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) { carryOver(); confessStatus(); stamp(); loadHealth(); afterPhoneSync(); loadPoker(); loadDrop(); settle(); render(); setTimeout(scenes, 1500); } else writerSync(); });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) { turn(); caught(() => { carryOver(); confessStatus(); stamp(); loadHealth(); afterPhoneSync(); loadPoker(); loadDrop(); settle(); render(); setTimeout(scenes, 1500); }); } else writerSync(); });
     setTimeout(scenes, 2500);
   }
   /* перше відкриття дня = підйом; до 8:00 — питаємо, як спав (після ритуалу, коли нічого не відкрито) */

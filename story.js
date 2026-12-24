@@ -12,6 +12,7 @@
   const MONN = ["січень", "лютий", "березень", "квітень", "травень", "червень", "липень", "серпень", "вересень", "жовтень", "листопад", "грудень"];
   const human = (k) => `${+k.slice(8)} ${MON[+k.slice(5, 7) - 1]}`;
   const days = (a, b) => Math.round((Date.parse(b + "T12:00:00") - Date.parse(a + "T12:00:00")) / 864e5);
+  const dobW = (n) => (n % 10 === 1 && n % 100 !== 11 ? "доба" : n % 10 > 1 && n % 10 < 5 && !(n % 100 > 11 && n % 100 < 15) ? "доби" : "діб");
   const LS = { get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 
   /* --- поточний етап і місце корабля на маршруті --- */
@@ -40,37 +41,43 @@
     return Object.assign({}, g, { items, done, passed: done >= g.need, open: today() >= g.from && today() <= g.to, over: today() > g.to, left: Math.max(0, days(today(), g.to)) });
   }
   /* 18.12.2026: умову етапу не виконано до кінця місяця — етап триває ще місяць, і ті самі сюжетні місії повторюються на цей місяць
-     (id «g-2026-12+1»; до двох повторів), а наступний етап починається пізніше й «наздоганяє» маршрут (його кінець не зсувається).
+     (id «g-2026-12+1»), а наступний етап починається пізніше й «наздоганяє» маршрут (його кінець не зсувається).
      Раніше зсув чекав ручної правки дат у data.js, тож 1 січня застосунок показав би етап I і заставку навіть без старту. */
   const nextMk = (m) => { const [y, mo] = m.split("-").map(Number); return mo === 12 ? `${y + 1}-01` : `${y}-${p2(mo + 1)}`; };
   const lastDay = (m) => { const [y, mo] = m.split("-").map(Number); return `${m}-${p2(new Date(y, mo, 0).getDate())}`; };
   /* 24.12.2026: етап почався пізніше — точки, чиї дати вже минули, стають рівномірно між новим початком і найближчою точкою, яка ще попереду (вона й далі лишаються на своїх
      датах: маршрут наздоганяє). Раніше після перенесеного старту карта й 3D показували Місяць уже позаду, хоча корабель щойно злетів */
-  function squeeze(stops, from) {
+  function squeeze(stops, from, to) {
     const j = stops.findIndex((s, i) => i > 0 && s.d > from), n = j < 0 ? stops.length : j; if (stops[0].d >= from) return stops;
-    const end = j < 0 ? stops[stops.length - 1].d : stops[j].d, step = Math.max(0, days(from, end)) / (j < 0 ? Math.max(1, n - 1) : n);
+    const end = j < 0 ? (to > stops[stops.length - 1].d ? to : stops[stops.length - 1].d) : stops[j].d, step = Math.max(0, days(from, end)) / (j < 0 ? Math.max(1, n - 1) : n);
     return stops.map((s, i) => (i < n ? Object.assign({}, s, { d: keyOf(new Date(Date.parse(from + "T12:00:00") + Math.round(step * i) * 864e5)) }) : s));
   }
-  let effK = "", effSrc = null, effV = null;
+  /* 24.12.2026: без виконаної умови нема переходу. Передстарт і посадка повторюються, доки їх не виконано (раніше після двох невдалих повторів корабель
+     «летів» без старту); між етапами — як було, до двох повторів. Етап, який повтори попереднього проковтнули цілком, триває щонайменше місяць,
+     і його місії — того місяця. Вирок рахується наново щокілька секунд: раніше він застигав на добу, і дані, що доїхали вранці 1-го, нічого не міняли.
+     Обʼєкти міняємо лише коли змінився сам маршрут (period() і S() порівнюють етапи за посиланням) */
+  let effAt = 0, effK = "", effSrc = null, effSig = "", effV = null;
   function S() {
-    const St = S0(); if (!St) return null; const k = today();
-    if (effV && effK === k && effSrc === St) return effV;
+    const St = S0(); if (!St) return null; const k = today(), now = Date.now();
+    if (effV && effK === k && effSrc === St && now >= effAt && now - effAt < 3000) return effV;
     const periods = St.periods.map((p) => Object.assign({}, p)), gates = [];
     St.gates.forEach((g0) => {
-      let g = g0; gates.push(g);
-      for (let n = 1; n <= 2 && k > g.to && !evalGate(g).passed; n++) {
-        const m = nextMk(g.month), ng = Object.assign({}, g0, { id: `${g0.id}+${n}`, month: m, from: `${m}-01`, to: lastDay(m), retry: n, base: g0.id });
+      const i = periods.findIndex((p) => p.id === g0.period), p = periods[i], q = periods[i + 1]; let g = g0, n = 0;
+      const next = () => { const m = nextMk(g.month), was = p.to; n++;
+        g = Object.assign({}, g0, { id: `${g0.id}+${n}`, month: m, from: `${m}-01`, to: lastDay(m), retry: n, base: g0.id });
         /* 24.12.2026: текст повтору — про новий строк («до 31 січня», «середнє за січень»), а не слова першої спроби */
-        if (g0.again) ng.sub = g0.again.replace(/\{to\}/g, human(ng.to));
-        ng.items = g0.items.map((it) => Object.assign({}, it, { d: String(it.d || "").replace(/середнє за [а-яіїєґ]+/i, `середнє за ${MONN[+m.slice(5) - 1]}`) }));
-        const i = periods.findIndex((p) => p.id === g0.period); if (i < 0) break;
-        const was = periods[i].to; periods[i].to = ng.to;
-        if (i === 0) periods[i].stops = periods[i].stops.map((s) => (s.d === was ? Object.assign({}, s, { d: ng.to }) : s));       // точка «Старт» — у новий день старту
-        if (periods[i + 1]) { periods[i + 1].from = nextKey(ng.to); periods[i + 1].stops = squeeze(St.periods[i + 1].stops, periods[i + 1].from); }
-        gates.push(ng); g = ng;
-      }
+        if (g0.again) g.sub = g0.again.replace(/\{to\}/g, human(g.to));
+        g.items = g0.items.map((it) => Object.assign({}, it, { d: String(it.d || "").replace(/середнє за [а-яіїєґ]+/i, `середнє за ${MONN[+m.slice(5) - 1]}`) }));
+        p.to = g.to; if (q) q.from = nextKey(g.to);
+        if (i === 0) p.stops = p.stops.map((s) => (s.d === was ? Object.assign({}, s, { d: g.to }) : s)); };       // точка «Старт» — у новий день старту
+      while (p && p.from > g.to) next();
+      gates.push(g);
+      for (let r = 0; p && (i === 0 || !q || r < 2) && k > g.to && !evalGate(g).passed; r++) { next(); gates.push(g); }
     });
-    effK = k; effSrc = St; effV = Object.assign({}, St, { periods, gates }); return effV;
+    periods.forEach((p, i) => { if (i && p.from !== St.periods[i].from) p.stops = squeeze(p.stops, p.from, p.to); });
+    const sig = periods.map((p) => p.from + p.to).concat(gates.map((g) => g.id)).join();
+    effAt = now; if (effV && effSrc === St && effSig === sig) { effK = k; return effV; }
+    effK = k; effSrc = St; effSig = sig; effV = Object.assign({}, St, { periods, gates }); return effV;
   }
   const nextKey = (k) => { const d = new Date(Date.parse(k + "T12:00:00") + 864e5); return keyOf(d); };
   function gate(id) {
@@ -117,7 +124,7 @@
   /* --- картка для «Курсу» (і коротка для «Доби») --- */
   function gateHTML(g) {
     if (!g) return "";
-    const state = g.passed ? (g.over || today() >= g.to ? (g.period === "p0" ? "Старт підтверджено" : "Курс підтверджено") : `Умову виконано — ${g.period === "p0" ? "старт" : "перехід"} ${human(g.to)}`) : g.over ? "Не встигли — етап зсувається" : `${g.done} з ${g.need} · лишилось ${g.left} ${g.left === 1 ? "доба" : g.left < 5 ? "доби" : "діб"}`;
+    const state = g.passed ? (g.over || today() >= g.to ? (g.period === "p0" ? "Старт підтверджено" : "Курс підтверджено") : `Умову виконано — ${g.period === "p0" ? "старт" : "перехід"} ${human(g.to)}`) : g.over ? "Не встигли — етап зсувається" : !g.open ? `рахуємо з ${human(g.from)}` : `${g.done} з ${g.need} · ${g.left ? `лишилось ${g.left} ${dobW(g.left)}` : "останній день"}`;
     return `<div class="sty-gate${g.passed ? " is-ok" : ""}"><div class="sty-gate__h"><span class="sty-tag">СЮЖЕТ</span><b>${esc(g.t)}</b><em>${esc(state)}</em></div>
       <p class="sty-gate__sub">${esc(g.sub)}</p>
       <ul class="sty-gate__list">${g.items.map((it) => { const pct = Math.min(100, Math.round(100 * it.v / it.n)); const K = (D().KEEPERS || {})[it.who] || (it.who === "chronicler" ? D().CHRONICLER : null) || {};
@@ -142,7 +149,7 @@
   }
   function miniHTML() {
     const p = period(), g = p && gateOf(p); if (!g || g.over || !g.open) return "";          // 18.12: місії наступного етапу — лише коли відкрились (не «0/3 · до старту 0 діб» у січні)
-    const n = Math.max(0, days(today(), g.to)), dw = n === 1 ? "доба" : n > 1 && n < 5 ? "доби" : "діб";
+    const n = Math.max(0, days(today(), g.to)), dw = dobW(n);
     return `<button type="button" class="sty-mini${g.passed ? " is-ok" : ""}" data-sty-go="1"><span class="sty-tag">СЮЖЕТ</span><b>${esc(g.t)}</b><em>${g.done}/${g.need} місій · ${n ? `${p.id === "p0" ? "до старту" : "лишилось"} ${n} ${dw}` : "останній день"}</em></button>`;
   }
 

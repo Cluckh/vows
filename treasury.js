@@ -470,7 +470,7 @@
     const top = Object.entries(M.by || {}).sort((a, b) => b[1] - a[1])[0];
     const o = { sum: money(M.spent), cat: top ? (B.cats[top[0]] || top[0]) : "", catsum: top ? money(top[1]) : "" };
     const who = new Date().getDate() % 2 ? BK().giver || "supreme" : "supreme";
-    if (!M.n && !M.spent) return { who, text: mk === today().slice(0, 7) ? "Місяць щойно почався — у книзі ще жодної витрати." : "Того місяця — жодної витрати." };
+    if (!M.n && !M.spent) return { who, text: mk === today().slice(0, 7) ? "Сторінка місяця ще чиста — у книзі жодної витрати." : "Того місяця — жодної витрати." };
     let sit = "steady";
     if (P && P.spent) {
       const day = new Date().getDate(), dim = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate();

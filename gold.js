@@ -409,9 +409,9 @@
     Object.values(G.out).filter((o) => o.kind === "stake" && o.st === "hold").forEach((o) => {
       const q = QL.find((x) => x.id === o.q); if (!q || q.st === "active") return;
       if (q.st === "done") {
-        G.inc["stake:" + o.q] = G.inc["stake:" + o.q] || { at: Date.now(), amt: o.amt * 2 + Math.round(o.amt * bonusOf("stakeWin")), why: `Маневр виграна: ${q.t}` }; o.st = "won";
+        G.inc["stake:" + o.q] = G.inc["stake:" + o.q] || { at: Date.now(), amt: o.amt * 2 + Math.round(o.amt * bonusOf("stakeWin")), why: `Маневр виграно: ${q.t}` }; o.st = "won";
         /* виграна маневр — 35 % на обладнання рідкості виклику */
-        if (roll("stakeR" + o.q) < 0.35) { const id = randomRelic(q.rar, "stakeP" + o.q); if (id) { const r = grant(id, `маневр «${q.t}»`); if (r) reveals.push(Object.assign(r, { why: `За виграну маневр «${q.t}»` })); } }
+        if (roll("stakeR" + o.q) < 0.35) { const id = randomRelic(q.rar, "stakeP" + o.q); if (id) { const r = grant(id, `маневр «${q.t}»`); if (r) reveals.push(Object.assign(r, { why: `За виграний Маневр «${q.t}»` })); } }
       }
       else { o.st = "lost"; setTimeout(() => toast(`${coin()} Застава ${fmtN(o.amt)} згоріла — «${esc(q.t)}»`), 2600); }
       o.end = Date.now(); ch = true;
@@ -432,7 +432,7 @@
   /* ------------------------------------------------------------------ вигляд */
   const chip = () => `<span class="gd-chip">${coin()}<b>${fmtN(balance())}</b></span>`;
   /* 23.12.2026: старі підписи контейнерів у записах («зі контейнери», «недільна контейнер») — виправляємо на показі, дані не чіпаємо */
-  const whyFix = (s) => s && String(s).replace("скарб зі контейнери", "скарб із контейнера").replace("зі контейнери", "з контейнера").replace("дарована контейнер", "дарований контейнер").replace("недільна контейнер", "недільний контейнер");
+  const whyFix = (s) => s && String(s).replace("скарб зі контейнери", "скарб із контейнера").replace("зі контейнери", "з контейнера").replace("дарована контейнер", "дарований контейнер").replace("недільна контейнер", "недільний контейнер").replace(/^Маневр виграна:/, "Маневр виграно:");
   const bonusText = (b) => !b ? "" : b.type === "gold" ? `+${Math.round(b.v * 100)}% кредитів ${({ all: "за все", day: "за справи, ідеальні дні й доповіді", body: "за зал, кроки й ранні підйоми", quest: "за місії", vow: "за дні й віхи протоколів", goal: "за цілі місяця й року" })[b.src] || ""}`
     : b.type === "luck" ? `+${Math.round(b.v * 100)}% до шансу квантового стрибка` : b.type === "reroll" ? `перекинути місію ${b.v > 1 ? b.v + " рази" : "раз"} на тиждень` : b.type === "extend" ? `+1 доба до місії ${b.v > 1 ? b.v + " рази" : "раз"} на місяць`
     : b.type === "nightGuard" ? "після тривожної ночі ідеальний день прощає одну справу" : b.type === "chainGuard" ? `пропуск не рве ланцюжок справи — ${b.v > 1 ? b.v + " рази" : "раз"} на тиждень`
@@ -540,7 +540,7 @@
     const tkR = tokens("reroll"), tkE = tokens("extend");
     let h = `<section class="st-sec gd"><div class="st-h">Кредити корабля</div>${scene("treasury") ? `<img class="gd-scene" src="${scene("treasury")}" alt="">` : ""}
       <div class="gd-big">${coin("gd-coin--big")}<b>${fmtN(Math.abs(b))}</b><span>${b < 0 ? "кредитів боргу" : "кредитів"}</span></div>
-      ${b < 0 ? `<p class="gd-wait">на білу картку прийшло більше, ніж зароблено, — борг закриється наступним кредитами</p>` : ""}
+      ${b < 0 ? `<p class="gd-wait">на білу картку прийшло більше, ніж зароблено, — борг закриється наступними кредитами</p>` : ""}
       <div class="tr-row"><span>цього місяця зароблено <b>${fmtN(month)}</b></span>${W && W.bal != null ? `<span>біла картка <b>${fmtN(W.bal / 100)} ₴</b></span>` : ""}</div>
       ${pd.length ? `<p class="gd-wait">в дорозі на білу картку — <b>${fmtN(pd.reduce((a, p) => a + p.amt, 0))} ₴</b> · чекаю на поповнення у виписці</p>` : ""}
       ${tkR || tkE ? `<div class="gd-tks">${tkR ? `<span>${tkIc("reroll")}перекидання <b>${tkR}</b></span>` : ""}${tkE ? `<span>${tkIc("extend")}відстрочки <b>${tkE}</b></span>` : ""}</div>` : ""}
@@ -615,12 +615,12 @@
     if (m === "sent") {
       el.innerHTML = `${grip}<div class="gs-kicker">Кредити корабля</div><div class="sheet__title dy-sht">Переведи ${fmtN(amt)} ₴ на білу картку</div>
         ${pending().length > 1 ? `<p class="dy-note">Разом у дорозі <b>${fmtN(pending().reduce((a, p) => a + p.amt, 0))} ₴</b> — можна одним переказом, Інтендант розбере.</p>` : ""}
-        <p class="dy-note dy-note--t">У монобанку: з чорної картки на білу <b>…9467</b>. Кредити вже відкладено; щойно поповнення зʼявиться у виписці (зазвичай 1–2 хв), Інтендант закриє виведення. Не прийде за добу — кредити повернеться.</p>
+        <p class="dy-note dy-note--t">У монобанку: з чорної картки на білу <b>…9467</b>. Кредити вже відкладено; щойно поповнення зʼявиться у виписці (зазвичай 1–2 хв), Інтендант закриє виведення. Не прийде за добу — кредити повернуться.</p>
         <a class="btn btn--gold" href="https://send.monobank.ua/">Відкрити монобанк</a><button type="button" class="btn btn--ghost" data-gd="close">Готово</button>`;
     } else if (m === "out") {
       amt = Math.min(b, amt || Math.min(b, 500));
       el.innerHTML = `${grip}<div class="gs-kicker">Кредити корабля</div><div class="sheet__title dy-sht">Вивести на білу картку</div>
-        <p class="dy-note">Є ${coin()}<b>${fmtN(b)}</b>. 1 кредити = 1 ₴.</p>
+        <p class="dy-note">Є ${coin()}<b>${fmtN(b)}</b>. 1 кредит = 1 ₴.</p>
         <div class="dy-f dy-f--row"><label>Скільки</label><input class="dy-in dy-in--n" id="gdAmt" inputmode="numeric" value="${amt}"><span class="dy-unit">₴</span></div>
         <div class="dy-chips">${[100, 300, 500].filter((v) => v < b).map((v) => `<button type="button" data-gdv="${v}">${v}</button>`).join("")}<button type="button" data-gdv="${b}">усе · ${fmtN(b)}</button></div>
         <button type="button" class="btn btn--gold" id="gdOk" data-gd="ok" ${amt > 0 ? "" : "disabled"}>Вивести ${coin()}</button><button type="button" class="btn btn--ghost" data-gd="close">Скасувати</button>`;
@@ -663,7 +663,7 @@
         <div class="sheet__title dy-sht">${arg.n} ідеальних днів за тиждень</div><p class="dy-note dy-note--t">Інтендант сам приносить контейнер: «За такий тиждень — заслужено».</p>
         <div class="gd-big">${coin("gd-coin--big")}<b>+${fmtN(arg.g)}</b></div>${arg.relic ? `<p class="rl-bonus">і обладнання — <span class="rw rw--${relic(arg.relic).rar}">«${esc(relic(arg.relic).n)}»</span></p>` : arg.token ? `<p class="rl-bonus">і ${tkIc(arg.token)} жетон ${arg.token === "reroll" ? "перекидання" : "відстрочки"}</p>` : ""}
         <button type="button" class="btn btn--gold" data-gd="close">${arg.relic ? "Подивитися обладнання" : "Забрати"}</button>`;
-        if (arg.relic) reveals.unshift({ id: arg.relic, why: "З недільної контейнери" });
+        if (arg.relic) reveals.unshift({ id: arg.relic, why: "З недільного контейнера" });
         return; }
       if (arg.bless && arg.demo) el.innerHTML = `${grip}<div class="gs-kicker">Квантовий стрибок · показ</div>${leapHTML()}<div class="sheet__title dy-sht">Кредити ×2</div><p class="dy-note dy-note--t">Так виглядатиме квантовий стрибок, коли він випаде (шанс 5 % на місію чи ідеальну добу). Це лише показ — кредити не нараховано.</p><button type="button" class="btn btn--gold" data-gd="close">Ясно</button>`;
       else if (arg.bless) el.innerHTML = `${grip}<div class="gs-kicker">Квантовий стрибок</div>${leapHTML()}<div class="sheet__title dy-sht">Кредити ×2</div><p class="dy-note dy-note--t">«${esc(arg.why)}» — флуктуація на користь корабля, нагорода подвоїлась: <b>+${fmtN(arg.g)}</b> кредитів понад звичне.</p><button type="button" class="btn btn--gold" data-gd="close">Дякую</button>`;
@@ -694,7 +694,7 @@
         breath: ["Жетон «Друге дихання»", "Провалена місія — друга спроба: ще 2 доби, 85% мети."], rest: ["Пломба відпочинку", "Вчорашній пропуск повторюваної справи не порве ланцюжка."],
         elixir: ["Капсула перезапуску", "Уже діє: завтрашній ідеальний день — ×1,5 до нагороди."] }[L.t] || ["Жетон", ""];
       return `<div class="gd-tkbig">${tkIc(L.t, "gd-tk--big")}</div><div class="sheet__title dy-sht">${TK[0]}</div><p class="dy-note dy-note--t">${TK[1]}</p>`; }
-    return `<div class="gd-big">${coin("gd-coin--big")}<b>+${fmtN(L.g)}</b></div><div class="sheet__title dy-sht">${L.jack ? "СКАРБ!" : L.g >= 250 ? "Щедра контейнер" : "Кредити"}</div><p class="dy-note dy-note--t">${L.jack ? "Інтендант мовчки дивиться на контейнер. Таке трапляється раз на сотню." : "Інтендант перелічує кредити й киває."}</p>`;
+    return `<div class="gd-big">${coin("gd-coin--big")}<b>+${fmtN(L.g)}</b></div><div class="sheet__title dy-sht">${L.jack ? "СКАРБ!" : L.g >= 250 ? "Щедрий контейнер" : "Кредити"}</div><p class="dy-note dy-note--t">${L.jack ? "Інтендант мовчки дивиться на контейнер. Таке трапляється раз на сотню." : "Інтендант перелічує кредити й киває."}</p>`;
   }
   /* контейнер: звичайний випадок (Math.random) — здобич записується в синхронізовану книгу */
   /* seed — для дарованих контейнерів (квест, сцена): та сама здобич на всіх пристроях; куплена — звичайний випадок */

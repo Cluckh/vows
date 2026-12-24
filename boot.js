@@ -567,7 +567,8 @@
           <button class="btn btn--gold" type="button" data-vt="cloudin">Увійти</button>
           <button class="btn btn--line" type="button" data-vt="cloudup">Перший раз — створити пароль</button>
           <p class="vt-lead" id="vtCloudMsg"></p></div>`;
-    box.innerHTML = cloud + `<p class="vt-lead">${CL && CL.active() ? "Резервну копію база робить сама щоночі: зашифровану й перевірену. Раз на тиждень ще одна лягає окремо, у приватне сховище." : "Без входу в базу дані живуть лише на цьому пристрої: синку між телефоном і компом нема. Резервна копія все одно йде в приватне сховище."}</p>
+    const mem = CL && CL.used ? CL.used() / 1048576 : 0;      // iPhone дає 5 МБ
+    box.innerHTML = cloud + (mem > 3.5 ? `<p class="vt-lead"><b>Памʼять на цьому пристрої:</b> ${mem.toFixed(1).replace(".", ",")} з 5 МБ. Скажи Claude, щоб звільнив місце, поки вона не скінчилась.</p>` : "") + `<p class="vt-lead">${CL && CL.active() ? "Резервну копію база робить сама щоночі: зашифровану й перевірену. Раз на тиждень ще одна лягає окремо, у приватне сховище." : "Без входу в базу дані живуть лише на цьому пристрої: синку між телефоном і компом нема. Резервна копія все одно йде в приватне сховище."}</p>
       <div class="vt-row">${line}</div>
       ${pulseHTML()}
       <button class="btn btn--gold" type="button" data-vt="now">Зберегти копію зараз</button>
@@ -708,8 +709,9 @@
     if (watched) return; watched = true;
     const set0 = Storage.prototype.setItem;
     Storage.prototype.setItem = function (k, v) {
-      const r = set0.call(this, k, v);
-      if (this === localStorage && !applying && DATA_KEY(k) && window.ORDO_CLOUD) window.ORDO_CLOUD.onSet(k);
+      const CL = window.ORDO_CLOUD, own = this === localStorage && DATA_KEY(k); let r;
+      if (own && CL && CL.save) CL.save(k, String(v)); else r = set0.call(this, k, v);      // не вліз у памʼять браузера — однаково їде в базу (cloud.js save)
+      if (own && !applying && CL) CL.onSet(k);
       return r;
     };
   }

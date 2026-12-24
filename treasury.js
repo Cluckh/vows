@@ -606,18 +606,20 @@
     if (ch.v === "breach" && A.openVow) { h.close(); setTimeout(() => A.openVow("treasury"), 450); return false; }
     return true;
   }
-  /* Трюм: раз на тиждень (пн–ср) — чесне питання про те, чого банк не бачить: снеки в звичайному магазині, готівка, чужа картка */
+  /* 24.12.2026: текст питання лежить у вмісті серед сторожі (bank.watch.honest) — код шукав його в bank.honest і не питав жодного разу.
+     Трюм: раз на тиждень (пн–ср) — чесне питання про те, чого банк не бачить: снеки в звичайному магазині, готівка, чужа картка */
   const ISO = (k) => { const d = new Date(k + "T12:00:00"); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return keyOf(d); };
   async function honestScene() {
-    const h = H(), A = API(), L = ((D().DAY || {}).bank || {}).honest; if (!h || !L || !(D().VOWS || []).some((v) => v.id === "treasury")) return true;
+    const h = H(), A = API(), L = BK().honest || (BK().watch || {}).honest; if (!h || !L || !(D().VOWS || []).some((v) => v.id === "treasury")) return true;
     const t0 = today(), wd = (new Date().getDay() + 6) % 7, prev = add(ISO(t0), -7);
-    if (wd > 2 || prev < "2026-11-23" || (W.honest || {})[prev]) return true;     // перший тиждень протоколу — з 23.11 (питання — 30.11–2.12)
+    if (wd > 2 || prev < "2026-11-23" || (W.honest || {})[prev] || (W.frLater || {}).honest === t0) return true;     // перший тиждень протоколу — з 23.11 (питання — 30.11–2.12)
     h.stage("treasury");
     if ((await h.say(L.ask)) === "closed") return false;
     const i = await h.choose(L.q, L.c.map((x) => x.t), "hall__acts--list");
     if (i === "closed") return false;
     const ch = L.c[i];
-    if (ch.v !== "later") { W.honest = Object.assign({}, W.honest || {}, { [prev]: ch.v }); saveW(); }
+    if (ch.v !== "later") W.honest = Object.assign({}, W.honest || {}, { [prev]: ch.v }); else asked("honest");      // «Не зараз» — ще раз завтра (до середи)
+    saveW();
     await h.say(ch.r);
     if (ch.v === "breach" && A.openVow) { h.close(); setTimeout(() => A.openVow("treasury"), 450); return false; }
     return true;

@@ -170,10 +170,13 @@
     /* День: цілі — новіша правка; відмітки — новіша за часом; квести — новіший стан; досвід і нагороди — обʼєднання */
     if (L["ordo.day"] || R["ordo.day"]) {
       const a = P(L, "ordo.day", {}), b = P(R, "ordo.day", {}), tasks = Object.assign({}, b.tasks, a.tasks), log = {};
+      /* 24.12.2026: опівнічне автоперенесення робить і пристрій, що проспав вечірні відмітки: справжня відмітка сильніша за нього, хоч і раніша */
+      const auto = (x) => x.st === "moved" && x.auto, real = (x, y) => auto(y) && !auto(x) && (!!x.st || (x.cur || 0) > (y.cur || 0));
+      const newerRec = (x, y) => (real(x, y) ? true : real(y, x) ? false : (x.at || 0) > (y.at || 0));
       Object.keys(b.tasks || {}).forEach((id) => { const x = (a.tasks || {})[id], y = b.tasks[id]; if (x && (y.mt || 0) > (x.mt || 0)) tasks[id] = y; });
       new Set(Object.keys(a.log || {}).concat(Object.keys(b.log || {}))).forEach((k) => {
         const A2 = (a.log || {})[k] || {}, B2 = (b.log || {})[k] || {}; log[k] = Object.assign({}, B2, A2);
-        Object.keys(B2).forEach((id) => { if (A2[id] && (B2[id].at || 0) > (A2[id].at || 0)) log[k][id] = B2[id]; });
+        Object.keys(B2).forEach((id) => { if (A2[id] && newerRec(B2[id], A2[id])) log[k][id] = B2[id]; });
       });
       const wake = Object.assign({}, b.wake, a.wake); Object.keys(b.wake || {}).forEach((k) => { if (a.wake && a.wake[k] && b.wake[k] < a.wake[k]) wake[k] = b.wake[k]; });   // підйом — найраніше відкриття
       const journal = Object.assign({}, b.journal, a.journal); Object.keys(b.journal || {}).forEach((k) => { if (a.journal && a.journal[k] && (b.journal[k].at || 0) > (a.journal[k].at || 0)) journal[k] = b.journal[k]; });
@@ -555,6 +558,7 @@
     const cloud = !CL ? "" : CL.active()
       ? `<div class="vt-cloud"><p class="vt-lead"><b>База:</b> увімкнено · ${esc(CL.user() || "")}</p><div class="vt-row"><span class="vt-st ${cs.status === "err" ? "is-err" : "is-ok"}">${cs.status === "err" ? "помилка: " + esc(cs.err || "") : cs.status === "saving" ? "записую…" : cs.pend ? `чекає відправки: ${cs.pend}` : "усе синхронізовано"}</span></div>
           <button class="btn btn--ghost" type="button" data-vt="cloudout">Вийти з бази на цьому пристрої</button></div>`
+      : CL.linked && CL.linked() ? `<div class="vt-cloud"><p class="vt-lead"><b>База:</b> нема звʼязку. Усе, що робиш, збережено тут і поїде в базу, щойно зʼявиться інтернет.</p><div class="vt-row"><span class="vt-st is-err">чекає відправки: ${cs.pend}</span></div></div>`
       : `<div class="vt-cloud"><p class="vt-lead"><b>База корабля</b> — миттєвий синк телефона й компа без дублів. Увійди на кожному пристрої один раз.</p>
           <form id="vtForm" onsubmit="return false" style="display:contents">
           <input class="dy-in" id="vtMail" name="email" type="email" autocomplete="username" autocapitalize="off" placeholder="пошта">
@@ -564,7 +568,8 @@
           <button class="btn btn--line" type="button" data-vt="cloudup">Перший раз — створити пароль</button>
           <p class="vt-lead" id="vtCloudMsg"></p></div>`;
     const lst = $("vtList");                       // відкритий список копій переживає перемальовування (кожна подія синку стирала його просто з-під пальця)
-    box.innerHTML = cloud + `<p class="vt-lead">${CL && CL.active() ? "Резервну копію база робить сама щоночі: зашифровану й перевірену. Раз на тиждень ще одна лягає окремо, у приватне сховище." : "Без входу в базу дані живуть лише на цьому пристрої: синку між телефоном і компом нема. Резервна копія все одно йде в приватне сховище."}</p>
+    const mem = CL && CL.used ? CL.used() / 1048576 : 0;      // iPhone дає 5 МБ
+    box.innerHTML = cloud + (mem > 3.5 ? `<p class="vt-lead"><b>Памʼять на цьому пристрої:</b> ${mem.toFixed(1).replace(".", ",")} з 5 МБ. Скажи Claude, щоб звільнив місце, поки вона не скінчилась.</p>` : "") + `<p class="vt-lead">${CL && CL.active() ? "Резервну копію база робить сама щоночі: зашифровану й перевірену. Раз на тиждень ще одна лягає окремо, у приватне сховище." : "Без входу в базу дані живуть лише на цьому пристрої: синку між телефоном і компом нема. Резервна копія все одно йде в приватне сховище."}</p>
       <div class="vt-row">${line}</div>
       ${pulseHTML()}
       <button class="btn btn--gold" type="button" data-vt="now">Зберегти копію зараз</button>
@@ -700,20 +705,26 @@
   }
 
   /* ---------------------------------------------------------------- старт */
+  /* будь-який запис даних корабля — за ~0,35 с він уже їде в базу, а звідти на інші пристрої.
+     24.12.2026: до старту, а не після нього: підсумки, які модулі пишуть у саму мить старту (місії, досвід), до бази не доходили */
+  let watched = false;
+  function watchWrites() {
+    if (watched) return; watched = true;
+    const set0 = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      const CL = window.ORDO_CLOUD, own = this === localStorage && DATA_KEY(k); let r;
+      if (own && CL && CL.save) CL.save(k, String(v)); else r = set0.call(this, k, v);      // не вліз у памʼять браузера — однаково їде в базу (cloud.js save)
+      if (own && !applying && CL) CL.onSet(k);
+      return r;
+    };
+  }
   function start(data) {
-    window.ORDO_DATA = data;
+    window.ORDO_DATA = data; watchWrites();
     if (typeof window.ORDO_START === "function") window.ORDO_START();
     const vb = $("vaultBtn"); if (vb) vb.addEventListener("click", openVault);
     wireVault(); status(); setTimeout(() => pushRefresh(), 4000); setTimeout(checkInbox, 1200); setTimeout(pushDot, 2500);
     setInterval(() => { if (!document.hidden) { syncNow("now"); pushRefresh(0, true); } }, 5 * 60e3);           // резервна копія (сама вирішує, чи вже час) + свіжий прогноз віх
     document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => pushRefresh(0, true), 3000); });
-    /* будь-який запис даних корабля — за ~0,35 с він уже їде в базу, а звідти на інші пристрої */
-    const set0 = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (k, v) {
-      const r = set0.call(this, k, v);
-      if (this === localStorage && !applying && DATA_KEY(k) && window.ORDO_CLOUD) window.ORDO_CLOUD.onSet(k);
-      return r;
-    };
     window.addEventListener("ordo-cloud", (e) => { const ks = (e.detail && e.detail.keys) || []; if (ks.length && window.__ordoStarted) reloadWhenCalm(); if ($("vaultModal") && $("vaultModal").classList.contains("open")) renderVault(); });
     visAt = Date.now();
     document.addEventListener("visibilitychange", () => {
@@ -762,18 +773,29 @@
     if (data) {
       /* синк — лише через базу (cloud.js): записи замість цілих знімків, живі підписки; перед стартом — свіже з бази (не довше 6 с). GitHub — лише резервна копія */
       const CL = window.ORDO_CLOUD;
-      let r = null;
-      if (CL && navigator.onLine !== false) { r = await Promise.race([CL.init(mergeData).catch(() => ({ active: false })), new Promise((res) => setTimeout(() => res({ active: CL.active() }), 6000))]); cloudOn = !!(r && r.active); }
+      let r = null; watchWrites();
+      /* 24.12.2026: пристрій, що ще не прийняв даних із бази (новий чи очищений), не стартує за таймером 6 с: зі слабким інтернетом
+         порожній корабель стартував посеред першої звірки й далі стирав у базі щойно прийняте. Чекаємо, скільки треба, і стартуємо начисто */
+      if (CL && !LS.get("ordo.k.cloud.init", 0)) {
+        const slow = setTimeout(() => gate(`<p class="gate__lead">Приймаю твої дані з бази… Зі слабким звʼязком це може тривати довше.</p>`), 2500);
+        r = await CL.init(mergeData).catch(() => ({ active: false }));
+        while (CL.active() && !LS.get("ordo.k.cloud.init", 0)) { await new Promise((ok) => setTimeout(ok, 3000)); await CL.catchUp(); }      // звʼязок обірвався посередині — ще раз
+        clearTimeout(slow); closeGate();
+        if (CL.active()) { location.reload(); return; }
+      }
+      else if (CL) { r = await Promise.race([CL.init(mergeData).catch(() => ({ active: false })), new Promise((res) => setTimeout(() => res({ active: CL.active() }), 6000))]); cloudOn = !!(r && r.active); }
       /* 25.11.2026: модулі (кредити, Спортвідсік, трюм, книжки) читають свій стан ще під час завантаження сторінки — до того, як база
          принесла свіже з іншого пристрою. Тож комп відкривав учорашню контейнер вдруге. Прийшло нове перед стартом — один чистий перезапуск
          (не частіше ніж раз на 30 с, щоб не зациклитись) */
-      if (cloudOn && CL.active() && r && r.changed && r.changed.length) {
-        let last = 0; try { last = +sessionStorage.getItem("ordo.bootReload") || 0; } catch (e) {}
-        if (Date.now() - last > 30e3) { try { sessionStorage.setItem("ordo.bootReload", String(Date.now())); } catch (e) {} location.reload(); return; }
+      const late = !!(cloudOn && CL.active() && r && r.changed && r.changed.length); let last = 0;
+      if (late) {
+        try { last = +sessionStorage.getItem("ordo.bootReload") || 0; } catch (e) {}
+        if (Math.abs(Date.now() - last) > 30e3) { try { sessionStorage.setItem("ordo.bootReload", String(Date.now())); } catch (e) {} location.reload(); return; }
       }
       if (CL && !CL.active() && !LS.get("ordo.k.cloud.init", 0) && !LS.get("ordo.k.localOnly", 0)) { cloudGate(data); return; }
+      if (late) { reloadPending = true; guardWrites(); setTimeout(reloadWhenCalm, 30e3); }      // щойно перезапускались, а прийшло ще: модулі мають старе — їхні записи зливаємо, перезапуск трохи згодом
       start(data); setTimeout(() => syncNow("now"), 20e3);      // резервна копія — у фоні, коли корабель уже відкритий
-      if (!(CL && CL.active()) && LS.get("ordo.k.cloudAsk", "") !== day()) setTimeout(() => { LS.set("ordo.k.cloudAsk", day()); openVault(); }, 2600);   // ще не увійшов у базу — раз на день нагадати
+      if (!(CL && (CL.active() || (CL.linked && CL.linked()))) && LS.get("ordo.k.cloudAsk", "") !== day()) setTimeout(() => { LS.set("ordo.k.cloudAsk", day()); openVault(); }, 2600);   // ще не увійшов у базу — раз на день нагадати
       return;
     }
     stepToken(vault);

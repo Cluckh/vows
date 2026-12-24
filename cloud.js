@@ -313,6 +313,9 @@
       status = "ok";
     } catch (e) { status = "err"; lastErr = (e && e.message) || String(e); }
     migrate();
+    /* 24.12.2026: без цього канал заходив у базу раніше за ключ входу, як незнайомець, і база відмовляла («invalid column for filter user_id»):
+       живі зміни з іншого пристрою вмикались лише після першого оновлення ключа (до години) */
+    try { await sb.realtime.setAuth(); } catch (e) {}
     subscribe();
     document.addEventListener("visibilitychange", () => { if (!document.hidden) catchUp(); else sendDirty(); });
     window.addEventListener("pagehide", stash);

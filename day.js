@@ -325,6 +325,12 @@
   }
   /* кроки за місяць ("2026-10") чи рік ("2026"): з «Швидких команд», а якщо їх немає — сума записаних днів */
   function periodSteps(key) {
+    /* 24.12.2026: рік телефон більше не шле (востаннє — 19.11), тож 2027-й складаємо з місяців: підсумок місяця точніший за суму днів (дні не бачать кроків пізнього вечора) */
+    if (key.length === 4 && !(HL && HL.years && HL.years[key])) {
+      const ks = Object.keys((HL && HL.days) || {}).filter((k) => k.startsWith(key) && HL.days[k].steps != null), ms = [...new Set(ks.concat(Object.keys((HL && HL.months) || {}).filter((m) => m.startsWith(key))).map((k) => k.slice(0, 7)))].map(periodSteps).filter(Boolean);
+      const all = ms.reduce((x, m) => x + m.steps, 0), t0 = today(), past = ks.filter((k) => k < t0).length, now = ks.includes(t0) ? HL.days[t0].steps : 0;
+      return ms.length ? { steps: all, avg: past ? Math.round((all - now) / past) : all, at: null } : null;
+    }
     const up = HL && (key.length === 4 ? HL.years : HL.months), u = up && up[key];
     let sum = 0, n = 0;
     Object.keys((HL && HL.days) || {}).forEach((k) => { const v = HL.days[k].steps; if (k.startsWith(key) && v != null) { sum += v; n++; } });

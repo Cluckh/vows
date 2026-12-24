@@ -563,6 +563,7 @@
           <button class="btn btn--gold" type="button" data-vt="cloudin">Увійти</button>
           <button class="btn btn--line" type="button" data-vt="cloudup">Перший раз — створити пароль</button>
           <p class="vt-lead" id="vtCloudMsg"></p></div>`;
+    const lst = $("vtList");                       // відкритий список копій переживає перемальовування (кожна подія синку стирала його просто з-під пальця)
     box.innerHTML = cloud + `<p class="vt-lead">${CL && CL.active() ? "Резервну копію база робить сама щоночі: зашифровану й перевірену. Раз на тиждень ще одна лягає окремо, у приватне сховище." : "Без входу в базу дані живуть лише на цьому пристрої: синку між телефоном і компом нема. Резервна копія все одно йде в приватне сховище."}</p>
       <div class="vt-row">${line}</div>
       ${pulseHTML()}
@@ -580,6 +581,7 @@
         <button class="btn btn--line" type="button" data-vt="ingurl">Скопіювати адресу</button><button class="btn btn--line" type="button" data-vt="ingtok">Скопіювати токен</button></div>` : token() ? `<button class="btn btn--ghost" type="button" data-vt="copytok">Токен для «Швидких команд»</button>` : ""}
       <button class="btn btn--ghost" type="button" data-vt="close">Закрити</button>
       ${buildHTML()}`;
+    if (lst && lst.firstChild) $("vtList").replaceWith(lst);
   }
   /* 7.12.2026 (власник: «писати номер версії в замочку»): номер збірки = номер кешу sw.js; tools/dev/bump.sh піднімає обидва й ставить дату */
   function buildHTML() {
@@ -589,6 +591,7 @@
   }
   function openVault() {
     const m = $("vaultModal"); if (!m) return;
+    const l = $("vtList"); if (l) l.innerHTML = "";
     statusEl = m; renderVault(); m.classList.add("open");
   }
   function closeVault() {

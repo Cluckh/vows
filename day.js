@@ -1343,10 +1343,14 @@
     if (await say(L.close || "Нагороди сьогодні — половина. Виконаєш відновлення — сповна. А завтра повна доба дасть Перезапуск ×1,5.")) return;
     h.close();
   }
+  const AUTO_PAY = Date.parse("2026-12-26T00:00:00+02:00");
   function settle() {
     rewind(); rewind2(); unease();
     restSeal();
     for (let k = add(today(), -3); k <= today(); k = add(k, 1)) settleTasks(k);
+    /* 24.12.2026: кроки, роздачі, медитації відмічаються за 6 діб назад, а досвід ішов лише за 3 — після чотирьох діб без застосунку виконані справи
+       лишались без нагороди. Доплачуємо лише автовідмітки, поставлені від AUTO_PAY, і лише там, де запису ще нема: вже пораховане не міняється */
+    for (let k = add(today(), -6); k < add(today(), -3); k = add(k, 1)) items(k).forEach(({ t, r }) => { if (r && r.auto && (r.at || 0) >= AUTO_PAY && !X.e[`t:${t.id}:${k}`]) putXP(`t:${t.id}:${k}`, xpTask(t, r, k), "task", t.t, k); });
     settleDerived(); settleQuests(); lohSettle();
     const fresh = settleAch();
     saveX();

@@ -164,8 +164,9 @@
       ${form}</div>`;
   }
   /* ------------------------------------------------------ фінансова свобода */
-  /* 11.12.2026 — «ФІНАНСОВА СВОБОДА — правила» Андрія. Самі числа (ціль ОВДП, DCA, стеля BTC, BRM) — у зашифрованому вмісті DAY.bank.freedom.
-     Три двигуни: облігації (банка моно в євро), DCA у біткоїн (Binance, лише перегляд), покерний банкрол (HM3 + звірки). Матеус перевіряє правила, Каллі бачить state.freedom. */
+  /* 11.12.2026 — «ФІНАНСОВА СВОБОДА — правила» Андрія. Самі числа (DCA, стеля BTC, BRM) — у зашифрованому вмісті DAY.bank.freedom.
+     DCA у біткоїн (Binance, лише перегляд), покерний банкрол (HM3 + звірки). 25.12.2026 Андрій: цілі по облігаціях більше нема, купує готівкові євро —
+     куплені облігації (банка моно) лишаються рядком капіталу, без цілі, норми й питань. Матеус перевіряє правила, Каллі бачить state.freedom. */
   const FR = () => BK().freedom || null;
   const MK = (k) => k.slice(0, 7), prevM = (m) => { const [y, mm] = m.split("-").map(Number), d = new Date(y, mm - 2, 15); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}`; };
   const jarOf = (F) => ((B && B.accs) || []).find((a) => a.kind === "jar" && a.label === F.ovdp.jar) || null;
@@ -177,18 +178,10 @@
     L.jar[d] = a.bal; Object.keys(L.jar).sort().slice(0, -420).forEach((k) => delete L.jar[k]);
     LS.set("ordo.fin", L);
   }
-  /* облігації: баланс, ціль року, приріст за місяць (від останнього знімка попереднього місяця; перший місяць — від першого знімка).
-     past — ціль минулого року: як нинішню її не показуємо, доки нема нової (24.12.2026) */
+  /* облігації: лише скільки їх є — частина капіталу */
   function ovdpOf() {
-    const F = FR(), a = F && jarOf(F); if (!a) return null;
-    const J = (LS.get("ordo.fin", {}) || {}).jar || {}, ks = Object.keys(J).sort(), mk = MK(today());
-    const base = (m) => { const pk = ks.filter((k) => k < m + "-01").pop(); if (pk) return { v: J[pk], full: true }; const f = ks.find((k) => MK(k) === m); return f ? { v: J[f], full: false, from: f } : null; };
-    const months = {};
-    [...new Set(ks.map(MK).concat([mk]))].sort().forEach((m) => { const b = base(m); if (!b) return; const lastK = ks.filter((k) => MK(k) === m).pop(); const v = m === mk ? a.bal : J[lastK];
-      months[m] = { d: v - b.v, full: b.full, ok: v - b.v >= 0.9 * F.ovdp.month }; });
-    const M = months[mk] || { d: 0, full: false };
-    return { cur: a.cur, bal: a.bal, goal: F.ovdp.goal, year: F.ovdp.year, past: today().slice(0, 4) > String(F.ovdp.year), left: Math.max(0, F.ovdp.goal - a.bal), pct: F.ovdp.goal ? a.bal / F.ovdp.goal : 0, norm: F.ovdp.month,
-      month: M.d, monthFull: M.full, monthOk: M.d >= 0.9 * F.ovdp.month, since: ks[0] || today(), months, onPlan: Object.values(months).filter((x) => x.ok).length };
+    const F = FR(), a = F && jarOf(F);
+    return a && a.bal ? { cur: a.cur, bal: a.bal } : null;
   }
   /* DCA: покупки монети з правил (P2P, Auto-Invest, поповнення монетою) по місяцях; продажі й виведення — для «не чіпай» */
   function dcaOf() {
@@ -233,24 +226,23 @@
       st: upAt != null && R.bal >= upAt ? "up" : R.bal < downAt && dn ? "down" : "ok", stopC: L * 100 * br.stop, rules: br,
       issues, days: days.length, playDays: days, clean, honest, peak: Math.max(R.bal, ...curve.filter((x) => x.k >= since).map((x) => x.v)), fixes: R.L.filter((x) => x.fix && x.d >= since).map((x) => ({ d: x.d, fix: x.fix })) };
   }
-  /* частка BTC у капіталі (ОВДП + Binance + банкрол; у доларах за курсом монобанку) */
+  /* частка BTC у капіталі (облігації + готівка € + Binance + банкрол; у доларах за курсом монобанку). Готівка € — з 25.12.2026: він купує її замість облігацій */
   function capOf(o, d, b) {
     if (!BN || !+BN.rate) return null;
-    const eu = +BN.eur ? BN.eur / BN.rate : null, ovUsd = o && eu ? (o.bal / 100) * eu : 0, all = ovUsd + (+BN.usdt || 0) + (b ? b.bal / 100 : 0);
+    const eu = +BN.eur ? BN.eur / BN.rate : null, cash = (cashOf().eur && +cashOf().eur.v) || 0;
+    const all = (eu ? (((o && o.bal) || 0) + cash) / 100 * eu : 0) + (+BN.usdt || 0) + (b ? b.bal / 100 : 0);
     return all > 0 ? { usd: Math.round(all), btc: d ? d.usd : 0, share: d ? d.usd / all : 0, max: (FR() || {}).btcMax || 0.1, eurUsd: eu } : null;
   }
   function freedom() {
     const F = FR(); if (!F) return null;
     const o = ovdpOf(), d = dcaOf(), b = brmOf(), c = capOf(o, d, b);
-    /* «три двигуни»: місяць з нормою облігацій, рівно однією DCA-покупкою, грою й без порушень BRM */
-    const tri = o && d && b ? Object.keys(o.months).filter((m) => m >= MK(F.since) && o.months[m].ok && d.by[m] && d.by[m].n === 1 && b.playDays.some((k) => MK(k) === m) && !b.issues.some((x) => MK(x.d) === m)).length : 0;
-    return { since: F.since, ovdp: o, dca: d, poker: b, cap: c, over: !!(c && c.share > c.max), tri };
+    return { since: F.since, ovdp: o, dca: d, poker: b, cap: c, over: !!(c && c.share > c.max) };
   }
   /* голос Матеуса під блоком — за найважливішим, що зараз відбувається (один на день, без мерехтіння) */
   function freeSay(X) {
-    const S = (FR() || {}).say || {}, day = +today().slice(8), b = X.poker, d = X.dca, o = X.ovdp;
+    const S = (FR() || {}).say || {}, day = +today().slice(8), b = X.poker, d = X.dca;
     const key = b && b.st === "down" ? "down" : b && b.issues.some((x) => x.k !== "early" && x.d >= add(today(), -6)) ? "stop" : X.over ? "btc"
-      : d && !d.month.n && day >= 15 ? "dca" : o && !o.monthOk && day >= 20 ? "ovdp" : b && b.st === "up" ? "up" : "good";
+      : d && !d.month.n && day >= 15 ? "dca" : b && b.st === "up" ? "up" : "good";
     const L = S[key] || S.good || []; return L.length ? L[(day + key.length) % L.length] : "";
   }
   function freeHTML() {
@@ -259,13 +251,11 @@
     const eu = (v, cur) => `${Math.round(v / 100).toLocaleString("uk-UA")} ${sym(cur || 978)}`;
     const row = (cls, name, main, sub) => `<li class="fr-r ${cls}"><span class="fr-r__n">${name}</span><b>${main}</b>${sub ? `<em>${sub}</em>` : ""}</li>`;
     let h = `<div class="tr-jar tr-free"><div class="tr-jar__h"><span>правила з ${new Date(X.since).toLocaleDateString("uk-UA", { day: "numeric", month: "long" })} · веде Матеус</span><b>фінансова свобода</b>${c ? `<strong>${usd(c.usd)}</strong>` : ""}</div><ul class="fr-list">`;
-    if (o) h += row(o.left <= 0 && !o.past ? "is-ok" : "", "облігації", o.past ? eu(o.bal, o.cur) : `${eu(o.bal, o.cur)} з ${eu(o.goal, o.cur)}`,
-      `${o.past ? `ціль ${o.year} — ${eu(o.goal, o.cur)}${o.left > 0 ? "" : " ✓"}` : o.left > 0 ? `лишилось ${eu(o.left, o.cur)}` : "ціль року взято"} · ${o.monthFull ? `у ${mon}` : `з ${+o.since.slice(8)} ${MG[+o.since.slice(5, 7) - 1]}`} ${o.month >= 0 ? "+" : "−"}${eu(Math.abs(o.month), o.cur)} з ~${eu(o.norm, o.cur)} на місяць`)
-      + (o.past ? "" : `<li class="fr-bar"><div class="gl-bar"><i style="width:${Math.min(100, Math.round(o.pct * 100))}%"></i></div></li>`);
+    if (o) h += row("", "облігації", eu(o.bal, o.cur), "лежать у капіталі");
     if (d) h += row(d.month.n === 1 ? "is-ok" : d.month.n > 1 ? "is-warn" : "", `DCA · ${esc(d.asset)}`,
       d.month.n ? `у ${mon} — ${d.month.n === 1 ? "одна покупка" : d.month.n + " покупки"} ✓` : `у ${mon} — ще не було`,
       `${d.month.n ? `${money(d.month.uah * 100)}${d.month.eur ? ` ≈ ${d.month.eur} €` : ""} · ` : ""}${qty(d.q)} ${esc(d.asset)} ≈ ${usd(d.usd)}${d.run > 1 ? ` · ${d.run} міс. поспіль` : ""}${d.month.n > 1 ? " · правило — одна покупка" : ""}`);
-    if (c) h += row(X.over ? "is-bad" : "is-ok", "стеля BTC", `${(c.share * 100).toLocaleString("uk-UA", { maximumFractionDigits: 1 })} % капіталу`, `межа ${Math.round(c.max * 100)} % · капітал = облігації + Binance + банкрол`);
+    if (c) h += row(X.over ? "is-bad" : "is-ok", "стеля BTC", `${(c.share * 100).toLocaleString("uk-UA", { maximumFractionDigits: 1 })} % капіталу`, `межа ${Math.round(c.max * 100)} % · капітал = облігації + готівка € + Binance + банкрол`);
     if (b) { const last = b.issues[b.issues.length - 1], K = { stop: "стоп-лос пробито", tilt: "нова сесія одразу після стоп-лосу", down: "мав бути даунгрейд", early: "апгрейд раніше 20 БІ" };
       h += row(b.st === "down" ? "is-bad" : b.st === "up" ? "is-ok" : "", `BRM · NL${b.L}`, `${b.bi.toLocaleString("uk-UA", { maximumFractionDigits: 1 })} БІ`,
         `${b.st === "up" ? `NL${b.up} відкрито за правилом` : b.up ? `до NL${b.up} ще ${eur(b.toUp)}` : ""}${b.dn ? ` · даунгрейд нижче ${eur(b.downAt)}` : ""} · стоп-лос ${eur(b.stopC)} за сесію`);
@@ -333,9 +323,12 @@
      за картку) і кнопка, яку на iPhone перекривав перемикач вібрації (app.js hapticOverlays — тепер кнопки форм без накладки).
      Тепер операція: надійшло / витратив / новий залишок → рахунок → сума (+ за що). Баланс — як і раніше ordo.fin.cash[рахунок] = { v, at };
      кожна операція — ordo.fin.ops[id] = { acc, k: in|out|set, v: зміна (копійки/центи, ±), prev, bal, n, day, at, by } (by: app | claude),
-     скасована — x: мітка часу (баланс повертається на −v). Той самий запис робить конектор Claude (tools/life-ops.mjs treasuryOp). */
+     скасована — x: мітка часу (баланс повертається на −v).
+     Купівля готівкових євро (25.12.2026): «надійшло» на готівку € + u (віддані гривні, копійки) і from: mono | uah | privat. Готівка ₴ й Приват
+     зменшуються тією ж операцією; для mono функція bank знаходить те зняття чи переказ і не рахує його витратою (bank-core.mjs fxTx). Той самий запис робить конектор Claude (tools/life-ops.mjs treasuryOp). */
   const OPK = { in: "+ надійшло", out: "− витратив", set: "= залишок" };
-  const UI = { open: false, k: "in", acc: "privat", armX: "" };                 // переживає перемальовування Трюму
+  const FXSRC = { mono: "монобанк", uah: "готівка ₴", privat: "ПриватБанк" };     // звідки гривні на готівкові євро
+  const UI = { open: false, k: "in", acc: "privat", src: "mono", armX: "" };                 // переживає перемальовування Трюму
   const numIn = (raw) => {
     let t = String(raw || "").replace(/[\s\u00a0\u202f']/g, "").replace(/^[+−-]/, "");
     if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");            // 9.000 — тисячі
@@ -345,16 +338,19 @@
   const cMoney = (c, cur, sign) => `${sign ? (c > 0 ? "+" : c < 0 ? "−" : "") : c < 0 ? "−" : ""}${(Math.abs(c) / 100).toLocaleString("uk-UA", { maximumFractionDigits: Math.abs(c) % 100 ? 2 : 0, minimumFractionDigits: Math.abs(c) % 100 ? 2 : 0 })} ${CUR[cur]}`;
   const accOf = (id) => CASH.find((x) => x.id === id) || CASH[2];
   const opsOf = () => Object.entries(((LS.get("ordo.fin", {}) || {}).ops) || {}).filter(([k, o]) => k !== "~" && o && o.acc).map(([id, o]) => Object.assign({ id }, o)).sort((a, b) => b.at - a.at);
+  const isFx = (acc, k) => acc === "eur" && k === "in";
   function opFormHTML(C) {
     const bal = (id) => (C[id] && +C[id].v) || 0, a = accOf(UI.acc);
     const ops = opsOf().filter((o) => !o.x).slice(0, 5), dd = (o) => `${+o.day.slice(8)} ${MG[+o.day.slice(5, 7) - 1].slice(0, 4)}.`;
     const list = ops.length ? `<ul class="nw-ops">${ops.map((o) => { const x = accOf(o.acc);
-      return `<li><span class="nw-ops__d">${dd(o)}</span><span class="nw-ops__t">${esc(x.n)}${x.id !== "privat" ? ` ${CUR[x.cur]}` : ""}${o.n ? ` <em>${esc(o.n)}</em>` : ""}${o.by === "claude" ? ` <i title="вніс Claude">◆</i>` : ""}</span><b class="${o.v >= 0 ? "pk-up" : "pk-down"}">${o.k === "set" ? "= " + cMoney(o.bal, x.cur) : cMoney(o.v, x.cur, true)}</b><button type="button" class="nw-ops__x${UI.armX === o.id ? " is-arm" : ""}" data-cashx="${esc(o.id)}" aria-label="скасувати">${UI.armX === o.id ? "скасувати?" : "✕"}</button></li>`; }).join("")}</ul>` : "";
+      return `<li><span class="nw-ops__d">${dd(o)}</span><span class="nw-ops__t">${esc(x.n)}${x.id !== "privat" ? ` ${CUR[x.cur]}` : ""}${o.u ? ` <em>за ${cMoney(o.u, 980)}</em>` : ""}${o.n ? ` <em>${esc(o.n)}</em>` : ""}${o.by === "claude" ? ` <i title="вніс Claude">◆</i>` : ""}</span><b class="${o.v >= 0 ? "pk-up" : "pk-down"}">${o.k === "set" ? "= " + cMoney(o.bal, x.cur) : cMoney(o.v, x.cur, true)}</b><button type="button" class="nw-ops__x${UI.armX === o.id ? " is-arm" : ""}" data-cashx="${esc(o.id)}" aria-label="скасувати">${UI.armX === o.id ? "скасувати?" : "✕"}</button></li>`; }).join("")}</ul>` : "";
     return `<details class="nw-edit"${UI.open ? " open" : ""}><summary>внести операцію — готівка й Приват</summary>
       <form class="nw-op" data-cashop novalidate autocomplete="off">
         <div class="nw-seg nw-seg--k">${Object.entries(OPK).map(([k, t]) => `<label><input type="radio" name="k" value="${k}"${UI.k === k ? " checked" : ""}><span>${t}</span></label>`).join("")}</div>
         <div class="nw-seg nw-seg--acc">${CASH.map((x) => `<label><input type="radio" name="acc" value="${x.id}"${a.id === x.id ? " checked" : ""}><span>${esc(x.n)} ${CUR[x.cur]}<em>${cMoney(bal(x.id), x.cur)}</em></span></label>`).join("")}</div>
         <div class="nw-op__row"><input name="v" type="text" inputmode="decimal" enterkeyhint="done" placeholder="сума, ${CUR[a.cur]}" aria-label="сума"><button type="submit">внести</button></div>
+        <div class="nw-fx" data-cashfx${isFx(a.id, UI.k) ? "" : " hidden"}><input name="u" type="text" inputmode="decimal" enterkeyhint="done" placeholder="якщо купив — скільки гривень віддав" aria-label="скільки гривень віддав">
+          <div class="nw-seg nw-seg--src">${Object.entries(FXSRC).map(([k, t]) => `<label><input type="radio" name="src" value="${k}"${UI.src === k ? " checked" : ""}><span>${t}</span></label>`).join("")}</div></div>
         <input name="n" type="text" enterkeyhint="done" maxlength="80" placeholder="за що / звідки — необовʼязково" aria-label="опис">
         <p class="nw-op__pv" data-cashpv></p>
       </form>${list}</details>`;
@@ -362,28 +358,38 @@
   /* підказка під формою: що станеться з рахунком — без перемальовування (поле не втрачає фокус) */
   function opPreview(f) {
     const pv = f.querySelector("[data-cashpv]"), a = accOf(f.acc.value), C = cashOf(), was = (C[a.id] && +C[a.id].v) || 0, v = numIn(f.v.value), k = f.k.value;
+    const fx = f.querySelector("[data-cashfx]"), buy = isFx(a.id, k); if (fx) fx.hidden = !buy;
     f.v.placeholder = `${k === "set" ? "залишок" : "сума"}, ${CUR[a.cur]}`;
     if (!pv) return;
     if (!isFinite(v)) { pv.textContent = f.v.value.trim() ? "сума — числом, напр. 9000 або 120,50" : ""; pv.classList.toggle("is-err", !!f.v.value.trim()); return; }
     const now = k === "set" ? v : k === "in" ? was + v : was - v;
     pv.classList.remove("is-err"); pv.textContent = `${a.n}${a.id !== "privat" ? " " + CUR[a.cur] : ""}: ${cMoney(was, a.cur)} → ${cMoney(now, a.cur)}`;
+    if (!buy || !f.u.value.trim()) return;
+    const u = numIn(f.u.value), src = FXSRC[f.src.value] ? f.src.value : "mono"; if (!(u > 0)) { pv.textContent = "гривні — числом, напр. 24500"; pv.classList.add("is-err"); return; }
+    const from = (C[src] && +C[src].v) || 0;
+    pv.textContent += ` · курс ${(u / v).toLocaleString("uk-UA", { maximumFractionDigits: 2 })} ₴/€ · ${src === "mono" ? "зняття чи переказ з монобанку не піде у витрати" : `${FXSRC[src]}: ${cMoney(from, 980)} → ${cMoney(from - u, 980)}`}`;
   }
   function opSave(f) {
     const a = accOf(f.acc.value), k = OPK[f.k.value] ? f.k.value : "in", v = numIn(f.v.value);
     if (!isFinite(v) || (v === 0 && k !== "set")) { const pv = f.querySelector("[data-cashpv]"); if (pv) { pv.textContent = "сума — числом, напр. 9000 або 120,50"; pv.classList.add("is-err"); } f.v.focus(); return; }
+    const buy = isFx(a.id, k) && f.u && f.u.value.trim(), u = buy ? numIn(f.u.value) : 0, src = FXSRC[f.src && f.src.value] ? f.src.value : "mono";
+    if (buy && !(u > 0)) { opPreview(f); f.u.focus(); return; }
     const L = LS.get("ordo.fin", {}) || {}, C = L.cash = L.cash || {}, O = L.ops = L.ops || {}, now = Date.now();
     const prev = (C[a.id] && +C[a.id].v) || 0, bal = k === "set" ? v : k === "in" ? prev + v : prev - v;
     C[a.id] = { v: bal, at: now };
-    O[now.toString(36) + Math.random().toString(36).slice(2, 5)] = { acc: a.id, k, v: bal - prev, prev, bal, n: String(f.n.value || "").trim().slice(0, 80) || undefined, day: today(), at: now, by: "app" };
+    if (buy && src !== "mono") C[src] = { v: ((C[src] && +C[src].v) || 0) - u, at: now };
+    O[now.toString(36) + Math.random().toString(36).slice(2, 5)] = { acc: a.id, k, v: bal - prev, prev, bal, n: String(f.n.value || "").trim().slice(0, 80) || undefined, u: buy ? u : undefined, from: buy ? src : undefined, day: today(), at: now, by: "app" };
     LS.set("ordo.fin", L);
-    Object.assign(UI, { open: true, k, acc: a.id, armX: "" });
+    Object.assign(UI, { open: true, k, acc: a.id, src, armX: "" });
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     const A = API(); if (A.renderTreasury) A.renderTreasury(); if (A.FX) A.FX.buzz("light");
   }
   function opCancel(id) {
     const L = LS.get("ordo.fin", {}) || {}, O = L.ops || {}, o = O[id]; if (!o || o.x) return;
     const C = L.cash = L.cash || {}, cur = (C[o.acc] && +C[o.acc].v) || 0;
-    C[o.acc] = { v: cur - (+o.v || 0), at: Date.now() }; o.x = Date.now();
+    C[o.acc] = { v: cur - (+o.v || 0), at: Date.now() };
+    if (o.u && (o.from === "uah" || o.from === "privat")) C[o.from] = { v: ((C[o.from] && +C[o.from].v) || 0) + o.u, at: Date.now() };     // купівля євро — гривні назад
+    o.x = Date.now();
     LS.set("ordo.fin", L);
   }
   document.addEventListener("submit", (e) => {
@@ -395,6 +401,7 @@
     const f = e.target.closest && e.target.closest("[data-cashop]"); if (!f) return;
     if (e.target.name === "k") UI.k = e.target.value;
     if (e.target.name === "acc") UI.acc = e.target.value;
+    if (e.target.name === "src") UI.src = e.target.value;
     opPreview(f);
   });
   document.addEventListener("toggle", (e) => { if (e.target.classList && e.target.classList.contains("nw-edit")) UI.open = e.target.open; }, true);
@@ -637,18 +644,17 @@
   /* ---------------------------------------- фінансова свобода: зриви й питання */
   /* 11.12.2026 (Андрій: «давай питати; і порушення якісь жорсткі фіксувати, саме по покеру»):
      жорстке (ліміт понад BRM, апгрейд раніше 20 БІ, нова сесія < 60 хв після мінуса 3 БІ) — зрив «Контролю ризику» ставиться сам, Хіро каже чому;
-     решта (сесія −4 БІ і гірше — це може бути кулер; дві покупки BTC за місяць; продаж/виведення BTC; частка BTC понад стелю; місяць облігацій нижче норми) — лише питання, зрив ставить пілот. */
+     решта (сесія −4 БІ і гірше — це може бути кулер; дві покупки BTC за місяць; продаж/виведення BTC; частка BTC понад стелю) — лише питання, зрив ставить пілот. */
   const fmtD = (k) => `${+k.slice(8)} ${MG[+k.slice(5, 7) - 1]}`;
   function frItems() {
     const F = FR(), X = F && freedom(); if (!X) return { hard: [], ask: [] };
-    const hard = [], ask = [], b = X.poker, d = X.dca, o = X.ovdp, mk = MK(today()), m0 = MK(F.since);
+    const hard = [], ask = [], b = X.poker, d = X.dca, mk = MK(today()), m0 = MK(F.since);
     if (b) b.issues.forEach((x) => { const id = `fr:${x.k}:${x.d}${x.s ? ":" + x.s : ""}`, bi = x.k === "stop" || x.k === "tilt" ? Math.abs(x.c) / (x.L * 100) : x.bal / (x.L * 100);
       const o2 = { d: fmtD(x.d), L: x.L, s: x.s || "", bi: bi.toLocaleString("uk-UA", { maximumFractionDigits: 1 }) };
       (x.k === "stop" ? ask : hard).push({ id, k: x.k, d: x.d, o: o2 }); });
     if (d) { Object.keys(d.by).filter((m) => m >= m0 && d.by[m].n > 1).forEach((m) => ask.push({ id: `fr:dca2:${m}`, k: "dca2", o: { m: ML[+m.slice(5) - 1], n: d.by[m].n } }));
       if (d.sold && d.sold >= F.since) ask.push({ id: `fr:sell:${d.sold}`, k: "sell", o: { d: fmtD(d.sold) } }); }
     if (X.over && X.cap) ask.push({ id: `fr:cap:${mk}`, k: "cap", o: { pct: `${(X.cap.share * 100).toLocaleString("uk-UA", { maximumFractionDigits: 1 })} %` } });
-    if (o) Object.keys(o.months).filter((m) => m >= m0 && m < mk && o.months[m].full && !o.months[m].ok).forEach((m) => ask.push({ id: `fr:ovdp:${m}`, k: "ovdp", o: { m: ML[+m.slice(5) - 1], sum: `${o.months[m].d < 0 ? "−" : ""}${Math.round(Math.abs(o.months[m].d) / 100).toLocaleString("uk-UA")} €` } }));
     return { hard: hard.filter((x) => !W.seen[x.id]), ask: ask.filter((x) => !W.seen[x.id] || W.seen[x.id] === "later") };
   }
   /* жорсткі — без питання: зрив «Контролю ризику» тим днем (якщо того дня зриву ще нема), Хіро пояснює */

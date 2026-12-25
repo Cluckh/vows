@@ -1056,9 +1056,9 @@
         s2close: CR && CR.names ? Object.keys(CR.names).filter((w) => { try { return CR.level(w) === "близький"; } catch (e) { return false; } }).length : 0,
         s2leap: Object.keys(gb).filter((k) => k.startsWith("bl:") && ((X.e[k.slice(3)] || {}).d || "") >= "2026-12-01").length,
         s2dawn: dawn, s2st25: Object.keys(HD).filter((k) => k >= "2026-12-01" && (HD[k].steps || 0) >= 25000).length, s2quiet: qBest });
-      const T = window.ORDO_TREASURY, FX = T && T.freedom ? T.freedom() : null, o = FX && FX.ovdp, dc = FX && FX.dca, b = FX && FX.poker, up = b ? b.rules.up : 20;
-      Object.assign(fresh, { frGoal: o && o.left <= 0 ? 1 : 0, frOv: o ? o.onPlan : 0, frDca: dc ? dc.months : 0, frRun: dc ? dc.run : 0, frOne: dc ? dc.runOne : 0, frHold: dc && dc.months ? dc.holdDays : 0,
-        frNL10: b && b.peak >= 10 * 100 * up ? 1 : 0, frNL25: b && b.peak >= 25 * 100 * up ? 1 : 0, frClean: b ? b.clean : 0, frDown: b ? b.honest : 0, frTri: FX ? FX.tri || 0 : 0 }); }
+      const T = window.ORDO_TREASURY, FX = T && T.freedom ? T.freedom() : null, dc = FX && FX.dca, b = FX && FX.poker, up = b ? b.rules.up : 20;
+      Object.assign(fresh, { frDca: dc ? dc.months : 0, frRun: dc ? dc.run : 0, frOne: dc ? dc.runOne : 0, frHold: dc && dc.months ? dc.holdDays : 0,
+        frNL10: b && b.peak >= 10 * 100 * up ? 1 : 0, frNL25: b && b.peak >= 25 * 100 * up ? 1 : 0, frClean: b ? b.clean : 0, frDown: b ? b.honest : 0 }); }
     fresh.books = Math.max(fresh.books, R.books || 0);                // дочитані — з полиці й з бібліотеки (прочитане до корабля)
     return Object.assign(fresh, { f, jn: Object.keys(S.journal).filter(jSent).length, gym: sessions().length, done, early, pdBest, pdN: Object.keys(X.e).filter((i) => i.startsWith("pd:")).length, chainBest, qd, lv: levelOf(totalXP()).L });
   }
@@ -1165,7 +1165,7 @@
     { id: "gw10", g: "o", ic: "coin", tier: "silver", n: "Скарбник", h: "10 виведень на білу картку", ok: (c) => c.whiteN >= 10, xp: 150 }
   ];
   /* прогрес до нагороди: [скільки є, скільки треба] — для картки нагороди */
-  const PROG = { s2hold7: ["s2hold", 7], s2dawn: ["s2dawn", 5], s2quiet: ["s2quiet", 7], fr3: ["frRun", 3], fr6: ["frOne", 6], fr12: ["frRun", 12], frhodl: ["frHold", 180], frov6: ["frOv", 6], brmclean: ["frClean", 20], s2dosall: ["s2dos", 7], first: ["done", 1], t50: ["done", 50], t200: ["done", 200], t500: ["done", 500], pd1: ["pdN", 1], pd7: ["pdBest", 7], pd30: ["pdBest", 30], early: ["early", 1],
+  const PROG = { s2hold7: ["s2hold", 7], s2dawn: ["s2dawn", 5], s2quiet: ["s2quiet", 7], fr3: ["frRun", 3], fr6: ["frOne", 6], fr12: ["frRun", 12], frhodl: ["frHold", 180], brmclean: ["frClean", 20], s2dosall: ["s2dos", 7], first: ["done", 1], t50: ["done", 50], t200: ["done", 200], t500: ["done", 500], pd1: ["pdN", 1], pd7: ["pdBest", 7], pd30: ["pdBest", 30], early: ["early", 1],
     ch14: ["chainBest", 14], ch30: ["chainBest", 30], qr: [(c) => c.qd("rare"), 1], ql: [(c) => c.qd("legend"), 1], qm: [(c) => c.qd("myth"), 1], q10: [(c) => c.qd(), 10],
     f10: [(c) => c.f.total, 10], f50: [(c) => c.f.total, 50], f100: [(c) => c.f.total, 100], f365: [(c) => c.f.total, 365], rise: [(c) => (c.f.rise ? 1 : 0), 1], fmon: [(c) => c.f.months, 1],
     j1: ["jn", 1], j30: ["jn", 30], j100: ["jn", 100], gym10: ["gym", 10], gym50: ["gym", 50], lv10: ["lv", 10], lv16: ["lv", 16],
@@ -1221,16 +1221,12 @@
     { id: "s2hold7", g: "x", ic: "shield", tier: "gold", n: "Живучість корабля", h: "Сім разів втримати решту дня після зриву", ok: (c) => c.s2hold >= 7, xp: 250 },
     { id: "s2st25", g: "x", ic: "medal", tier: "gold", n: "Марафон Кофі", h: "25 000 кроків за одну добу", ok: (c) => c.s2st25 >= 1, xp: 250 },
     { id: "s2quiet", g: "x", ic: "eye", tier: "gold", n: "Тиша в ефірі", h: "7 діб поспіль стрічки (YouTube + Reddit) не більше 15 хв", ok: (c) => c.s2quiet >= 7, xp: 250 },
-    /* 11.12.2026 — фінансова свобода (правила Андрія: облігації, DCA у біткоїн, BRM). Числа правил — у зашифрованому вмісті */
+    /* 11.12.2026 — фінансова свобода (правила Андрія: DCA у біткоїн, BRM; медалі за облігації прибрано 25.12.2026 — цілі більше нема). Числа правил — у зашифрованому вмісті */
     { id: "fr1", g: "fr", ic: "coin", tier: "bronze", n: "Перша сатоші", h: "Перша DCA-покупка біткоїна", ok: (c) => c.frDca >= 1, xp: 40 },
     { id: "fr3", g: "fr", ic: "coin", tier: "silver", n: "Три місяці DCA", h: "3 місяці поспіль з покупкою біткоїна", ok: (c) => c.frRun >= 3, xp: 120 },
     { id: "fr6", g: "fr", ic: "coin", tier: "gold", n: "Не дивлюсь на графік", h: "6 місяців поспіль — рівно одна покупка на місяць", ok: (c) => c.frOne >= 6, xp: 400 },
     { id: "fr12", g: "fr", ic: "coin", tier: "legend", n: "Рік DCA", h: "12 місяців поспіль з покупкою біткоїна", ok: (c) => c.frRun >= 12, xp: 800, rar: "legend" },
     { id: "frhodl", g: "fr", ic: "coin", tier: "gold", n: "Холодні руки", h: "180 діб без продажу й виведення біткоїна", ok: (c) => c.frHold >= 180, xp: 300 },
-    { id: "frov1", g: "fr", ic: "medal", tier: "silver", n: "Спершу — собі", h: "Місяць, коли облігації зросли на місячну норму", ok: (c) => c.frOv >= 1, xp: 120 },
-    { id: "frov6", g: "fr", ic: "medal", tier: "gold", n: "Пів року облігацій", h: "6 місяців з місячною нормою облігацій", ok: (c) => c.frOv >= 6, xp: 400 },
-    { id: "frgoal", g: "fr", ic: "medal", tier: "legend", n: "Тверда валюта", h: "Річна ціль облігацій взята", ok: (c) => c.frGoal >= 1, xp: 600, rar: "legend" },
-    { id: "frtri", g: "fr", ic: "bolt", tier: "gold", n: "Три двигуни", h: "Місяць: норма облігацій, одна DCA-покупка і жодного порушення BRM", ok: (c) => c.frTri >= 1, xp: 400 },
     { id: "brm10", g: "fr", ic: "dice", tier: "gold", n: "NL10 заслужено", h: "Банкрол дорос до 20 бай-інів NL10", ok: (c) => c.frNL10 >= 1, xp: 300 },
     { id: "brm25", g: "fr", ic: "dice", tier: "legend", n: "NL25 заслужено", h: "Банкрол дорос до 20 бай-інів NL25", ok: (c) => c.frNL25 >= 1, xp: 800, rar: "legend" },
     { id: "brmclean", g: "fr", ic: "dice", tier: "silver", n: "Стоп — значить стоп", h: "20 ігрових днів поспіль без порушень BRM і стоп-лосу", ok: (c) => c.frClean >= 20, xp: 200 },

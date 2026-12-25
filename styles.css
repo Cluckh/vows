@@ -2755,6 +2755,8 @@ i.act{font-style:italic;color:var(--ash);font-family:var(--f-serif)}
 .nw-seg--k input[value="out"]:checked+span{border-color:rgba(255,159,138,.75);background:rgba(255,159,138,.14)}
 .nw-seg input:focus-visible+span{outline:2px solid rgba(184,156,255,.8);outline-offset:1px}
 .nw-op__row{display:flex;gap:8px;min-width:0}
+.nw-fx{display:flex;flex-direction:column;gap:8px;min-width:0}
+.nw-fx[hidden]{display:none}
 .nw-op input[type="text"]{flex:1;min-width:0;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid rgba(143,208,255,.3);background:rgba(0,0,0,.28);color:var(--bone);font:inherit;font-size:16px;-webkit-appearance:none;appearance:none}
 .nw-op input[name="v"]{font-variant-numeric:tabular-nums;font-size:18px}
 .nw-op input[type="text"]:focus{outline:none;border-color:rgba(184,156,255,.75)}

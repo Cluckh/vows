@@ -207,7 +207,7 @@
     if (k >= MIND_CUT) h.mind = mindDay(h) ? 1 : 0;              // з листопада медитація — день із 10+ хв фокуса сумарно
     else if (h.mindF) h.mind = (h.mind || 0) + h.mindF;        // медитації: «Усвідомлені хвилини» зі «Здоровʼя» + сесії фокуса «Усвідомленість»
     if (sl && sl.min && (sl.manual || sl.segs || !h.sleepMin)) { if (h.sleepMin && (sl.manual || sl.segs)) h.sleepHealth = h.sleepMin; h.sleepMin = sl.min; }     // твої відрізки ночі точніші за «Здоровʼя» (фокус «Сон» вмикається за розкладом)
-    if (S.wake[k]) h.up = S.wake[k];
+    { const u = upOf(k); if (u) h.up = u; }
     { const f = S.hFix && S.hFix[k]; if (f && f.sleep != null) { h.sleepAuto = h.sleepMin || null; h.sleepMin = f.sleep; h.sleepFix = 1; } }   // ручна правка тривалості сну — найсильніша
     return Object.keys(h).length ? h : null;
   };
@@ -231,7 +231,16 @@
   }
   const EARLY = "08:00", DAWN = "04:00";
   const hhmm = (iso) => { if (!iso) return ""; const d = new Date(iso); return isNaN(d) ? "" : `${p2(d.getHours())}:${p2(d.getMinutes())}`; };
-  const early = (k) => !!(S.wake[k] && S.wake[k] >= DAWN && S.wake[k] < EARLY);
+  /* підйом (27.12.2026): ручна правка → час із ранкового звіту → кінець фокуса «Сон» → перше відкриття застосунку (S.wake).
+     Раніше бралось лише перше відкриття: 12.12 власник встав о 6:15, а записалось 12:35. S.wake лишається як є — це сирі дані.
+     Час до DAWN — нічне пробудження, а не підйом: тоді беремо наступне джерело. auto — без ручної правки (для листа правок) */
+  function upOf(k, auto) {
+    const f = (S.hFix && S.hFix[k]) || {}; if (f.up != null && !auto) return f.up;
+    const good = (x) => /^\d\d:\d\d$/.test(x || "") && x >= DAWN, w = (S.sleep[k] || {}).wake; if (good(w)) return w;
+    const F = focusSleep(k), fw = F && F.wake ? ck(F.wake) : ""; if (good(fw)) return fw;
+    return (f.up != null ? f.up0 : S.wake[k]) || "";
+  }
+  const early = (k) => { const u = upOf(k); return u >= DAWN && u < EARLY; };
   let hAt = 0;
   /* журнал здоровʼя: з 19.11.2026 — у базі (функція ingest розбирає події з iPhone миттєво й шле зміну наживо); без входу в базу — старий файл на GitHub */
   const takeHealth = (h) => { if (h && h.days && h.at !== (HL0 && HL0.at)) { HL0 = h; LS.set("ordo.k.health", h); syncHL(); applyHealth(); render(); const A = API(); if (A.goalsSync) A.goalsSync(); } };
@@ -342,11 +351,13 @@
       return ms.length ? { steps: all, avg: past ? Math.round((all - now) / past) : all, at: null } : null;
     }
     const up = HL && (key.length === 4 ? HL.years : HL.months), u = up && up[key];
-    let sum = 0, n = 0;
-    Object.keys((HL && HL.days) || {}).forEach((k) => { const v = HL.days[k].steps; if (k.startsWith(key) && v != null) { sum += v; n++; } });
+    const from = u && u.at ? keyOf(new Date(u.at)) : "9999", t0 = today(); let sum = 0, n = 0, was = 0;
+    Object.keys((HL && HL.days) || {}).forEach((k) => { const v = HL.days[k].steps; if (k.startsWith(key) && v != null) { sum += v; n++; if (k < from) was += ((((HL0 && HL0.days) || {})[k] || {}).steps) || 0; } });
     if (!u && !n) return null;
-    if (u && u.steps >= sum) {                     // з телефона — лише до вчора: сьогоднішні (і пропущені з дня підрахунку) кроки доклеюємо з журналу
-      const from = u.at ? keyOf(new Date(u.at)) : "9999", t0 = today(); let extra = 0, extraPast = 0;
+    /* 27.12.2026: підсумок телефона (до вчора) порівнюємо лише з днями до нього. Раніше — з сумою разом із сьогоднішнім днем: багато кроків сьогодні
+       переважували, і місяць рахувався неповною сумою днів, а середнє — разом із незакінченим днем (84 538 замість 86 558) */
+    if (u && u.steps && u.steps >= was) {                     // з телефона — лише до вчора: сьогоднішні (і пропущені з дня підрахунку) кроки доклеюємо з журналу
+      let extra = 0, extraPast = 0;
       Object.keys(HL.days || {}).forEach((k) => { const v = HL.days[k].steps; if (k.startsWith(key) && k >= from && v != null) { extra += v; if (k < t0) extraPast += v; } });
       Object.keys(S.hFix || {}).forEach((k) => { const v = hFixOf(k, "steps"); if (v != null && k.startsWith(key) && k < from) extra += v - ((((HL0 && HL0.days) || {})[k] || {}).steps || 0); });     // правка дня, що вже в підсумку телефона
       const nd = u.avg ? Math.round(u.steps / u.avg) : 0;
@@ -1054,7 +1065,7 @@
     /* 11.12.2026: нові медалі експедиції (досьє, близькість, квантовий стрибок, вахта світанку, 25 тис. кроків, тиша в ефірі) і фінансова свобода (правила Андрія) */
     { const CR = window.ORDO_CREW, LF = D().LIFE || {}, heardOf = (w) => { try { return (JSON.parse(localStorage.getItem("ordo.hall.life." + w) || "[]") || []).length; } catch (e) { return 0; } };
       const lifeW = Object.keys(LF).filter((w) => (LF[w] || []).length), gb = (LS.get("ordo.gold", {}) || {}).bon || {};
-      let dawn = 0; for (let k = "2026-12-01"; k <= today(); k = add(k, 1)) { let n = 0; for (let j = 0; j < 7; j++) { const x = add(k, -j), w = S.wake[x]; if (x >= "2026-12-01" && w && w >= DAWN && w < EARLY) n++; } dawn = Math.max(dawn, n); }
+      let dawn = 0; const er7 = []; for (let k = "2026-12-01"; k <= today(); k = add(k, 1)) { const u = upOf(k); er7.push(u >= DAWN && u < EARLY ? 1 : 0); dawn = Math.max(dawn, er7.slice(-7).reduce((a, x) => a + x, 0)); }
       let qRun = 0, qBest = 0, qPrev = null; tracked.filter((k) => k >= "2026-12-01").forEach((k) => { const ok = feed(k) <= 15; qRun = ok ? (qPrev && add(qPrev, 1) === k ? qRun + 1 : 1) : 0; qPrev = k; qBest = Math.max(qBest, qRun); });
       Object.assign(fresh, { s2dos: lifeW.filter((w) => heardOf(w) >= LF[w].length).length, s2dosOf: lifeW.length,
         s2close: CR && CR.names ? Object.keys(CR.names).filter((w) => { try { return CR.level(w) === "близький"; } catch (e) { return false; } }).length : 0,
@@ -2696,7 +2707,7 @@
       } else {
         const app = m.startsWith("app:") ? m.slice(4) : null, cur = hFixOf(k, m), fixed = cur != null;
         const autoV = app ? (((raw0.apps || {})[app] || {}).min || (app === "duolingo" && raw0.duo && raw0.duo.min) || 0)
-          : m === "steps" ? raw0.steps : m === "weight" ? raw0.weight : m === "up" ? (fixed ? f.up0 : S.wake[k]) || null
+          : m === "steps" ? raw0.steps : m === "weight" ? raw0.weight : m === "up" ? upOf(k, 1) || null
           : (() => { const x = hDay(k) || {}; return x.sleepFix ? x.sleepAuto : x.sleepMin || null; })();
         const show = (v) => (v == null || v === "" ? "нічого" : app ? `${Math.floor(v)} хв` : m === "steps" ? `${fmtN(v)} кроків` : m === "weight" ? `${fmtN(v)} кг` : m === "sleep" ? hm(Math.round(v)).replace(" 00 хв", "") : v);
         const now = fixed ? cur : autoV, title = app ? (MEDIT_RE.test(app) ? "Медитація" : appName(app).replace(/^./, (c) => c.toUpperCase())) : { up: "Підйом", sleep: "Сон", steps: "Кроки", weight: "Вага" }[m];
@@ -2704,9 +2715,9 @@
           : m === "sleep" ? `<div class="hf-row"><input class="dy-in dy-in--n hf-in" id="hfH" inputmode="numeric" value="${now ? Math.floor(now / 60) : ""}" placeholder="7"><span>год</span><input class="dy-in dy-in--n hf-in" id="hfM" inputmode="numeric" value="${now ? Math.round(now % 60) : ""}" placeholder="30"><span>хв</span></div>`
           : `<div class="hf-row"><input class="dy-in dy-in--n hf-in" id="hfV" inputmode="${m === "weight" ? "decimal" : "numeric"}" value="${now != null ? (app ? Math.floor(now) : String(now).replace(".", ",")) : ""}" placeholder="${app ? "20" : m === "weight" ? "90,5" : "8 000"}"><span>${app ? "хв" : m === "weight" ? "кг" : "кроків"}</span></div>`;
         h += `<div class="sheet__title dy-sht">${esc(title)}</div>
-          <p class="hf-was">${m === "up" ? "Перше відкриття корабля" : "Телефон порахував"}: <b>${esc(show(autoV))}</b>${fixed ? `<br>Зараз — твоя правка: <b>${esc(show(cur))}</b>` : ""}</p>
+          <p class="hf-was">${m === "up" ? "Порахувалось саме" : "Телефон порахував"}: <b>${esc(show(autoV))}</b>${fixed ? `<br>Зараз — твоя правка: <b>${esc(show(cur))}</b>` : ""}</p>
           ${inp}
-          <p class="dy-note hf-note">${app ? "Звір з Екранним часом (Параметри → Екранний час → Уся активність): iOS не каже, коли екран заблоковано, тож програма, лишена відкритою, тікає хвилинами." : m === "sleep" ? "Тривалість ночі — сильніша за фокус «Сон», «Здоровʼя» й ранковий звіт." : m === "up" ? "Час, коли насправді встав: від нього ранні підйоми й вахта світанку." : "Сильніше за «Здоровʼя»."} Справи дня, місії, цілі, медалі, досвід і кредити перерахуються.</p>
+          <p class="dy-note hf-note">${app ? "Звір з Екранним часом (Параметри → Екранний час → Уся активність): iOS не каже, коли екран заблоковано, тож програма, лишена відкритою, тікає хвилинами." : m === "sleep" ? "Тривалість ночі — сильніша за фокус «Сон», «Здоровʼя» й ранковий звіт." : m === "up" ? "Час, коли насправді встав. Сам береться з ранкового звіту, без нього — з фокуса «Сон», далі — з першого відкриття. Від нього ранні підйоми й вахта світанку." : "Сильніше за «Здоровʼя»."} Справи дня, місії, цілі, медалі, досвід і кредити перерахуються.</p>
           <button class="btn btn--gold" type="button" data-ds="hfsave">Записати</button>
           ${fixed ? `<button class="btn btn--ghost" type="button" data-ds="hfauto">Повернути як рахує телефон</button>` : ""}
           ${m === "sleep" && k === today() ? `<button class="btn btn--ghost" type="button" data-ds="hfsleep">Ранковий звіт ›</button>` : ""}
@@ -3447,7 +3458,7 @@
       journal: Object.keys(S.journal).filter((k) => k >= since(14) && jSent(k)).sort().map((k) => { const J = S.journal[k]; return { d: k, mood: J.mood ? +J.mood : null, meal: J.meal || null, food: J.food != null ? J.food : null, tags: (J.tags || []).map((x) => JTAGS[x] || x), text: (J.text || "").trim().slice(0, 1500) }; }),
       nights: Object.keys(S.night).filter((k) => k >= since(14)).sort().map((k) => { const N = S.night[k]; return { d: k, at: N.at, kind: N.kind || "", topic: N.topic || "", text: (N.text || "").slice(0, 140), dealt: N.dealt || "" }; }),
       poker: { days: days14.map((k) => Object.assign({ d: k }, pDay(k) || {})).filter((x) => x.hands), month: periodHands(t0.slice(0, 7)), year: periodHands(t0.slice(0, 4)) },
-      health: days14.map((k) => ({ d: k, steps: (hDay(k) || {}).steps, sleepMin: (hDay(k) || {}).sleepMin, weight: (hDay(k) || {}).weight, up: S.wake[k] || null, feel: (S.sleep[k] || {}).q || null, siren: (S.sleep[k] || {}).siren || null, wakes: (S.sleep[k] || {}).wakes ?? null, bed: (S.sleep[k] || {}).bed || null, wake: (S.sleep[k] || {}).wake || null, awakeMin: (S.sleep[k] || {}).gap || null, napMin: (S.sleep[k] || {}).nap || null, sleepHealth: (hDay(k) || {}).sleepHealth || null, sleepFocus: (focusSleep(k) || {}).txt || null, dream: (S.sleep[k] || {}).dream || null })).filter((x) => x.steps != null || x.sleepMin || x.up || x.siren || x.dream),
+      health: days14.map((k) => ({ d: k, steps: (hDay(k) || {}).steps, sleepMin: (hDay(k) || {}).sleepMin, weight: (hDay(k) || {}).weight, up: upOf(k) || null, feel: (S.sleep[k] || {}).q || null, siren: (S.sleep[k] || {}).siren || null, wakes: (S.sleep[k] || {}).wakes ?? null, bed: (S.sleep[k] || {}).bed || null, wake: (S.sleep[k] || {}).wake || null, awakeMin: (S.sleep[k] || {}).gap || null, napMin: (S.sleep[k] || {}).nap || null, sleepHealth: (hDay(k) || {}).sleepHealth || null, sleepFocus: (focusSleep(k) || {}).txt || null, dream: (S.sleep[k] || {}).dream || null })).filter((x) => x.steps != null || x.sleepMin || x.up || x.siren || x.dream),
       binance: T && T.bn && T.bn() ? (() => { const BN = T.bn(), F30 = T.bnFlows(since(30), t0) || [];
         return { uah: BN.uah, usdt: BN.usdt, invested: (BN.inUah || 0) - (BN.outUah || 0), assets: (BN.assets || []).slice(0, 5).map((a) => a.a), plans: (BN.plans || []).length,
           in30: F30.filter((f) => ["p2p", "fiat", "dep", "ai"].includes(f.k)).length, out30: F30.filter((f) => ["p2psell", "wd", "fiatout"].includes(f.k)).length,

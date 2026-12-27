@@ -119,15 +119,14 @@
     const w = wonSince(A.ts);
     return { A, w, bal: A.v + w.c, L };
   }
-  /* баланс на кінець кожного з останніх n днів: після звірки — вперед, до неї — назад з HM3 (без депозитів і бонусів, тому пунктиром) */
+  /* баланс на кінець кожного з останніх n днів: від останньої звірки, що вже була того дня, — вперед; до найпершої — назад з HM3 (пунктиром).
+     27.12.2026: раніше минуле рахувалось назад від найновішої звірки — депозит «з'являвся» заднім числом, завищив пік і дав хибну медаль NL10. Тепер він видний лише з дня звірки */
   function rollCurve(R, n) {
-    const P = pkDays(), dA = keyOf(new Date(R.A.ts)), out = [];
-    const startA = R.A.v - before(R.A.ts);
+    const P = pkDays(), ks = Object.keys(P), out = [], sum = (f) => ks.reduce((a, x) => a + (f(x) ? +P[x].net || 0 : 0), 0);
+    const L = R.L.map((A) => ({ A, d: keyOf(new Date(A.ts)), end: A.v + wonSince(A.ts).c })), F0 = L[0], start = F0.A.v - before(F0.A.ts);
     for (let k = add(today(), -(n - 1)); k <= today(); k = add(k, 1)) {
-      let v;
-      if (k >= dA) v = R.A.v + wonSince(R.A.ts).c - Object.keys(P).filter((x) => x > k).reduce((a, x) => a + (+P[x].net || 0), 0);
-      else v = startA - Object.keys(P).filter((x) => x > k && x < dA).reduce((a, x) => a + (+P[x].net || 0), 0);
-      out.push({ k, v, past: k < dA });
+      const a = L.filter((x) => x.d <= k).pop();
+      out.push({ k, v: a ? a.end - sum((x) => x > k) : start - sum((x) => x > k && x < F0.d), past: !a });
     }
     return out;
   }
@@ -154,10 +153,10 @@
     const i = LIMITS.indexOf(bb), up = LIMITS[i + 1], nBI = R.bal / bi;
     const { up: ROLL_UP, down: ROLL_DOWN } = BRM(), upNeed = up ? up * 100 * ROLL_UP - R.bal : 0;
     const fixes = R.L.filter((x) => x.fix), lastFix = fixes[fixes.length - 1];
-    const curve = rollCurve(R, 14), wk = curve.length > 7 ? R.bal - curve[curve.length - 8].v : null;
+    const curve = rollCurve(R, 14), wk = Object.keys(P).reduce((a, k) => a + (k > add(today(), -7) ? +P[k].net || 0 : 0), 0);      // лише гра: депозит — не виграш
     const tip = W.roll ? "впиши новий баланс — далі рахую від нього" : nBI < ROLL_DOWN ? `менше ${ROLL_DOWN} БІ — за правилом даунгрейд на NL${LIMITS[i - 1] || 2}` : up && upNeed <= 0 ? `≥ ${ROLL_UP} БІ NL${up} — за правилом апгрейд відкрито` : up ? `до NL${up} (${ROLL_UP} БІ) — ще ${eur(Math.max(0, upNeed))} · даунгрейд нижче ${eur(bi * ROLL_DOWN)}` : "";
     return `<div class="tr-jar tr-roll"><div class="tr-jar__h"><span>покер · HM3 · NL${bb}</span><b>банкрол</b><strong>≈ ${eur(R.bal)}</strong></div>
-      <div class="tr-row"><span><b>${nBI.toLocaleString("uk-UA", { maximumFractionDigits: 1 })}</b> БІ</span><span>від звірки <b class="${R.w.c >= 0 ? "pk-up" : "pk-down"}">${eur(R.w.c, 1)}</b>${R.w.hands ? ` · ${R.w.hands.toLocaleString("uk-UA")} ${window.ORDO_RULES.pl(R.w.hands, ["роздача", "роздачі", "роздач"])}` : ""}</span>${wk != null ? `<span>за тиждень <b class="${wk >= 0 ? "pk-up" : "pk-down"}">${eur(wk, 1)}</b></span>` : ""}</div>
+      <div class="tr-row"><span><b>${nBI.toLocaleString("uk-UA", { maximumFractionDigits: 1 })}</b> БІ</span><span>від звірки <b class="${R.w.c >= 0 ? "pk-up" : "pk-down"}">${eur(R.w.c, 1)}</b>${R.w.hands ? ` · ${R.w.hands.toLocaleString("uk-UA")} ${window.ORDO_RULES.pl(R.w.hands, ["роздача", "роздачі", "роздач"])}` : ""}</span><span>за тиждень <b class="${wk >= 0 ? "pk-up" : "pk-down"}">${eur(wk, 1)}</b></span></div>
       ${sparkSVG(curve)}
       ${tip ? `<p class="tr-roll__tip">${tip}</p>` : ""}
       <p class="tr-at">звірка ${new Date(R.A.ts).toLocaleString("uk-UA", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}: ${eur(R.A.v)}${lastFix ? ` · остання поправка ${eur(lastFix.fix, 1)}` : ""} · рахується з HM3 приблизно, звіряти — коли захочеш</p>
@@ -221,7 +220,8 @@
       });
       prevL = l;
     });
-    const bad = new Set(issues.map((x) => x.d)); let clean = 0; for (let j = days.length - 1; j >= 0 && !bad.has(days[j]); j--) clean++;
+    const bad = new Set(issues.map((x) => x.d).concat((LS.get("ordo.log", []) || []).filter((e) => e.k === "breach" && e.v === "gambling" && e.why === "brm").map((e) => e.d)));      // записаний зрив BRM нова звірка заднім числом не «очищає»
+    let clean = 0; for (let j = days.length - 1; j >= 0 && !bad.has(days[j]); j--) clean++;
     return { bal: R.bal, L, bi: R.bal / (L * 100), up, dn, upAt, downAt, toUp: upAt != null ? Math.max(0, upAt - R.bal) : null,
       st: upAt != null && R.bal >= upAt ? "up" : R.bal < downAt && dn ? "down" : "ok", stopC: L * 100 * br.stop, rules: br,
       issues, days: days.length, playDays: days, clean, honest, peak: Math.max(R.bal, ...curve.filter((x) => x.k >= since).map((x) => x.v)), fixes: R.L.filter((x) => x.fix && x.d >= since).map((x) => ({ d: x.d, fix: x.fix })) };

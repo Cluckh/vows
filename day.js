@@ -1264,6 +1264,8 @@
     if (purge(X, ACH)) { saveA(); saveX(); }
     const c = ctx(), fresh = [];
     ACHS.forEach((a) => { if (ACH[a.id] === RW_DAY && X.rw && X.rw[RW_DAY] && !a.ok(c)) { delete ACH[a.id]; delete X.e["a:" + a.id]; saveA(); } });     // відкат 27.10: медаль, яку дав закритий квест
+    /* 27.12.2026 (Андрій: «Забрати й виправити розрахунок»): «NL10 заслужено» дала крива банкролу, завищена депозитом. Забирає сам застосунок — інакше пристрій зі старою версією повернув би її; показ (S.ban) — теж, щоб справжня колись з'явилась */
+    if (ACH.brm10 === "2026-12-27" && !c.frNL10) { delete ACH.brm10; delete X.e["a:brm10"]; if (S.ban) delete S.ban.brm10; saveA(); saveX(); saveS(); }
     ACHS.forEach((a) => { if (!ACH[a.id] && a.ok(c)) { ACH[a.id] = today(); fresh.push(a); } });
     ACHS.forEach((a) => { if (ACH[a.id] && a.xp) X.e[`a:${a.id}`] = { d: ACH[a.id], xp: a.xp, src: "ach", why: a.n }; });
     if (fresh.length) saveA();

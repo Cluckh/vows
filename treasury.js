@@ -155,7 +155,7 @@
     const { up: ROLL_UP, down: ROLL_DOWN } = BRM(), upNeed = up ? up * 100 * ROLL_UP - R.bal : 0;
     const fixes = R.L.filter((x) => x.fix), lastFix = fixes[fixes.length - 1];
     const curve = rollCurve(R, 14), wk = curve.length > 7 ? R.bal - curve[curve.length - 8].v : null;
-    const tip = nBI < ROLL_DOWN ? `менше ${ROLL_DOWN} БІ — за правилом даунгрейд на NL${LIMITS[i - 1] || 2}` : up && upNeed <= 0 ? `≥ ${ROLL_UP} БІ NL${up} — за правилом апгрейд відкрито` : up ? `до NL${up} (${ROLL_UP} БІ) — ще ${eur(Math.max(0, upNeed))} · даунгрейд нижче ${eur(bi * ROLL_DOWN)}` : "";
+    const tip = W.roll ? "впиши новий баланс — далі рахую від нього" : nBI < ROLL_DOWN ? `менше ${ROLL_DOWN} БІ — за правилом даунгрейд на NL${LIMITS[i - 1] || 2}` : up && upNeed <= 0 ? `≥ ${ROLL_UP} БІ NL${up} — за правилом апгрейд відкрито` : up ? `до NL${up} (${ROLL_UP} БІ) — ще ${eur(Math.max(0, upNeed))} · даунгрейд нижче ${eur(bi * ROLL_DOWN)}` : "";
     return `<div class="tr-jar tr-roll"><div class="tr-jar__h"><span>покер · HM3 · NL${bb}</span><b>банкрол</b><strong>≈ ${eur(R.bal)}</strong></div>
       <div class="tr-row"><span><b>${nBI.toLocaleString("uk-UA", { maximumFractionDigits: 1 })}</b> БІ</span><span>від звірки <b class="${R.w.c >= 0 ? "pk-up" : "pk-down"}">${eur(R.w.c, 1)}</b>${R.w.hands ? ` · ${R.w.hands.toLocaleString("uk-UA")} ${window.ORDO_RULES.pl(R.w.hands, ["роздача", "роздачі", "роздач"])}` : ""}</span>${wk != null ? `<span>за тиждень <b class="${wk >= 0 ? "pk-up" : "pk-down"}">${eur(wk, 1)}</b></span>` : ""}</div>
       ${sparkSVG(curve)}
@@ -427,9 +427,12 @@
     const v = Math.round(parseFloat(String(f.v.value).replace(/\s/g, "").replace(",", ".")) * 100);
     if (!isFinite(v) || v < 0) { f.v.value = ""; f.v.placeholder = "число, напр. 108,78"; return; }
     const R = rollNow(), now = Date.now(), L = LS.get("ordo.roll", []) || [];
-    L.push({ k: "anchor", v, ts: now, d: today(), fix: R ? v - R.bal : 0 });
-    LS.set("ordo.roll", L);
+    const x = { k: "anchor", v, ts: now, d: today(), fix: R ? v - R.bal : 0 }, w = W.roll;
+    if (w && w.dep) x.why = "депозит"; else if (RA() && !w && x.fix >= 500) x.q = 1;                       // про депозит уже сказав Хіро — вдруге не питаємо
+    if (w) { delete W.roll; saveW(); }
+    L.push(x); LS.set("ordo.roll", L);
     const A = API(); if (A.renderTreasury) A.renderTreasury(); if (A.FX) A.FX.buzz("light");
+    if (x.q) rollFixScene().then(() => { const h = H(); if (h && h.isOpen()) h.close(); });
   });
 
   /* ------------------------------------------------------------ обчислення */
@@ -655,11 +658,42 @@
     if (d) { Object.keys(d.by).filter((m) => m >= m0 && d.by[m].n > 1).forEach((m) => ask.push({ id: `fr:dca2:${m}`, k: "dca2", o: { m: ML[+m.slice(5) - 1], n: d.by[m].n } }));
       if (d.sold && d.sold >= F.since) ask.push({ id: `fr:sell:${d.sold}`, k: "sell", o: { d: fmtD(d.sold) } }); }
     if (X.over && X.cap) ask.push({ id: `fr:cap:${mk}`, k: "cap", o: { pct: `${(X.cap.share * 100).toLocaleString("uk-UA", { maximumFractionDigits: 1 })} %` } });
-    return { hard: hard.filter((x) => !W.seen[x.id]), ask: ask.filter((x) => !W.seen[x.id] || W.seen[x.id] === "later") };
+    const wait = (x) => W.roll && (x.k === "down" || x.k === "early");                            // чекаю на новий баланс — за старим не судимо
+    return { hard: hard.filter((x) => !W.seen[x.id] && !wait(x)), ask: ask.filter((x) => !W.seen[x.id] || W.seen[x.id] === "later") };
+  }
+  /* ПИТАННЯ ПРО ДЕПОЗИТ (27.12.2026; HM3 депозитів не бачить — старий баланс дав хибний зрив BRM). Правило Андрія: депозит — зрив, гра за новим балансом — ні.
+     1) зрив за ліміт (down / early), а баланс після того дня не звіряли — Хіро спершу питає; «депозит» чи «інший баланс» → форма «звірити», до неї ці порушення мовчать (W.roll);
+     2) «звірити» дало на $5+ більше, ніж пораховано, — депозит чи кешбек (незакрите питання лишається в точці, q: 1, і повернеться з наступними сценами).
+     Вимкнути: прибрати блок rollAsk з DAY.bank.freedom (content/quests-v4.js) і зробити seal — усе як до 27.12 */
+  const RA = () => (FR() || {}).rollAsk || null;
+  const depBreach = (d) => { const A = API(); return A.breachAuto ? A.breachAuto("gambling", "deposit", d) : false; };
+  function toRoll() { const h = H(), A = API(); if (h && h.isOpen()) h.close();
+    setTimeout(() => { if (A.showTab && !(A.tab && A.tab() === "treasury")) A.showTab("treasury"); if (window.ORDO_FOLD) window.ORDO_FOLD.open("treasury:tr-roll");      // блок банкролу типово згорнутий
+      const f = document.querySelector("[data-rollfix]"); if (f) { f.scrollIntoView({ block: "center" }); f.v.focus({ preventScroll: true }); } }, 600); }
+  async function rollFixScene() {
+    const Q = RA(), a = rollList().pop(), h = H(); if (!Q || !a || !a.q || !h) return true;
+    h.stage("gambling");
+    const i = await h.choose(fill(Q.fix.q, { sum: eur(a.fix) }), Q.fix.c.map((c) => c.t)); if (i === "closed") return false;
+    const c = Q.fix.c[i], L = LS.get("ordo.roll", []) || [], x = L.find((y) => y && y.k === "anchor" && y.ts === a.ts);
+    if (x) { delete x.q; x.why = c.dep ? "депозит" : "кешбек"; LS.set("ordo.roll", L); }
+    if (c.dep) depBreach(a.d);
+    return (await h.say(c.r)) !== "closed";
   }
   /* жорсткі — без питання: зрив «Контролю ризику» тим днем (якщо того дня зриву ще нема), Хіро пояснює */
   async function frHardScene(x) {
-    const h = H(), A = API(), T = ((FR() || {}).hard || {})[x.k]; if (!h) return false;
+    const h = H(), A = API(), T = ((FR() || {}).hard || {})[x.k], Q = RA(); if (!h) return false;
+    const a = rollList().pop();
+    if (Q && (x.k === "down" || x.k === "early") && a && a.d < x.d && !(W.same >= x.d)) {
+      h.stage("gambling");
+      const i = await h.choose(fill(Q.hard.q, Object.assign({ since: fmtD(a.d) }, x.o)), Q.hard.c.map((c) => c.t), "hall__acts--list"); if (i === "closed") return false;
+      const v = Q.hard.c[i].v;
+      if (v !== "same") {
+        W.roll = { d: x.d, dep: v === "dep" ? 1 : 0 }; if (v === "dep") W.seen[x.id] = "dep"; saveW();
+        if (v === "dep") depBreach(x.d);
+        await h.say(Q.hard.c[i].r); toRoll(); return false;
+      }
+      W.same = today();                                                                             // баланс підтверджено — про інші дні до сьогодні вдруге не питаємо
+    }
     W.seen[x.id] = "auto"; saveW();
     const done = A.breachAuto ? A.breachAuto("gambling", "brm", x.d) : false;
     const dup = !done && ((FR() || {}).hardDup || {})[x.k];                                        // зрив того дня пілот уже поставив сам — Хіро не «записує» вдруге
@@ -683,6 +717,7 @@
   const asked = (id) => { W.frLater = Object.assign({}, W.frLater || {}, { [id]: today() }); };
   const waits = (id) => W.seen[id] === "later" && (W.frLater || {})[id] === today();
   async function frScenes() {
+    if (!(await rollFixScene())) return false;
     let I; try { I = frItems(); } catch (e) { return true; }
     for (const x of I.hard.slice(0, 2)) { if (!(await frHardScene(x))) return false; }
     for (const x of I.ask.filter((y) => !waits(y.id)).slice(0, 1)) {

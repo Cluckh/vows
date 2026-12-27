@@ -583,7 +583,7 @@
       <button class="btn btn--ghost" type="button" data-vt="ckey">Скопіювати ключ вмісту — для іншого пристрою</button>
       ${CL && CL.active() ? `<button class="btn btn--ghost" type="button" data-vt="resync">Звірити з базою — якщо числа на пристроях різні</button>` : ""}
       ${CL && CL.active() ? `<div class="vt-push"><span class="vt-st">«Швидкі команди» шлють події в базу: адреса й токен</span>
-        <button class="btn btn--line" type="button" data-vt="ingurl">Скопіювати адресу</button><button class="btn btn--line" type="button" data-vt="ingtok">Скопіювати токен</button></div>` : token() ? `<button class="btn btn--ghost" type="button" data-vt="copytok">Токен для «Швидких команд»</button>` : ""}
+        <button class="btn btn--line" type="button" data-vt="ingurl">Скопіювати адресу</button><button class="btn btn--line" type="button" data-vt="ingtok">Скопіювати токен</button><button class="btn btn--line" type="button" data-vt="ingscr">Скопіювати адресу для Screen Time</button></div>` : token() ? `<button class="btn btn--ghost" type="button" data-vt="copytok">Токен для «Швидких команд»</button>` : ""}
       <button class="btn btn--ghost" type="button" data-vt="close">Закрити</button>
       ${buildHTML()}`;
     if (lst && lst.firstChild) $("vtList").replaceWith(lst);
@@ -654,11 +654,11 @@
         try { await navigator.clipboard.writeText(v); a.textContent = "Ключ скопійовано — встав у «Шлюз корабля» на іншому пристрої"; } catch (err) { prompt("Скопіюй ключ вмісту:", v); }
         return;
       }
-      if (act === "ingurl" || act === "ingtok") {
+      if (act === "ingurl" || act === "ingtok" || act === "ingscr") {
         const k = await window.ORDO_CLOUD.ingestKey(); if (!k) { alert("Не вдалося отримати з бази. Спробуй ще раз."); return; }
-        const v = act === "ingurl" ? k.url : k.token;
-        try { await navigator.clipboard.writeText(v); a.textContent = act === "ingurl" ? "Адресу скопійовано — встав у поле URL" : "Токен скопійовано — встав після «Bearer »"; }
-        catch (err) { prompt(act === "ingurl" ? "Скопіюй адресу:" : "Скопіюй токен:", v); }
+        const v = act === "ingurl" ? k.url : act === "ingscr" ? `${k.url}?k=${encodeURIComponent(k.token)}` : k.token;      // Screen Time: ключ уже в адресі — у команді без заголовків
+        try { await navigator.clipboard.writeText(v); a.textContent = act !== "ingtok" ? "Адресу скопійовано — встав у поле URL" : "Токен скопійовано — встав після «Bearer »"; }
+        catch (err) { prompt(act !== "ingtok" ? "Скопіюй адресу:" : "Скопіюй токен:", v); }
         return;
       }
       if (act === "copytok") {

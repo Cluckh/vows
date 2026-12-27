@@ -664,7 +664,11 @@
     const lost = Object.entries(raw(t0).apps || {}).filter(([, a]) => a.lost).map(([n, a]) => `${appName(n)} ${a.lost}`), lostN = Object.values(raw(t0).apps || {}).reduce((x, a) => x + (a.lost || 0), 0);
     /* тривога — лише коли програма за день не має жодної цілої сесії (3+ подій): схоже, вимкнена автоматизація. Події без пари й «зависла» сесія — тихо: у хвилини вони не йдуть */
     const broken = Object.entries(raw(t0).apps || {}).filter(([, a]) => (a.lost || 0) >= 3 && !(a.min > 0)).map(([n]) => appName(n));
-    put("apps", "Час у програмах", back(14).some((k) => Object.keys(raw(k).apps || {}).length), broken.length > 0,
+    /* Screen Time (27.12.2026): підсумок доби приходить після кожного «закрив» YouTube / Reddit / Duolingo; тривога — понад добу тиші */
+    const scrOn = !!(HL0 && HL0.scrFrom), scrAt = scrOn ? Math.max(0, ...back(14).map((k) => Date.parse(raw(k).scr || "") || 0)) : 0;
+    if (scrOn) put("screen", "Screen Time", true, awake && now - scrAt > 30 * 3600e3, scrAt ? `оновлено ${ago(now - scrAt)} тому` : "давно не приходив",
+      "Запусти команду «Стала час» вручну. Якщо спрацює, перевір автоматизацію «Програма закрита» для YouTube і Reddit.");
+    put("apps", scrOn ? "Читання й медитація" : "Час у програмах", back(14).some((k) => Object.keys(raw(k).apps || {}).length), broken.length > 0,
       broken.length ? `${broken.join(", ")}: сьогодні жодної цілої сесії` : lost.length || stuck.length ? `дрібні збої iOS${lost.length ? ` — без пари: ${lost.join(", ")}` : ""}${stuck.length ? ` — відкрито без закриття: ${stuck.join(", ")}` : ""}; у хвилини не йдуть, робити нічого не треба` : "відкриття й закриття доходять",
       "Схоже, не спрацьовує автоматизація «Відкрито» чи «Закрито» (для читання — «фокус вимикається») — перевір сіру команду: тригер і «Введення: Текст».");
     const B = LS.get("ordo.k.bank", null), bAt = B && B.at ? Date.parse(B.at) : 0;
@@ -1492,7 +1496,7 @@
       if (q.st === "active" && q.type === "count" && q.app) {          // час у програмі: сума хвилин, або (appMax) дні, прожиті в межах ліміту
         if (!appTracked(q.app)) return;
         let n = 0; const end = q.appMax != null ? (q.until < today() ? q.until : add(today(), -1)) : (q.until < today() ? q.until : today());
-        let fx = false; for (let k = q.from; k <= end; k = add(k, 1)) { n += q.appMax != null ? (appMin(k, q.app) <= q.appMax ? 1 : 0) : Math.floor(appMin(k, q.app)); if (appFix(k, q.app) != null) fx = true; }
+        let fx = false; for (let k = q.from; k <= end; k = add(k, 1)) { n += q.appMax != null ? (appMin(k, q.app) <= q.appMax ? 1 : 0) : Math.floor(appMin(k, q.app)); if (appFix(k, q.app) != null || (q.appMax != null && (hDay(k) || {}).scr)) fx = true; }      // scr — Screen Time: ранкове уточнення вчорашнього дня теж може бути вниз
         if (fx && n < (q.cur || 0)) { q.cur = n; q.at = Date.now(); }                  // ручна правка вниз — і лічильник місії вниз
         if (n > (q.cur || 0)) { q.cur = n; q.at = Date.now(); if (q.target && n >= q.target) { q.st = "done"; q.end = today(); pendingDone.push(q); } }
         return;
@@ -3423,6 +3427,7 @@
       calls30: LOG.filter((e) => e.k === "call" && e.d >= since(30)).map((e) => ({ v: e.v, d: e.d, st: e.st })),
       tasks: Object.values(S.tasks).filter((t) => !t.del && (!t.end || t.end >= t0)).map((t) => ({ t: t.t, type: t.type, target: t.target, unit: t.unit, rep: repText(t) || "раз", time: t.time || "", gym: isGym(t), rate14: rate(t),
         auto: srcOf(t) ? SRC[srcOf(t)] + (srcOf(t) === "app" ? ` ${appOf(t).n} ${appOf(t).lim ? "≤" : "≥"} ${appOf(t).min} хв` : "") : null })),
+      scrFrom: (HL0 && HL0.scrFrom) || undefined,      // з цього дня YouTube / Reddit / Duolingo — зі Screen Time, до нього — завищений лічильник
       apps: days14.map((k) => { const h = hDay(k) || {}, o = {}; Object.keys(Object.assign({}, h.apps || {}, (S.appFix || {})[k] || {})).map((n) => [n, { min: appMin(k, n) }]).forEach(([n, a]) => { if (a.min >= 1) o[n] = Math.floor(a.min); }); return Object.keys(o).length ? Object.assign({ d: k }, o) : null; }).filter(Boolean),
       /* 14.12.2026: ручні правки показників (тап на Добі) — tools/writer.mjs freshen не затирає їх сирими даними бази */
       hfix: days14.reduce((o, k) => { const f = (S.hFix || {})[k] || {}, ap = Object.assign({}, (S.appFix || {})[k] || {}, f.apps || {}), x = {};

@@ -583,11 +583,15 @@
       <button class="btn btn--ghost" type="button" data-vt="ckey">Скопіювати ключ вмісту — для іншого пристрою</button>
       ${CL && CL.active() ? `<button class="btn btn--ghost" type="button" data-vt="resync">Звірити з базою — якщо числа на пристроях різні</button>` : ""}
       ${CL && CL.active() ? `<div class="vt-push"><span class="vt-st">«Швидкі команди» шлють події в базу: адреса й токен</span>
-        <button class="btn btn--line" type="button" data-vt="ingurl">Скопіювати адресу</button><button class="btn btn--line" type="button" data-vt="ingtok">Скопіювати токен</button><button class="btn btn--line" type="button" data-vt="ingscr">Скопіювати адресу для Screen Time</button></div>` : token() ? `<button class="btn btn--ghost" type="button" data-vt="copytok">Токен для «Швидких команд»</button>` : ""}
+        <button class="btn btn--line" type="button" data-vt="ingurl">Скопіювати адресу</button><button class="btn btn--line" type="button" data-vt="ingtok">Скопіювати токен</button><button class="btn btn--line" type="button" data-vt="ingscr">Скопіювати адресу для Screen Time</button></div>
+      <div class="vt-push"><span class="vt-st">Фокуси iPhone: торкнись, щоб скопіювати адресу</span>
+        <div class="vt-foc">${FOCUS.map(([n, app]) => `<span>${n}</span>` + [["open", "початок"], ["close", "кінець"]].map(([ev, t]) => `<button class="btn btn--line" type="button" data-vt="ingfoc" data-app="${app}" data-ev="${ev}" aria-label="${n}, ${t}: скопіювати адресу">${t}</button>`).join("")).join("")}</div></div>` : token() ? `<button class="btn btn--ghost" type="button" data-vt="copytok">Токен для «Швидких команд»</button>` : ""}
       <button class="btn btn--ghost" type="button" data-vt="close">Закрити</button>
       ${buildHTML()}`;
     if (lst && lst.firstChild) $("vtList").replaceWith(lst);
   }
+  /* 28.12.2026: фокуси шлють початок і кінець самою адресою (GET, час ставить сервер) — без проміжних команд, які легко видалити */
+  const FOCUS = [["Сон", "Sleep"], ["Читання", "Reading"], ["Медитація", "Meditation"]];
   /* 7.12.2026 (власник: «писати номер версії в замочку»): номер збірки = номер кешу sw.js; tools/dev/bump.sh піднімає обидва й ставить дату */
   function buildHTML() {
     const m = document.querySelector('meta[name="ordo-build"]'); if (!m) return "";
@@ -652,6 +656,13 @@
         const v = LS.get(K.content, null); if (!v) return;
         if (!confirm("Це ключ до всього вмісту корабля. Вставляй його лише на своєму пристрої й нікому не пересилай. Скопіювати?")) return;
         try { await navigator.clipboard.writeText(v); a.textContent = "Ключ скопійовано — встав у «Шлюз корабля» на іншому пристрої"; } catch (err) { prompt("Скопіюй ключ вмісту:", v); }
+        return;
+      }
+      if (act === "ingfoc") {                                                          // фокус: усе в адресі — в автоматизації одна дія «Отримати вміст URL-адреси» без налаштувань
+        const k = await window.ORDO_CLOUD.ingestKey(); if (!k) { alert("Не вдалося отримати з бази. Спробуй ще раз."); return; }
+        const v = `${k.url}?k=${encodeURIComponent(k.token)}&app=${a.dataset.app}&ev=${a.dataset.ev}`, was = a.textContent;
+        try { await navigator.clipboard.writeText(v); a.disabled = true; a.textContent = "✓ є"; setTimeout(() => { a.disabled = false; a.textContent = was; }, 2500); }
+        catch (err) { prompt("Скопіюй адресу:", v); }
         return;
       }
       if (act === "ingurl" || act === "ingtok" || act === "ingscr") {

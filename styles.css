@@ -1180,6 +1180,8 @@ body.in-hall{overflow:hidden}
 @keyframes mdIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .vt-push{margin:16px 0 4px;padding-top:14px;border-top:1px solid var(--edge-soft);text-align:center}
 .vt-push .btn{margin-top:10px}
+.vt-foc{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin-top:12px;text-align:left;font-size:15px;color:var(--ash)}
+.vt-push .vt-foc .btn{margin:0;width:100%;min-width:0;padding-left:4px;padding-right:4px;letter-spacing:.06em;white-space:nowrap}
 
 /* — мальований арт у залі: фон-собор (день/ніч) і портрет, що проявляється зі світла — */
 .hall__bg{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}

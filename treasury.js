@@ -343,7 +343,7 @@
     const bal = (id) => (C[id] && +C[id].v) || 0, a = accOf(UI.acc);
     const ops = opsOf().filter((o) => !o.x).slice(0, 5), dd = (o) => `${+o.day.slice(8)} ${MG[+o.day.slice(5, 7) - 1].slice(0, 4)}.`;
     const list = ops.length ? `<ul class="nw-ops">${ops.map((o) => { const x = accOf(o.acc);
-      return `<li><span class="nw-ops__d">${dd(o)}</span><span class="nw-ops__t">${esc(x.n)}${x.id !== "privat" ? ` ${CUR[x.cur]}` : ""}${o.u ? ` <em>за ${cMoney(o.u, 980)}</em>` : ""}${o.n ? ` <em>${esc(o.n)}</em>` : ""}${o.by === "claude" ? ` <i title="вніс Claude">◆</i>` : ""}</span><b class="${o.v >= 0 ? "pk-up" : "pk-down"}">${o.k === "set" ? "= " + cMoney(o.bal, x.cur) : cMoney(o.v, x.cur, true)}</b><button type="button" class="nw-ops__x${UI.armX === o.id ? " is-arm" : ""}" data-cashx="${esc(o.id)}" aria-label="скасувати">${UI.armX === o.id ? "скасувати?" : "✕"}</button></li>`; }).join("")}</ul>` : "";
+      return `<li><span class="nw-ops__d">${dd(o)}</span><span class="nw-ops__t">${esc(x.n)}${x.id !== "privat" ? ` ${CUR[x.cur]}` : ""}${o.u && o.acc === "eur" ? ` <em>за ${cMoney(o.u, 980)}</em>` : ""}${o.n ? ` <em>${esc(o.n)}</em>` : ""}${o.by === "claude" ? ` <i title="вніс Claude">◆</i>` : ""}</span><b class="${o.v >= 0 ? "pk-up" : "pk-down"}">${o.k === "set" ? "= " + cMoney(o.bal, x.cur) : cMoney(o.v, x.cur, true)}</b><button type="button" class="nw-ops__x${UI.armX === o.id ? " is-arm" : ""}" data-cashx="${esc(o.id)}" aria-label="скасувати">${UI.armX === o.id ? "скасувати?" : "✕"}</button></li>`; }).join("")}</ul>` : "";
     return `<details class="nw-edit"${UI.open ? " open" : ""}><summary>внести операцію — готівка й Приват</summary>
       <form class="nw-op" data-cashop novalidate autocomplete="off">
         <div class="nw-seg nw-seg--k">${Object.entries(OPK).map(([k, t]) => `<label><input type="radio" name="k" value="${k}"${UI.k === k ? " checked" : ""}><span>${t}</span></label>`).join("")}</div>
@@ -392,6 +392,17 @@
     o.x = Date.now();
     LS.set("ordo.fin", L);
   }
+  /* кредити готівкою з банкомата (29.12.2026, gold.js cashOut): готівка ₴ + сума. u і from: mono — щоб функція bank знайшла це зняття
+     (bank-core fxTx) і не рахувала витратою; gd — id виведення: скасування в будь-якому місці скасовує обидва записи */
+  function cashIn(v, gd) {
+    const L = LS.get("ordo.fin", {}) || {}, C = L.cash = L.cash || {}, O = L.ops = L.ops || {}, now = Date.now(), prev = (C.uah && +C.uah.v) || 0;
+    C.uah = { v: prev + v, at: now };
+    O[now.toString(36) + Math.random().toString(36).slice(2, 5)] = { acc: "uah", k: "in", v, prev, bal: prev + v, n: "кредити корабля", u: v, from: "mono", gd, day: today(), at: now, by: "app" };
+    LS.set("ordo.fin", L);
+  }
+  function cashUndo(gd) { const o = opsOf().find((x) => x.gd === gd && !x.x); if (o) opCancel(o.id); }
+  /* зняття, яке щойно стало кредитами готівкою: банк перерахує за кілька хвилин, а питати про нього вже нема про що */
+  const ownCash = (t) => t.k === "cash" && opsOf().some((o) => !o.x && o.gd && Math.abs(-t.a - o.u) <= 0.02 * o.u && Math.abs(t.t * 1000 - o.at) <= 3 * 864e5);
   document.addEventListener("submit", (e) => {
     const f = e.target.closest && e.target.closest("[data-cashop]"); if (!f) return;
     e.preventDefault(); opSave(f);
@@ -411,7 +422,8 @@
     if (t.dataset.cashx) {                                                  // ✕ → «скасувати?» → скасовано (баланс назад)
       e.preventDefault();
       if (UI.armX !== t.dataset.cashx) { UI.armX = t.dataset.cashx; t.classList.add("is-arm"); t.textContent = "скасувати?"; return; }
-      opCancel(t.dataset.cashx); UI.armX = ""; if (A.renderTreasury) A.renderTreasury(); if (A.FX) A.FX.buzz("light"); return;
+      const gd = ((((LS.get("ordo.fin", {}) || {}).ops) || {})[t.dataset.cashx] || {}).gd;
+      opCancel(t.dataset.cashx); if (gd && window.ORDO_GOLD) window.ORDO_GOLD.cashOff(gd, true); UI.armX = ""; if (A.renderTreasury) A.renderTreasury(); if (A.FX) A.FX.buzz("light"); return;
     }
     /* тап по рядку готівки / Привату — форма вже з цим рахунком, курсор у сумі */
     const box = t.closest(".tr-nw"), d = box && box.querySelector(".nw-edit"); if (!d) return;
@@ -640,7 +652,7 @@
     let t = null;
     for (let i = 0; i < 4 && !t; i++) { if (i) await new Promise((r) => setTimeout(r, 1500)); await load(true); t = B && B.watch ? B.watch.find((x) => x.id === id) : null; }
     if (!t) return;
-    if (t.w === "dignity" && ownWhite(t)) return;                                 // це виведення кредитів на білу — питати нема про що
+    if (ownCash(t) || (t.w === "dignity" && ownWhite(t))) return;                                 // це виведення кредитів на білу — питати нема про що
     if (W.seen[t.id]) return;                                                     // 3.12.2026: уже відповів (у застосунку чи з іншого пуша) — мовчки, без зайвої сцени
     if (await watchScene(t)) { const h2 = H(); if (h2 && h2.isOpen()) h2.close(); }
   }
@@ -733,7 +745,7 @@
     if (!B || !B.watch) { const h = H(); if (U.length && h && h.isOpen()) h.close(); return; }
     const cutoff = Date.now() / 1000 - 3 * 86400;                  // питаємо лише про свіже; старше — у списку сторожі
     const ask = BK().ask || [], named = BK().named || [];
-    const todo = B.watch.filter((t) => ask.includes(t.w) && (!W.seen[t.id] || (W.seen[t.id] === "later" && !waits(t.id) && (W.frLater || {})[t.id])) && t.t >= cutoff && !tooFresh(t) && !(t.w === "dignity" && ownWhite(t)) && !(named.includes(t.w) && W.ok.includes(whoKey(t)))).slice(0, 2);
+    const todo = B.watch.filter((t) => ask.includes(t.w) && (!W.seen[t.id] || (W.seen[t.id] === "later" && !waits(t.id) && (W.frLater || {})[t.id])) && t.t >= cutoff && !tooFresh(t) && !(t.w === "dignity" && ownWhite(t)) && !ownCash(t) && !(named.includes(t.w) && W.ok.includes(whoKey(t)))).slice(0, 2);
     for (const t of todo) { if (!(await watchScene(t))) return; }
     if (!(await frScenes())) return;
     await weekScene();
@@ -741,5 +753,5 @@
     const h = H(); if (h && h.isOpen()) h.close();
   }
 
-  window.ORDO_TREASURY = { spentNow: () => { const M = B && B.months && B.months[today().slice(0, 7)]; return M ? M.spent : B && B.months ? 0 : null; }, refresh, load, statsHTML, scenes, xfer, spentIn, avgWeek, savings, ready: () => !!(B && B.days), at: () => B && B.at ? B.at.slice(0, 10) : "", money, cats: () => (B && B.cats) || {}, accs: () => ((B && B.accs) || []).concat(BN && BN.at ? [{ label: "Binance", kind: "bn", cur: 980, bal: (BN.uah || 0) * 100, goal: null }] : []), bn: () => BN, bnFlows, freedom: () => { try { finSnap(); return freedom(); } catch (e) { return null; } }, frItems: () => { try { return frItems(); } catch (e) { return null; } }, roll: () => rollNow(), worth: () => { try { return worth(); } catch (e) { return null; } }, white: () => (B && B.white) || null };
+  window.ORDO_TREASURY = { spentNow: () => { const M = B && B.months && B.months[today().slice(0, 7)]; return M ? M.spent : B && B.months ? 0 : null; }, refresh, load, cashIn, cashUndo, cashUah: () => { const c = cashOf().uah; return (c && +c.v) || 0; }, statsHTML, scenes, xfer, spentIn, avgWeek, savings, ready: () => !!(B && B.days), at: () => B && B.at ? B.at.slice(0, 10) : "", money, cats: () => (B && B.cats) || {}, accs: () => ((B && B.accs) || []).concat(BN && BN.at ? [{ label: "Binance", kind: "bn", cur: 980, bal: (BN.uah || 0) * 100, goal: null }] : []), bn: () => BN, bnFlows, freedom: () => { try { finSnap(); return freedom(); } catch (e) { return null; } }, frItems: () => { try { return frItems(); } catch (e) { return null; } }, roll: () => rollNow(), worth: () => { try { return worth(); } catch (e) { return null; } }, white: () => (B && B.white) || null };
 })();

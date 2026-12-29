@@ -3033,3 +3033,10 @@ body[data-place="p4"] .scene i{background-image:url(art/s/bg-p4.webp)}
 .gsheet .cmp__ops+.cmp__hint{margin-top:8px}
 .gsheet .cmp__ops+.cmp__ops{margin-top:6px}
 .gsheet .gs-h{margin-bottom:7px}
+/* вивід кредитів: картка чи готівка (29.12.2026) */
+.gd-sheet .gd-way{grid-template-columns:repeat(2,minmax(0,1fr));margin:12px 0 14px}
+.gd-sheet .dy-note#gdCash,.gd-sheet .sheet__title + .dy-note--t{margin-bottom:16px}
+.gd-way span{min-height:46px;font-size:15px}
+.gd-way span em{font-size:12px}
+.gd-list li>span{flex:1 1 auto}
+.gd-sheet #gdCash i{color:var(--gold-2);font-style:normal}

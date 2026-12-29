@@ -170,6 +170,26 @@
   const spent = () => Object.values(G.out).filter((o) => live(o) && fresh(o)).reduce((a, o) => a + o.amt, 0);
   const balance = () => earned() - spent();
   const pending = () => Object.values(G.out).filter((o) => o.kind === "white" && o.st === "pending");
+  /* ГОТІВКОЮ (29.12.2026, Андрій: «механізм виводу кредитів в готівку, а не тільки на білу картку»): kind "cash", одразу done — банк тут нічого не підтверджує.
+     src: "atm" — знімає з монобанку: готівка ₴ у Трюмі росте операцією (treasury.js cashIn, gd — id виведення), а функція bank не рахує те зняття витратою й не питає;
+     src: "home" — бере зі своєї готівки: залишок Трюму той самий, доки не запише «витратив». Скасування (доба) повертає кредити й операцію */
+  const CASHOUT = "ordo.k.goldOut", wayOf = () => Object.assign({ to: "white", src: "atm" }, LS.get(CASHOUT, {}) || {});
+  const cashBal = () => (T() && T().cashUah ? T().cashUah() : 0);
+  const cashWhat = (o) => o.src === "home" ? "готівкою · зі своєї" : "готівкою · з банкомата";
+  const canUndo = (o) => o && o.kind === "cash" && o.st === "done" && Date.now() - o.at < 24 * 3600e3;
+  function cashOut(v, src) {
+    const id = "c" + Date.now().toString(36);
+    G.out[id] = { at: Date.now(), amt: v, kind: "cash", st: "done", src, item: "готівкою" }; save();
+    if (src === "atm" && T() && T().cashIn) T().cashIn(v * 100, id);
+    return id;
+  }
+  /* fromOp — операцію вже скасовано в Трюмі, лишилось повернути кредити */
+  function cashOff(id, fromOp) {
+    const o = G.out[id]; if (!o || o.kind !== "cash" || o.st === "cancel") return false;
+    o.st = "cancel"; o.x = Date.now(); save();
+    if (!fromOp && T() && T().cashUndo) T().cashUndo(id);
+    return true;
+  }
   /* яке виведення закриває поповнення білої (як bank-core pickWhite у базі, 19.12.2026): та сама сума — найстаріше з нею;
      кілька, що разом дають суму (вивів 500 і 394 — переказав 894 одним разом), — усі, кожне зі своєю сумою; інакше — найстаріше */
   function pickWhite(L0, amt) {
@@ -537,20 +557,21 @@
     const feed = full.filter((x) => x.g >= 10 || x.bl).concat(Object.values(small))
       .concat(Object.entries(G.inc).filter(([, v]) => fresh(v)).map(([, v]) => ({ d: dayOf(v.at), t: v.why, g: v.amt })))
       .sort((a, c) => (c.d > a.d ? 1 : c.d < a.d ? -1 : 0)).slice(0, 5);
-    const outs = Object.values(G.out).filter((o) => live(o) && fresh(o)).sort((a, c) => c.at - a.at).slice(0, 4);
+    const outs = Object.entries(G.out).map(([id, o]) => Object.assign({ id }, o)).filter((o) => live(o) && fresh(o)).sort((a, c) => c.at - a.at).slice(0, 4);
+    const cashM = Object.values(G.out).filter((o) => o.kind === "cash" && live(o) && inMk(o.at)).reduce((a, o) => a + o.amt, 0);
     const tkR = tokens("reroll"), tkE = tokens("extend");
     let h = `<section class="st-sec gd"><div class="st-h">Кредити корабля</div>${scene("treasury") ? `<img class="gd-scene" src="${scene("treasury")}" alt="">` : ""}
       <div class="gd-big">${coin("gd-coin--big")}<b>${fmtN(Math.abs(b))}</b><span>${b < 0 ? "кредитів боргу" : "кредитів"}</span></div>
       ${b < 0 ? `<p class="gd-wait">на білу картку прийшло більше, ніж зароблено, — борг закриється наступними кредитами</p>` : ""}
-      <div class="tr-row"><span>цього місяця зароблено <b>${fmtN(month)}</b></span>${W && W.bal != null ? `<span>біла картка <b>${fmtN(W.bal / 100)} ₴</b></span>` : ""}</div>
+      <div class="tr-row"><span>цього місяця зароблено <b>${fmtN(month)}</b></span>${W && W.bal != null ? `<span>біла картка <b>${fmtN(W.bal / 100)} ₴</b></span>` : ""}${cashM ? `<span>готівкою цього місяця <b>${fmtN(cashM)} ₴</b></span>` : ""}</div>
       ${pd.length ? `<p class="gd-wait">в дорозі на білу картку — <b>${fmtN(pd.reduce((a, p) => a + p.amt, 0))} ₴</b> · чекаю на поповнення у виписці</p>` : ""}
       ${tkR || tkE ? `<div class="gd-tks">${tkR ? `<span>${tkIc("reroll")}перекидання <b>${tkR}</b></span>` : ""}${tkE ? `<span>${tkIc("extend")}відстрочки <b>${tkE}</b></span>` : ""}</div>` : ""}
-      <div class="dy-acts gd-acts"><button type="button" class="btn btn--gold" data-gd="shop">Крамниця Інтенданта</button><button type="button" class="btn btn--line" data-gd="out" ${b > 0 ? "" : "disabled"}>На білу картку</button></div>
+      <div class="dy-acts gd-acts"><button type="button" class="btn btn--gold" data-gd="shop">Крамниця Інтенданта</button><button type="button" class="btn btn--line" data-gd="out" ${b > 0 ? "" : "disabled"}>Вивести кредити</button></div>
       <button type="button" class="gd-sync" data-gd="sync" ${syncing ? "disabled" : ""}>${syncing ? "оновлюю виписку… (до хвилини)" : `↻ оновити виписку${T() && T().at ? ` · ${(() => { const B = LS.get("ordo.k.bank", {}); return B && B.at ? new Date(B.at).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" }) : ""; })()}` : ""}`}</button>
       ${feed.length ? `<div class="st-h st-h--sub">Нещодавно</div><ul class="tr-top gd-list">${feed.map((x) => `<li><span>${x.bl ? "✦ " : ""}${esc(x.t)}</span><b>+${fmtN(x.g)}</b></li>`).join("")}</ul>` : ""}
       <button type="button" class="gd-sync gd-histbtn" data-gd="hist">уся історія кредитів ›</button>
-      ${outs.length ? `<div class="st-h st-h--sub">Виведено й витрачено</div><ul class="tr-top gd-list">${outs.map((o) => `<li><span>${o.kind === "white" ? (o.st === "pending" ? "на білу картку · чекаю" : "на білу картку") : esc(o.item || "крамниця")}</span><b>−${fmtN(o.amt)}</b></li>`).join("")}</ul>` : ""}
-      <p class="tr-at">кредити — за ідеальні доби, місії, віхи протоколів, цілі, зал. 1 кредит = 1 ₴ на білій картці</p></section>`;
+      ${outs.length ? `<div class="st-h st-h--sub">Виведено й витрачено</div><ul class="tr-top gd-list">${outs.map((o) => `<li><span>${o.kind === "white" ? (o.st === "pending" ? "на білу картку · чекаю" : "на білу картку") : o.kind === "cash" ? cashWhat(o) : esc(o.item || "крамниця")}</span><b>−${fmtN(o.amt)}</b>${canUndo(o) ? `<button type="button" class="nw-ops__x${armOut === o.id ? " is-arm" : ""}" data-gdx="${o.id}" aria-label="скасувати вивід">${armOut === o.id ? "скасувати?" : "✕"}</button>` : ""}</li>`).join("")}</ul>` : ""}
+      <p class="tr-at">кредити — за ідеальні доби, місії, віхи протоколів, цілі, зал. 1 кредит = 1 ₴ — на білій картці чи готівкою</p></section>`;
     if (relics().length) {
       const own = relics().filter((r) => G.own[r.id]);
       h += `<section class="st-sec rl"><div class="st-h">Обладнання</div>
@@ -564,13 +585,17 @@
   }
 
   /* ------------------------------------------------------------- аркуші */
-  let el = null, amt = 0, polls = [], mode = "";
+  let el = null, amt = 0, polls = [], mode = "", lastCash = "", armOut = "";
   function sheet() {
     if (el) return el;
     el = document.createElement("div"); el.className = "sheet dsheet gd-sheet"; el.id = "gdSheet"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true");
     document.body.appendChild(el);
     el.addEventListener("click", onSheet);
-    el.addEventListener("input", (e) => { if (e.target.id === "gdAmt") { amt = Math.max(0, Math.floor(+e.target.value.replace(/\D/g, "") || 0)); const ok = $("gdOk"); if (ok) ok.disabled = !(amt > 0 && amt <= balance()); } });
+    el.addEventListener("input", (e) => { if (e.target.id === "gdAmt") { amt = Math.max(0, Math.floor(+e.target.value.replace(/\D/g, "") || 0)); const ok = $("gdOk"); if (ok) ok.disabled = !(amt > 0 && amt <= balance()); const n = $("gdCash"); if (n) n.innerHTML = cashNote(wayOf().src); } });
+    el.addEventListener("change", (e) => { const n = e.target.name; if (n !== "gdTo" && n !== "gdSrc") return;
+      LS.set(CASHOUT, Object.assign(wayOf(), n === "gdTo" ? { to: e.target.value } : { src: e.target.value }));
+      const w = wayOf(); if (w.to === "cash" && w.src !== "home" && amt >= 100) amt -= amt % 100;               // банкомат видає сотнями
+      render("out"); });
     const A = API(); if (A.dragDismiss) A.dragDismiss(el, { target: () => el, close, follow: A.scrimFollow, scroller: () => el, can: (e) => e.target.tagName !== "INPUT" });
     return el;
   }
@@ -594,9 +619,15 @@
         x: [e.mul && e.mul !== 1 ? (e.mul < 1 ? `Тривожний протокол ×${e.mul}` : `Перезапуск ×${e.mul}`) : "", x.id.startsWith("vl:") ? "бонус дня" : "", rb ? "обладнання" : "", bl ? "квантовий стрибок" : ""].filter(Boolean).join(" · ") });
     });
     Object.entries(G.inc).filter(([, v]) => fresh(v)).forEach(([k, v]) => rows.push({ d: new Date(v.at).toLocaleDateString("sv-SE"), at: v.at, g: v.amt || 0, k: (k.startsWith("lv:") || k.startsWith("s2lv:")) ? "рівень" : k.startsWith("stake:") ? "маневр" : k.startsWith("dup:") ? "переплавлено" : k.startsWith("wk:") ? "недільний контейнер" : "контейнер", t: whyFix(v.why) || k, x: "" }));
-    Object.values(G.out).filter((o) => live(o) && fresh(o)).forEach((o) => rows.push({ d: new Date(o.at).toLocaleDateString("sv-SE"), at: o.at, g: -o.amt, k: o.kind === "white" ? "вивід" : o.kind === "stake" ? (o.st === "lost" ? "застава згоріла" : o.st === "won" ? "застава" : "застава · чекає") : "крамниця",
-      t: o.kind === "white" ? (o.st === "pending" ? "на білу картку · чекаю виписку" : "на білу картку") : (o.item || "покупка"), x: "" }));
+    Object.values(G.out).filter((o) => live(o) && fresh(o)).forEach((o) => rows.push({ d: new Date(o.at).toLocaleDateString("sv-SE"), at: o.at, g: -o.amt, k: o.kind === "white" || o.kind === "cash" ? "вивід" : o.kind === "stake" ? (o.st === "lost" ? "застава згоріла" : o.st === "won" ? "застава" : "застава · чекає") : "крамниця",
+      t: o.kind === "white" ? (o.st === "pending" ? "на білу картку · чекаю виписку" : "на білу картку") : o.kind === "cash" ? cashWhat(o) : (o.item || "покупка"), x: "" }));
     return rows.filter((r) => r.g).sort((a, c) => (c.d > a.d ? 1 : c.d < a.d ? -1 : (c.at || 0) - (a.at || 0)));
+  }
+  /* що станеться з готівкою в Трюмі — під вибором, оновлюється, поки вводиш суму */
+  function cashNote(src) {
+    const c = cashBal(), kr = (k) => `${fmtN(Math.round(k / 100))} ₴`;
+    if (src === "home") return `У Трюмі готівкою записано <b>${kr(c)}</b>. Ця сума вже твоя на забаганки; залишок зменшиш, коли запишеш «витратив».${amt * 100 > c ? " <i>Записано менше, ніж виводиш, — онови залишок, якщо грошей більше.</i>" : ""}`;
+    return `Зніми рівно <b>${fmtN(amt)} ₴</b> з монобанку: готівка в Трюмі стане <b>${kr(c + amt * 100)}</b>, а зняття не піде у витрати.${amt % 100 ? " <i>Банкомат видає сотнями — краще кругла сума.</i>" : ""}`;
   }
   function render(m, arg) {
     mode = m; const b = balance();
@@ -618,12 +649,21 @@
         ${pending().length > 1 ? `<p class="dy-note">Разом у дорозі <b>${fmtN(pending().reduce((a, p) => a + p.amt, 0))} ₴</b> — можна одним переказом, Інтендант розбере.</p>` : ""}
         <p class="dy-note dy-note--t">У монобанку: з чорної картки на білу <b>…9467</b>. Кредити вже відкладено; щойно поповнення зʼявиться у виписці (зазвичай 1–2 хв), Інтендант закриє виведення. Не прийде за добу — кредити повернуться.</p>
         <a class="btn btn--gold" href="https://send.monobank.ua/">Відкрити монобанк</a><button type="button" class="btn btn--ghost" data-gd="close">Готово</button>`;
+    } else if (m === "cashed") {
+      const o = G.out[lastCash] || {}, c = cashBal();
+      el.innerHTML = `${grip}<div class="gs-kicker">Кредити корабля</div><div class="sheet__title dy-sht">${fmtN(o.amt || amt)} ₴ готівкою — твої</div>
+        <p class="dy-note dy-note--t">${o.src === "home" ? "Відклади їх зі своєї готівки. Залишок у Трюмі зменшиш, коли запишеш «витратив»." : `Зніми <b>${fmtN(o.amt || amt)} ₴</b> у банкоматі впродовж трьох діб. Готівка в Трюмі вже <b>${fmtN(Math.round(c / 100))} ₴</b>, саме зняття витратою не рахується.`} Забаганки за ці гроші — чесні, як з білої.</p>
+        <button type="button" class="btn btn--gold" data-gd="close">Готово</button><button type="button" class="btn btn--ghost" data-gd="uncash">Скасувати вивід</button>`;
     } else if (m === "out") {
-      amt = Math.min(b, amt || Math.min(b, 500));
-      el.innerHTML = `${grip}<div class="gs-kicker">Кредити корабля</div><div class="sheet__title dy-sht">Вивести на білу картку</div>
+      const w = wayOf(), cash = w.to === "cash", atm = cash && w.src !== "home", hund = Math.floor(b / 100) * 100;
+      amt = Math.min(b, amt || Math.min(atm && hund ? hund : b, 500));
+      const top = atm && hund ? hund : b, seg = (n, v, on, t, sub) => `<label><input type="radio" name="${n}" value="${v}"${on ? " checked" : ""}><span>${t}${sub ? `<em>${sub}</em>` : ""}</span></label>`;
+      el.innerHTML = `${grip}<div class="gs-kicker">Кредити корабля</div><div class="sheet__title dy-sht">Вивести кредити</div>
         <p class="dy-note">Є ${coin()}<b>${fmtN(b)}</b>. 1 кредит = 1 ₴.</p>
+        <div class="nw-seg gd-way">${seg("gdTo", "white", !cash, "на білу картку")}${seg("gdTo", "cash", cash, "готівкою")}</div>
         <div class="dy-f dy-f--row"><label>Скільки</label><input class="dy-in dy-in--n" id="gdAmt" inputmode="numeric" value="${amt}"><span class="dy-unit">₴</span></div>
-        <div class="dy-chips">${[100, 300, 500].filter((v) => v < b).map((v) => `<button type="button" data-gdv="${v}">${v}</button>`).join("")}<button type="button" data-gdv="${b}">усе · ${fmtN(b)}</button></div>
+        <div class="dy-chips">${[100, 300, 500].filter((v) => v < top).map((v) => `<button type="button" data-gdv="${v}">${v}</button>`).join("")}<button type="button" data-gdv="${top}">${top < b ? "" : "усе · "}${fmtN(top)}</button></div>
+        ${cash ? `<div class="nw-seg gd-way">${seg("gdSrc", "atm", atm, "зніму в банкоматі", "з монобанку")}${seg("gdSrc", "home", !atm, "візьму зі своєї", "вже маю готівкою")}</div><p class="dy-note" id="gdCash">${cashNote(w.src)}</p>` : ""}
         <button type="button" class="btn btn--gold" id="gdOk" data-gd="ok" ${amt > 0 ? "" : "disabled"}>Вивести ${coin()}</button><button type="button" class="btn btn--ghost" data-gd="close">Скасувати</button>`;
     } else if (m === "shop") {
       want(shopItems().map((it) => "shop:" + it.id));
@@ -793,9 +833,11 @@
     const b = e.target.closest("[data-gd]"); if (!b) return;
     const a = b.dataset.gd;
     if (a === "close") { close(); return; }
+    if (a === "uncash") { if (cashOff(lastCash)) { close(); toast(`${coin()} Вивід скасовано — кредити повернулись`); } return; }
     if (a === "chron") { const L = +b.dataset.l; close(); setTimeout(() => { const Dy = DAY(); if (Dy && Dy.openChron) Dy.openChron(L); }, 420); return; }
     if (a === "ok") {
-      if (!(amt > 0 && amt <= balance())) return;
+      if (!(amt > 0 && amt <= balance()) || mode !== "out") return;
+      const w = wayOf(); if (w.to === "cash") { lastCash = cashOut(amt, w.src === "home" ? "home" : "atm"); fx("yes"); render("cashed"); refreshViews(); return; }
       G.out["o" + Date.now().toString(36)] = { at: Date.now(), amt, kind: "white", st: "pending" }; save();
       fx("yes"); render("sent"); refreshViews(); watchBank(false, true);
     }
@@ -839,6 +881,9 @@
   document.addEventListener("click", (e) => {
     if (!e.target.closest || e.target.closest("#gdSheet")) return;
     const sy = e.target.closest("[data-gd='sync']"); if (sy) { lastAsk = 0; watchBank(true); return; }
+    const ux = e.target.closest("[data-gdx]");                                 // ✕ → «скасувати?» → кредити назад
+    if (ux) { const id = ux.dataset.gdx; if (armOut !== id) { armOut = id; ux.classList.add("is-arm"); ux.textContent = "скасувати?"; return; }
+      armOut = ""; if (cashOff(id)) { refreshViews(); toast(`${coin()} Вивід скасовано — кредити повернулись`); } return; }
     const b = e.target.closest("[data-gd='out'], [data-gd='shop'], [data-gd='hist']"); if (b) { amt = 0; show(b.dataset.gd); return; }
     const r = e.target.closest("[data-rl]"); if (r) { show("relic", r.dataset.rl); return; }
     const x = e.target.closest("[data-rlx]"); if (x) show("locked", x.dataset.rlx);
@@ -864,5 +909,5 @@
   /* показ сцени квантового стрибка без нарахування (7.12.2026): відкрий застосунок з #leap у кінці адреси */
   if (location.hash === "#leap") { try { window.history.replaceState(null, "", location.pathname + location.search); } catch (e) {} reveals.unshift({ bless: true, demo: true }); setTimeout(nextReveal, 2500); }
   document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-leapdemo]")) { e.stopPropagation(); show("reveal", { bless: true, demo: true }); fx("date"); } }, true);   // кнопка «Показати» в довіднику Трюму
-  window.ORDO_GOLD = { gearCount: () => ({ own: relics().filter((r) => G.own[r.id]).length, all: relics().length }), _hist: history, want, stake, whiteOuts, artRetry, html, chip, tick, gear: (type) => bonusOf(type), elixir: (d) => !!(G.elix && G.elix[d]), balance, earned, reconcile, coin, can, use, tokens, unsealed, setUnsealed, srcLabel, srcShort, artName, artFor, gift, scene, goldFor, freeChest, chestUsed: (key) => !!G.proc["chest:" + key], chestOk, purge, tkIc, achArt, wantAch, whiteDone: () => Object.values(G.out).filter((o) => o.kind === "white" && o.st === "done" && live(o)).length, art: artKey };
+  window.ORDO_GOLD = { gearCount: () => ({ own: relics().filter((r) => G.own[r.id]).length, all: relics().length }), _hist: history, want, stake, whiteOuts, cashOff, artRetry, html, chip, tick, gear: (type) => bonusOf(type), elixir: (d) => !!(G.elix && G.elix[d]), balance, earned, reconcile, coin, can, use, tokens, unsealed, setUnsealed, srcLabel, srcShort, artName, artFor, gift, scene, goldFor, freeChest, chestUsed: (key) => !!G.proc["chest:" + key], chestOk, purge, tkIc, achArt, wantAch, whiteDone: () => Object.values(G.out).filter((o) => o.kind === "white" && o.st === "done" && live(o)).length, art: artKey };
 })();

@@ -200,7 +200,11 @@
     if (SPENT && SPENT[`${v.id}|${mk}`]) return v.window ? v.window.limit : 0;
     return r2(LOG.reduce((a, e) => a + (e.v === v.id && (e.d || "").slice(0, 7) === mk ? winOf(e) : 0), 0));
   }
-  const overWin = (v, used, f) => used + f > v.window.limit + 0.001;
+  /* запасний ілюмінатор (31.12.2026, Андрій: «предмет, який може додати вікно в Фільтр або Раціон, за кредити»): запис k: "plus" — ще одне вікно протоколу v
+     на календарний місяць запису. Один на місяць на всі протоколи: якщо два пристрої встигли додати обидва — чинний найдавніший */
+  const plusIn = (LOG, mk) => LOG.filter((e) => e.k === "plus" && (e.d || "").slice(0, 7) === mk).sort((a, b) => (a.ts || 0) - (b.ts || 0))[0] || null;
+  const limitOf = (LOG, v, mk) => { if (!v.window) return 0; const p = plusIn(LOG, mk); return v.window.limit + (p && p.v === v.id ? 1 : 0); };
+  const overWin = (LOG, v, mk, used, f) => used + f > limitOf(LOG, v, mk) + 0.001;
   const logOn = (LOG, v, k, d) => LOG.find((e) => e.k === k && e.v === v.id && e.d === d);
   /* ціле вікно на сьогодні поглинає частку, яку вже зняла доповідь */
   const usedToday = (LOG, SPENT, v, today) => { const p = logOn(LOG, v, "part", today); return r2(windowsUsed(LOG, SPENT, v, today.slice(0, 7)) - (p ? winOf(p) : 0)); };
@@ -211,7 +215,7 @@
     if (W.gap && sinceMark(LOG, v, today) < W.gap) return "breach-gap";
     if (ex && W.perDay) return "update";
     if (ex) return "same";                                                // друга відмітка того ж дня — вікно вдруге не витрачається
-    return overWin(v, usedToday(LOG, SPENT, v, today), 1) ? "breach-limit" : "mark";
+    return overWin(LOG, v, today.slice(0, 7), usedToday(LOG, SPENT, v, today), 1) ? "breach-limit" : "mark";
   }
   /* їжа дня: число 0–100, зона й частка вікна Раціону. 80+ — 0; 80→30 — 0…0,5; 30→0 — 0,5…1. Діє з MEAL_FROM.
      З 31.12.2026 число ставлять пʼять відміток FOODS (раніше — слайдер, у доповідях 22–31.12 є й проміжні); ціни — та сама формула: 0 · 0 · 0,3 · 0,5 · 1 */
@@ -296,5 +300,5 @@
 
   root.ORDO_RULES = { p2, dt, add, diff, wd, dim, endOfMonth, wkKey, WD, MG, human, many, pl, ECON, RK, rarOf, effRar, XP_START_DAY, RANKS, need, levelOf,
     VKEYS, ver, lohHalf, lohCut, occurs, repText, rec, items, stOf, carryPlan, chainBefore, MOVE_FROM, MOVE_FREE, moveIdx, srcOf, isGym, qAuto,
-    r2, streak, streakAt, winOf, windowsUsed, overWin, logOn, usedToday, sinceMark, markPlan, MEAL_FROM, FOODS, foodMark, foodZone, mealCost, HOLD_FROM, HOLD_TASKS, HOLD_LATE, holdOf, CREW_FROM, CREW_MAX, VOW2CREW, crewLevel, crewSim, goalSrc };
+    r2, streak, streakAt, winOf, windowsUsed, plusIn, limitOf, overWin, logOn, usedToday, sinceMark, markPlan, MEAL_FROM, FOODS, foodMark, foodZone, mealCost, HOLD_FROM, HOLD_TASKS, HOLD_LATE, holdOf, CREW_FROM, CREW_MAX, VOW2CREW, crewLevel, crewSim, goalSrc };
 })(globalThis);

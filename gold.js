@@ -44,8 +44,23 @@
        контейнери — тільки нагорода (рівень, недільна, від офіцерів, зрідка за квест) */
     { id: "reroll", n: "Жетон перекидання", p: 15, d: "Не твоя місія? Офіцер запропонує іншу." },
     { id: "extend", n: "Жетон відстрочки", p: 30, d: "+1 доба до активної місії — щоб не втратити 50–300 кредитів за добу." },
-    { id: "scroll", n: "Наказ Командора", p: 50, d: "Командор одразу дає легендарну місію (125 кредитів, якщо виконаєш). Раз на тиждень." }
+    { id: "scroll", n: "Наказ Командора", p: 50, d: "Командор одразу дає легендарну місію (125 кредитів, якщо виконаєш). Раз на тиждень." },
+    { id: "win", n: "Запасний ілюмінатор", p: 500, d: "+1 вікно Раціону або Фільтра на цей місяць — обираєш сам. Один на місяць; записаний зрив не скасовує." }
   ];
+  /* ЗАПАСНИЙ ІЛЮМІНАТОР (31.12.2026, Андрій: «якийсь предмет (недешевий в магазині), який може додати вікно в Фільтр або Раціон», «щоб він міг випасти з квестів»).
+     Ціна 500 ≈ сьома частина місячного заробітку (грудень — 3376). Лежить жетоном (G.tk kind "win"), доки не додаси; додане вікно — запис "plus" в ordo.log
+     (rules.js plusIn/limitOf): один на календарний місяць на обидва протоколи, з кінцем місяця згорає. Купити можна, лише коли запасного нема й цього місяця ще не додавав */
+  const WIN_Q = { rare: 0.01, legend: 0.06, myth: 0.15, sing: 0.5 };
+  const plusNow = () => (API().plusIn ? API().plusIn() : null), winReady = () => tokens("win") > 0 && !plusNow();
+  const winVows = () => (D().VOWS || []).filter((v) => v.window), vowName = (id) => ((D().VOWS || []).find((v) => v.id === id) || {}).name || id;
+  function useWin(id) {
+    if (!winReady() || !API().addWindow || !API().addWindow(id)) return false;
+    G.tk["t" + Date.now().toString(36)] = { kind: "win", d: -1, at: Date.now() }; save();
+    const w = winVows().find((v) => v.id === id), i = API().winInfo(w); toast(`${tkIc("win")} «${esc(w.name)}»: вікон цього місяця тепер <b>${i.limit}</b>`); return true;
+  }
+  /* чому товар зараз не продається ("" — продається) */
+  const lockOf = (it) => it.perk && rankIdx() < it.rank ? `відкриється зі званням «${rankName(it.rank)}»` : it.id === "scroll" && G.scroll === weekKey(today()) ? "цього тижня вже взято — знову з понеділка"
+    : it.id === "win" && tokens("win") > 0 ? "один уже лежить у Трюмі" : it.id === "win" && plusNow() ? `цього місяця вже додано до протоколу «${vowName(plusNow().v)}» — знову з 1-го числа` : "";
 
   /* G синхронізується між пристроями (boot.js обʼєднує кожен розділ):
      out — виведення й покупки, inc — здобич зі контейнерів, bon — бонуси реліквій і благословення, proc — уже оброблені записи досвіду,
@@ -114,7 +129,7 @@
   if (purge(G)) save();
 
   /* жетони й контейнер — іконками, не емодзі */
-  const TKN = { reroll: "reroll", extend: "hourglass", chest: "chest", breath: "breath", rest: "moon", cmdchest: "chest", elixir: "breath", scroll: "scroll" };
+  const TKN = { reroll: "reroll", extend: "hourglass", chest: "chest", breath: "breath", rest: "moon", cmdchest: "chest", elixir: "breath", scroll: "scroll", win: "porthole" };
   const tkIc = (kind, cls) => { const a = ART["shop:" + kind];                      // арт товару (якщо вже є), інакше — іконка
     return a ? `<span class="gd-tk gd-tk--art gd-tk--${kind}${cls ? " " + cls : ""}"><img src="${a}" alt=""></span>` : `<span class="gd-tk gd-tk--${kind}${cls ? " " + cls : ""}"><svg><use href="#i-${TKN[kind] || kind}"/></svg></span>`; };
   const coin = (cls) => `<svg class="gd-coin${cls ? " " + cls : ""}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6.5"/><path d="M12 8.5v7M9.5 12h5"/></svg>`;
@@ -325,6 +340,7 @@
           if (t === "elixir") G.elix = Object.assign({}, G.elix, { [addDay(today(), 1)]: Date.now() }); else G.tk["qt:" + x.id] = { kind: t, d: 1, at: Date.now() };
           reveals.push({ loot: { kind: "token", t }, kicker: `За місію «${q.t}»` });
         }
+        if (q && q.st === "done" && roll("win" + x.id) < (WIN_Q[q.rar] || 0)) { G.tk["qw:" + x.id] = { kind: "win", d: 1, at: Date.now() }; reveals.push({ loot: { kind: "token", t: "win" }, kicker: `За місію «${q.t}»` }); }
         if (q && q.st === "done" && roll("relic" + x.id) < (DROP[q.rar] || 0)) { const id = randomRelic(q.rar, "pick" + x.id); if (id) { const r = grant(id, `місія «${q.t}»`); if (r) reveals.push(Object.assign(r, { why: `За місію «${q.t}»` })); } }
       }
     });
@@ -575,13 +591,13 @@
       .sort((a, c) => (c.d > a.d ? 1 : c.d < a.d ? -1 : 0)).slice(0, 5);
     const outs = Object.entries(G.out).map(([id, o]) => Object.assign({ id }, o)).filter((o) => live(o) && fresh(o)).sort((a, c) => c.at - a.at).slice(0, 4);
     const cashM = Object.values(G.out).filter((o) => o.kind === "cash" && live(o) && inMk(o.at)).reduce((a, o) => a + o.amt, 0);
-    const tkR = tokens("reroll"), tkE = tokens("extend");
+    const tkR = tokens("reroll"), tkE = tokens("extend"), tkW = tokens("win");
     let h = `<section class="st-sec gd"><div class="st-h">Кредити корабля</div>${scene("treasury") ? `<img class="gd-scene" src="${scene("treasury")}" alt="">` : ""}
       <div class="gd-big">${coin("gd-coin--big")}<b>${fmtN(Math.abs(b))}</b><span>${b < 0 ? "кредитів боргу" : "кредитів"}</span></div>
       ${b < 0 ? `<p class="gd-wait">на білу картку прийшло більше, ніж зароблено, — борг закриється наступними кредитами</p>` : ""}
       <div class="tr-row"><span>цього місяця зароблено <b>${fmtN(month)}</b></span>${W && W.bal != null ? `<span>біла картка <b>${fmtN(W.bal / 100)} ₴</b></span>` : ""}${cashM ? `<span>готівкою цього місяця <b>${fmtN(cashM)} ₴</b></span>` : ""}</div>
       ${pd.length ? `<p class="gd-wait">в дорозі на білу картку — <b>${fmtN(pd.reduce((a, p) => a + p.amt, 0))} ₴</b> · чекаю на поповнення у виписці</p>` : ""}
-      ${tkR || tkE ? `<div class="gd-tks">${tkR ? `<span>${tkIc("reroll")}перекидання <b>${tkR}</b></span>` : ""}${tkE ? `<span>${tkIc("extend")}відстрочки <b>${tkE}</b></span>` : ""}</div>` : ""}
+      ${tkR || tkE || tkW ? `<div class="gd-tks">${tkR ? `<span>${tkIc("reroll")}перекидання <b>${tkR}</b></span>` : ""}${tkE ? `<span>${tkIc("extend")}відстрочки <b>${tkE}</b></span>` : ""}${tkW ? `<button type="button" class="gd-win ${winReady() ? "is-ready" : "is-cd"}" data-gd="win">${tkIc("win")}<span>запасний ілюмінатор${tkW > 1 ? ` <b>${tkW}</b>` : ""}<em class="rl-cdt">${winReady() ? "готовий · додати вікно" : "знову з 1-го числа"}</em></span></button>` : ""}</div>` : ""}
       <div class="dy-acts gd-acts"><button type="button" class="btn btn--gold" data-gd="shop">Крамниця Інтенданта</button><button type="button" class="btn btn--line" data-gd="out" ${b > 0 ? "" : "disabled"}>Вивести кредити</button></div>
       <button type="button" class="gd-sync" data-gd="sync" ${syncing ? "disabled" : ""}>${syncing ? "оновлюю виписку… (до хвилини)" : `↻ оновити виписку${T() && T().at ? ` · ${(() => { const B = LS.get("ordo.k.bank", {}); return B && B.at ? new Date(B.at).toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" }) : ""; })()}` : ""}`}</button>
       ${feed.length ? `<div class="st-h st-h--sub">Нещодавно</div><ul class="tr-top gd-list">${feed.map((x) => `<li><span>${x.bl ? "✦ " : ""}${esc(x.t)}</span><b>+${fmtN(x.g)}</b></li>`).join("")}</ul>` : ""}
@@ -686,15 +702,22 @@
       want(shopItems().map((it) => "shop:" + it.id));
       el.innerHTML = `${grip}<div class="gs-kicker">Крамниця Інтенданта</div>${ART["scene:shop"] ? `<img class="gd-scene" src="${ART["scene:shop"]}" alt="">` : ""}<div class="sheet__title dy-sht">«Чесно зароблене — чесно й витрачай»</div>
         <p class="dy-note">У тебе ${coin()}<b>${fmtN(b)}</b></p>
-        <ul class="gd-shop">${shopItems().map((it) => { const lock = (it.perk && rankIdx() < it.rank) || (it.id === "scroll" && G.scroll === weekKey(today()));
-          return `<li class="${lock ? "is-lock" : ""}">${tkIc(it.id)}<div><b>${esc(it.n)}</b><span>${lock ? (it.id === "scroll" ? "цього тижня вже взято — знову з понеділка" : `відкриється зі званням «${esc(rankName(it.rank))}»`) : esc(it.d)}</span></div>${boughtId === it.id ? `<button type="button" class="btn btn--line" disabled>✓ куплено</button>`
+        <ul class="gd-shop">${shopItems().map((it) => { const lock = lockOf(it);
+          return `<li class="${lock ? "is-lock" : ""}">${tkIc(it.id)}<div><b>${esc(it.n)}</b><span>${esc(lock || it.d)}</span></div>${boughtId === it.id ? `<button type="button" class="btn btn--line" disabled>✓ куплено</button>`
             : armId === it.id ? `<button type="button" class="btn btn--gold gd-arm" data-gdbuy="${it.id}">Купити?</button>`
             : `<button type="button" class="btn btn--line${lock || b < it.p ? " is-off" : ""}" data-gdbuy="${it.id}">${lock ? `<svg class="gd-lock"><use href="#i-lock"/></svg>` : `${coin()} ${it.p}`}</button>`}</li>`; }).join("")}</ul>
         <button type="button" class="btn btn--ghost" data-gd="close">Закрити</button>`;
+    } else if (m === "win") {
+      want(["shop:win"]); const p = plusNow(), rdy = winReady(), N = (x) => String(x).replace(".", ",");
+      el.innerHTML = `${grip}<div class="gs-kicker">Обладнання корабля</div><div class="gd-tkbig">${tkIc("win", "gd-tk--big")}</div><div class="sheet__title dy-sht">Запасний ілюмінатор</div>
+        ${rdy ? `<p class="rl-bonus">+1 вікно до кінця місяця</p><p class="dy-note dy-note--t">Обери протокол. Змінити вибір потім не можна, а невикористане вікно згорає з кінцем місяця. Уже записаний зрив воно не скасовує.</p>
+          ${winVows().map((v) => { const i = API().winInfo(v), left = Math.max(0, Math.round((i.limit - i.used) * 100) / 100), on = armId === "win:" + v.id; return `<button type="button" class="btn ${on ? "btn--gold" : "btn--line"}" data-gdwin="${v.id}">${on ? `Точно «${esc(v.name)}»?` : `«${esc(v.name)}» · лишилось ${N(left)}/${i.limit}`}</button>`; }).join("")}
+          <button type="button" class="btn btn--ghost" data-gd="close">Приберегти</button>`
+        : `<p class="dy-note dy-note--t">${p ? `Цього місяця вікно вже додано до протоколу «${esc(vowName(p.v))}». Наступне — з 1-го числа.` : "У Трюмі його зараз нема: крамниця інтенданта або рідкісна знахідка за місію."}</p><button type="button" class="btn btn--gold" data-gd="close">Добре</button>`}`;
     } else if (m === "chest") {
       el.innerHTML = `${grip}<div class="gs-kicker">${esc((arg && arg.kicker) || "Контейнер Інтенданта")}</div><div class="gd-chest${ART["scene:chestc"] ? " has-art" : ""}">${ART["scene:chestc"] ? `<img src="${ART["scene:chestc"]}" alt=""><i class="gd-chest__light"></i>` : ""}<svg viewBox="0 0 64 64" aria-hidden="true"><path class="ch-b" d="M8 30h48v24H8z"/><path class="ch-l" d="M8 30c0-12 10-18 24-18s24 6 24 18z"/><path class="ch-s" d="M8 30h48M30 26h4v10h-4z"/></svg></div><p class="dy-note dy-note--t gd-chest__why">${esc((arg && arg.why) || "Інтендант відмикає замок…")}</p>`;
     } else if (m === "loot") {
-      el.innerHTML = `${grip}<div class="gs-kicker">${esc(arg.kicker || "Контейнер Інтенданта")}</div>${lootHTML(arg)}<button type="button" class="btn btn--gold" data-gd="close">Забрати</button>`;
+      el.innerHTML = `${grip}<div class="gs-kicker">${esc(arg.kicker || "Контейнер Інтенданта")}</div>${lootHTML(arg)}<button type="button" class="btn btn--gold" data-gd="close">Забрати</button>${arg.t === "win" && winReady() ? `<button type="button" class="btn btn--line" data-gd="win">Додати вікно зараз</button>` : ""}`;
     } else if (m === "relic") {
       const r = relic(arg), on = G.eq.includes(r.id), cur = inSlot(slotOf(r)), sn = (SLOTS().find((x) => x.id === slotOf(r)) || {}).n || "";
       el.innerHTML = `${grip}<div class="gs-kicker rl-k--${r.rar}">${RN[r.rar]} · ${esc(sn.toLowerCase())}</div><div class="rl-big rl--${r.rar}">${face(r, "rl-face")}</div>
@@ -744,13 +767,14 @@
         <path class="lp-l" d="M127 100c8-10 14-10 22 0s14 10 22 0 14-10 22 0"/><g transform="translate(160 100)">${C("lp-c--b")}${C("lp-c--a")}</g><circle class="lp-f" cx="160" cy="100" r="130" fill="url(#lpFl)"/></svg><b class="gd-leap__x">×2</b></div>`;
   }
   const LR = { common: "звичайна", rare: "рідкісна", legend: "легендарна", myth: "міфічна", sing: "сингулярна" };
-  const lootRar = (L) => L.kind === "relic" ? (relic(L.id) || {}).rar || "rare" : L.jack ? "myth" : L.kind === "token" ? "rare" : L.g >= 250 ? "legend" : L.g >= 150 ? "rare" : "common";
+  const lootRar = (L) => L.kind === "relic" ? (relic(L.id) || {}).rar || "rare" : L.jack ? "myth" : L.t === "win" ? "legend" : L.kind === "token" ? "rare" : L.g >= 250 ? "legend" : L.g >= 150 ? "rare" : "common";
   function lootHTML(L) { const r = lootRar(L); return `<div class="gd-loot rar-${r}"><p class="gd-loot__k">${MK(esc(LR[r] + " здобич"))}</p>${lootBody(L)}</div>`; }
   function lootBody(L) {
     if (L.kind === "relic") { const r = relic(L.id); return `<div class="rl-big rl--${r.rar} is-new">${face(r, "rl-face")}</div><div class="sheet__title dy-sht">${esc(r.n)}</div><p class="rl-bonus">${MK(RN[r.rar])} · ${esc(((SLOTS().find((x) => x.id === slotOf(r)) || {}).n || "").toLowerCase())} · ${esc(fxText(r))}</p><p class="dy-note dy-note--t rl-lore">${esc(r.lore)}</p>`; }
     if (L.kind === "token") { const TK = { reroll: ["Жетон перекидання", "Наступну непотрібну місію можна буде замінити."], extend: ["Жетон відстрочки", "Будь-яка активна місія — на добу довше."],
         breath: ["Жетон «Друге дихання»", "Провалена місія — друга спроба: ще 2 доби, 85% мети."], rest: ["Пломба відпочинку", "Вчорашній пропуск повторюваної справи не порве ланцюжка."],
-        elixir: ["Капсула перезапуску", "Уже діє: завтрашній ідеальний день — ×1,5 до нагороди."] }[L.t] || ["Жетон", ""];
+        elixir: ["Капсула перезапуску", "Уже діє: завтрашній ідеальний день — ×1,5 до нагороди."],
+        win: ["Запасний ілюмінатор", "+1 вікно Раціону або Фільтра. Лежатиме у Трюмі, доки не додаси; діє до кінця того місяця, один на місяць."] }[L.t] || ["Жетон", ""];
       return `<div class="gd-tkbig">${tkIc(L.t, "gd-tk--big")}</div><div class="sheet__title dy-sht">${TK[0]}</div><p class="dy-note dy-note--t">${TK[1]}</p>`; }
     return `<div class="gd-big">${coin("gd-coin--big")}<b>+${fmtN(L.g)}</b></div><div class="sheet__title dy-sht">${L.jack ? "СКАРБ!" : L.g >= 250 ? "Щедрий контейнер" : "Кредити"}</div><p class="dy-note dy-note--t">${L.jack ? "Інтендант мовчки дивиться на контейнер. Таке трапляється раз на сотню." : "Інтендант перелічує кредити й киває."}</p>`;
   }
@@ -829,7 +853,7 @@
     const buy = e.target.closest("[data-gdbuy]");
     if (buy) {
       const it = shopItems().find((s) => s.id === buy.dataset.gdbuy); if (!it || Date.now() - boughtAt < 1500) return;   // подвійний тап — не друга покупка
-      if (it.perk && rankIdx() < it.rank) { toast(`Відкриється зі званням «${esc(rankName(it.rank))}»`); return; }
+      const lk = lockOf(it); if (lk) { toast(esc(lk[0].toUpperCase() + lk.slice(1))); return; }
       if (balance() < it.p) { toast(`${coin()} Не вистачає <b>${fmtN(it.p - balance())}</b> ${CRED(it.p - balance())}`); return; }
       /* перший тап — «Купити?», другий (за 4 с) — покупка */
       clearTimeout(armT);
@@ -839,10 +863,16 @@
       if (it.id === "chest" || it.id === "cmdchest") { boughtId = null; save(); const cmd = it.id === "cmdchest", L = openChest(null, null, cmd); render("chest", cmd ? { kicker: "Контейнер Командора", why: "Матеус знімає пломбу Командора…" } : null); fx("open"); chestPlay(L, cmd ? { kicker: "Контейнер Командора" } : null); return; }
       if (it.id === "elixir") { G.elix = Object.assign({}, G.elix, { [addDay(today(), 1)]: Date.now() }); save(); fx("yes"); render("shop"); toast(`${tkIc("elixir")} Завтра ідеальний день — ×1,5`); setTimeout(() => { boughtId = null; if (el && el.classList.contains("open") && mode === "shop") render("shop"); }, 1500); return; }
       if (it.id === "scroll") { G.scroll = weekKey(today()); save(); fx("yes"); render("shop"); const Dy = DAY(); if (Dy && Dy.trigger) Dy.trigger("legend", null, "scroll" + weekKey(today())); toast(`${tkIc("scroll")} Командор уже несе легендарну місію — у «Добі»`); setTimeout(() => { boughtId = null; if (el && el.classList.contains("open") && mode === "shop") render("shop"); }, 1500); return; }
-      G.tk["t" + Date.now().toString(36)] = { kind: it.id, d: 1, at: Date.now() }; save(); fx("yes"); render("shop");
+      G.tk["t" + Date.now().toString(36)] = { kind: it.id, d: 1, at: Date.now() }; save(); fx("yes");
+      if (it.id === "win") { boughtId = null; render("win"); return; }                       // одразу — куди додати (можна й приберегти)
+      render("shop");
       toast(`${tkIc(it.id)} <b>+1</b> ${esc(it.n.toLowerCase())} · тепер ${tokens(it.id)}`);
       setTimeout(() => { boughtId = null; if (el && el.classList.contains("open") && mode === "shop") render("shop"); }, 1500); return;
     }
+    const wn = e.target.closest("[data-gdwin]");
+    if (wn) { const id = wn.dataset.gdwin, k = "win:" + id; if (Date.now() - boughtAt < 800) return; clearTimeout(armT);
+      if (armId !== k) { armId = k; render("win"); armT = setTimeout(() => { armId = null; if (el && el.classList.contains("open") && mode === "win") render("win"); }, 4000); return; }
+      armId = null; if (useWin(id)) { fx("yes"); close(); } else render("win"); return; }
     const eq = e.target.closest("[data-rleq]");
     if (eq) { const id = eq.dataset.rleq, sl = slotOf(relic(id)); G.eq = G.eq.includes(id) ? G.eq.filter((x) => x !== id) : G.eq.filter((x) => !relic(x) || slotOf(relic(x)) !== sl).concat(id); G.eqAt = Date.now(); save(); fx("yes"); render("relic", id); return; }
     const sw = e.target.closest("[data-rlswap]");
@@ -850,6 +880,7 @@
     const b = e.target.closest("[data-gd]"); if (!b) return;
     const a = b.dataset.gd;
     if (a === "close") { close(); return; }
+    if (a === "win") { render("win"); return; }
     if (a === "uncash") { if (cashOff(lastCash)) { close(); toast(`${coin()} Вивід скасовано — кредити повернулись`); } return; }
     if (a === "chron") { const L = +b.dataset.l; close(); setTimeout(() => { const Dy = DAY(); if (Dy && Dy.openChron) Dy.openChron(L); }, 420); return; }
     if (a === "ok") {
@@ -901,7 +932,7 @@
     const ux = e.target.closest("[data-gdx]");                                 // ✕ → «скасувати?» → кредити назад
     if (ux) { const id = ux.dataset.gdx; if (armOut !== id) { armOut = id; ux.classList.add("is-arm"); ux.textContent = "скасувати?"; return; }
       armOut = ""; if (cashOff(id)) { refreshViews(); toast(`${coin()} Вивід скасовано — кредити повернулись`); } return; }
-    const b = e.target.closest("[data-gd='out'], [data-gd='shop'], [data-gd='hist']"); if (b) { amt = 0; show(b.dataset.gd); return; }
+    const b = e.target.closest("[data-gd='out'], [data-gd='shop'], [data-gd='hist'], [data-gd='win']"); if (b) { amt = 0; show(b.dataset.gd); return; }
     const r = e.target.closest("[data-rl]"); if (r) { show("relic", r.dataset.rl); return; }
     const x = e.target.closest("[data-rlx]"); if (x) show("locked", x.dataset.rlx);
   });
@@ -926,5 +957,5 @@
   /* показ сцени квантового стрибка без нарахування (7.12.2026): відкрий застосунок з #leap у кінці адреси */
   if (location.hash === "#leap") { try { window.history.replaceState(null, "", location.pathname + location.search); } catch (e) {} reveals.unshift({ bless: true, demo: true }); setTimeout(nextReveal, 2500); }
   document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-leapdemo]")) { e.stopPropagation(); show("reveal", { bless: true, demo: true }); fx("date"); } }, true);   // кнопка «Показати» в довіднику Трюму
-  window.ORDO_GOLD = { gearCount: () => ({ own: relics().filter((r) => G.own[r.id]).length, all: relics().length }), _hist: history, want, stake, whiteOuts, cashOff, artRetry, html, chip, tick, gear: (type) => bonusOf(type), elixir: (d) => !!(G.elix && G.elix[d]), balance, earned, reconcile, coin, can, use, tokens, unsealed, setUnsealed, srcLabel, srcShort, artName, artFor, gift, scene, goldFor, freeChest, chestUsed: (key) => !!G.proc["chest:" + key], chestOk, purge, tkIc, achArt, wantAch, whiteDone: () => Object.values(G.out).filter((o) => o.kind === "white" && o.st === "done" && live(o)).length, art: artKey };
+  window.ORDO_GOLD = { gearCount: () => ({ own: relics().filter((r) => G.own[r.id]).length, all: relics().length }), _hist: history, want, stake, whiteOuts, cashOff, artRetry, html, chip, tick, gear: (type) => bonusOf(type), elixir: (d) => !!(G.elix && G.elix[d]), balance, earned, reconcile, coin, can, use, tokens, unsealed, setUnsealed, srcLabel, srcShort, artName, artFor, gift, scene, goldFor, freeChest, chestUsed: (key) => !!G.proc["chest:" + key], chestOk, purge, tkIc, winReady, useWin, openWin: () => show("win"), achArt, wantAch, whiteDone: () => Object.values(G.out).filter((o) => o.kind === "white" && o.st === "done" && live(o)).length, art: artKey };
 })();

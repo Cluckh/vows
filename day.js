@@ -473,9 +473,9 @@
     if (P.st === "early") return `<p class="dy-note ml-note">${z === "g" ? "Рівний день — вікна не чіпаємо." : `Вікна Раціону відмітки знімають з 1 січня, поки що це лише оцінка.${z === "r" ? " Якщо був зрив — відміть його на Протоколах." : ""}`}</p>`;
     if (P.st === "breach") return `<p class="dy-note ml-note ml-note--r">Цього дня вже записано зрив Раціону — оцінка нічого не додає.</p>`;
     if (P.st === "mark") return `<p class="dy-note ml-note">Цього дня вже відмічено ціле вікно — вдруге не знімається.</p>`;
-    const dots = `<span class="ml-win" aria-hidden="true">${A.winDots(P.limit, P.left, P.st === "take" ? P.f : 0)}</span>`, mon = MZ_GEN[+P.mk.slice(5) - 1];
+    const dots = `<span class="ml-win" aria-hidden="true">${A.winDots(P.limit, P.left, P.st === "take" ? P.f : 0, P.plus)}</span>`, mon = MZ_GEN[+P.mk.slice(5) - 1];
     if (P.st === "free") return `<div class="ml-cost">${dots}<p>Рівний день — нічого не знімається. Лишається <b>${A.winN(P.left)} з ${P.limit}</b> вікон ${mon}.</p></div>`;
-    if (P.st === "over") return `<div class="ml-cost ml-cost--r">${dots}<p>${P.left ? `Треба ${A.winN(P.f)} вікна, а лишилось ${A.winN(P.left)}` : `Вікна ${mon} вичерпано`} — з відправкою це <b>зрив Раціону</b>, стрік з нуля.</p></div>`;
+    if (P.st === "over") return `<div class="ml-cost ml-cost--r">${dots}<p>${P.left ? `Треба ${A.winN(P.f)} вікна, а лишилось ${A.winN(P.left)}` : `Вікна ${mon} вичерпано`} — з відправкою це <b>зрив Раціону</b>, стрік з нуля.</p></div>${P.mk === today().slice(0, 7) && window.ORDO_GOLD && window.ORDO_GOLD.winReady() ? `<button type="button" class="btn btn--gold ml-plus" data-ds="winplus">Спершу додати запасний ілюмінатор</button>` : ""}`;
     return `<div class="ml-cost">${dots}<p>З відправкою: <b>−${A.winN(P.f)} ${P.f === 1 ? "вікно" : "вікна"}</b>, лишиться ${A.winN(P.after)} з ${P.limit}.${z === "r" ? " День заморожується." : " Стрік іде далі."}</p></div>`;
   }
   function foodHTML() {
@@ -3136,6 +3136,7 @@
       if (first && momentsAt("confession").length) setTimeout(() => { closeSheet(); setTimeout(() => momentScene("confession"), 500); }, 1600);
       return;
     }
+    if (a === "winplus") { if (window.ORDO_GOLD.useWin("temperance")) { fx("yes"); buzz("medium"); foodPaint(); } return; }
     if (a === "food") { const n = +e.target.closest("[data-food]").dataset.food; foodSet((S.journal[sh.k] || {}).food === n ? null : n); foodSave(); buzz("light"); foodPaint(); return; }     // ще тап по обраній — прибрати
     if (a === "early") { closeSheet(); earlyDone(id, k); return; }
     if (a === "jedit") { sh.edit = true; { const J = S.journal[k] || {}; sh.mealWas = { meal: J.meal || null, food: J.food }; } renderSheet(); return; }

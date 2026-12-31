@@ -6,11 +6,14 @@
      вікно нині — відсік у паморозі
      Імпульс    — у польоті довжина й колір струменів двигунів, на Землі — рівень у баках
    Де він стоїть чи летить — ordo.k.ship (пише story.js place()), саме місце малює ship-world.js: до справжнього старту — космодром.
+   Маршрут (31.12.2026): місце на відрізку — за годинником, до секунди (leg()); під кораблем смужка «звідки — куди» зі справжніми відстанями,
+     тап по кінцю смужки повертає камеру вперед чи назад. Музика й гул — ship-sound.js.
    Батарея: 30 кадрів, після 20 с спокою — 15, схований екран — нічого; тіні й планета рахуються один раз.
    Three.js — three.min.js (лише потрібне, збірка esbuild; r188).
    ========================================================================== */
 import * as T from "./three.min.js";
-import { makeWorld, GROUND } from "./ship-world.js?v=2";
+import { makeWorld, GROUND, LEGS, VIEW } from "./ship-world.js?v=3";
+import { makeSound } from "./ship-sound.js?v=1";
 
 const R = window.ORDO_RULES, $ = (id) => document.getElementById(id), V3 = (x, y, z) => new T.Vector3(x, y, z);
 const LS = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
@@ -194,7 +197,45 @@ function where(ok) {
   if (S.demo) return { b: "«Стала» на Землі", t: "Показ без твоїх даних: відкрий сторінку там, де ввійшов у «Сталу»." };
   if (P.st === "home") return { b: "Вдома", t: `${hull} Двигуни охололи.` };
   if (P.st === "pad") { const n = P.to ? left(P.to) : 0, g = P.gate; return { b: n ? `Старт через ${n} ${acc(n)}` : P.to ? "Старт сьогодні" : "Готується до старту", t: `${P.retry ? "Старт перенесено. " : ""}${!g ? "" : g.done >= g.need ? "Умову старту виконано. " : `Сюжетні місії: ${g.done} з ${g.need} потрібних. `}${shown.power ? "Двигуни мовчать, Імпульс збирається в баках." : "Двигуни мовчать, баки порожні: Імпульс нульовий."}` }; }
-  const n = P.nd ? left(P.nd) : 0; return { b: P.nt && n ? `Курс: ${esc(P.nt)}` : esc(P.t || "У польоті"), t: `${n ? `Ще ${n} ${dn(n)} польоту. ` : ""}${hull} ${shown.power ? "Довжина струменів показує Імпульс." : "Двигуни на холостому ходу: Імпульс нульовий."}` };
+  const n = P.nd ? left(P.nd) : 0; return { b: P.nt && n ? `Курс: ${esc(P.nt)}` : esc(P.t || "У польоті"), t: `${n ? `Ще ${n} ${dn(n)} польоту. ` : ""}${hull} ${shown.power ? `<em>Довжина струменів показує Імпульс.</em>` : "Двигуни на холостому ходу: Імпульс нульовий."}` };
+}
+/* ---------------------------------------------------------------- маршрут --- */
+/* де ми на відрізку просто зараз: від дня відльоту (перший — від вечора старту) до дня прибуття */
+function leg() {
+  const K = LEGS[(P.lib || "") + ">" + (P.next || "")] || {}, day = (d) => new Date(d + "T00:00:00").getTime(); let f = clamp(P.f || 0), t0 = 0, t1 = 0;
+  if (P.ad && P.nd) { t0 = day(P.ad) - (P.idx === 1 && !P.lib ? 6 * 36e5 : 0); t1 = day(P.nd); f = clamp((Date.now() - t0) / Math.max(1, t1 - t0)); }
+  return { K, f, t0, t1 };
+}
+const NF = (n, d = 0) => n.toLocaleString("uk-UA", { minimumFractionDigits: d, maximumFractionDigits: d });
+const dist = (x, u) => (u === "км" ? NF(Math.floor(x)) + " км" : u === "ао" ? NF(x, 1) + " а. о." : NF(x, 4) + " св. року");
+const lag = (mln) => { const s = mln / 0.299792458; return s < 60 ? `${NF(Math.max(0.1, s), 1)} с` : s < 5400 ? `${Math.round(s / 60)} хв` : `${NF(s / 3600, 1)} год`; };
+let look = "", wayAt = 0;
+function way() {
+  const w = $("way"), g = leg(), K = g.K; wayAt = performance.now(); w.hidden = P.st !== "fly" || !P.nt || !P.ad; if (w.hidden) return;
+  if (!w.firstChild) w.innerHTML = `<button type="button" data-w="from"><span></span><small></small></button><i class="ln"></i><button type="button" data-w="to"><span></span><small></small></button><p><span></span> <em></em></p>`;
+  const [a, ln, b, p] = w.children, put = (el, x) => { if (el.textContent !== x) el.textContent = x; }, pc = Math.floor(g.f * 100);
+  put(a.children[0], P.t); put(b.children[0], P.nt); put(a.children[1], K.d ? dist(K.d * g.f, K.u) : "позаду"); put(b.children[1], K.d ? dist(K.d * (1 - g.f), K.u) : `${pc} % шляху`);
+  a.setAttribute("aria-label", `Подивитися назад: ${P.t}`); b.setAttribute("aria-label", `Подивитися вперед: ${P.nt}`); [a, b].forEach((x) => x.setAttribute("aria-pressed", String(look === x.dataset.w)));
+  const key = P.lib + ">" + P.next; if (ln.dataset.k !== key) { ln.dataset.k = key; ln.innerHTML = "<b></b>" + (K.m || []).map(([x]) => `<u style="left:${(x * 100).toFixed(1)}%"></u>`).join(""); } ln.firstChild.style.width = (g.f * 100).toFixed(2) + "%";
+  const m = (K.m || []).find(([x]) => x > g.f), at = m && new Date(g.t0 + (g.t1 - g.t0) * m[0]); let v = 0; if (K.v) { const q = g.f * (K.v.length - 1), i = Math.min(K.v.length - 2, Math.floor(q)); v = mix(K.v[i], K.v[i + 1], q - i); }
+  const T1 = [m ? `${at.toLocaleDateString("uk-UA", { day: "numeric", month: "long" })} о ${at.toLocaleTimeString("uk-UA", { hour: "2-digit", minute: "2-digit" })} — ${m[1]}.` : "", K.orbit ? "Летимо довкола Місяця." : ""].filter(Boolean).join(" "), T2 = v > 0.09 ? `Голос до Землі йде ${lag(v).replace(" ", "\u00a0")}.` : ""; put(p.firstChild, T1); put(p.lastChild, T2); p.classList.toggle("is-two", !!(m && T2)); p.hidden = !T1 && !T2;
+}
+/* підпис біля тіла в небі: маленьку ціль інакше не відрізнити від зорі */
+const TG = V3();
+function tag() {
+  const el = $("tag"), g = world.leg(), hide = P.st !== "fly" || L || sel >= 0 || !P.nt || !P.ad; let best = null;
+  if (!hide) for (const [k, o] of g.earth ? [["earth", g.earth]] : [["to", g.to], ["from", g.from]]) { if (!o || !o.visible) continue; const D = o.position.distanceTo(cam.position); TG.copy(o.position).project(cam); if (TG.z > 1) continue; const x = (TG.x + 1) / 2 * innerWidth, y = (1 - TG.y) / 2 * innerHeight, r = o.r / D / Math.tan(cam.fov * Math.PI / 360) * innerHeight / 2 * cam.zoom;
+    if (k === "earth") { const a = o.position.clone().sub(cam.position).normalize(), b = g.to.position.clone().sub(cam.position), m = Math.asin(Math.min(1, g.to.r / b.length())); if (a.angleTo(b) < m) continue; }          // зайшла за Місяць
+    if (r > 90 || x < (innerWidth >= 900 ? 380 : 8) || x > innerWidth - 12 || y - r < 62 || y > innerHeight - (innerWidth >= 900 ? 30 : BOT)) continue; best = { k, x, y, r, o }; break; }
+  el.hidden = !best; if (!best) return; const n = best.k === "earth" ? "Земля" : best.o.sun ? "Сонце" : best.k === "to" ? P.nt : P.t; if (el.lastChild.textContent !== n) el.lastChild.textContent = n; el.dataset.w = best.k;
+  const d = Math.round(Math.max(20, best.r * 2 + 10)), up = !!best.o.mate || best.x + d / 2 + 14 + (el.n || 90) > innerWidth - 6; if (el.d !== d) { el.d = d; el.firstChild.style.width = el.firstChild.style.height = d + "px"; } el.n = el.lastChild.offsetWidth; el.classList.toggle("is-up", up);          // праворуч немає місця — назва над тілом
+  el.style.transform = up ? `translate(${(best.x + d / 2 - Math.max(el.n, d)).toFixed(1)}px,${(best.y + d / 2 - Math.max(44, d + 20)).toFixed(1)}px)` : `translate(${(best.x - d / 2).toFixed(1)}px,${(best.y - Math.max(44, d) / 2).toFixed(1)}px)`;
+}
+/* подивитися вперед чи назад: камера стає так, щоб тіло було поруч із кораблем, а не за ним; далеке — наближаємо */
+function turn(k) {
+  const g = world.leg()[k]; if (!g || look === k || !g.position.lengthSq()) { home(); return; } sel = -1; look = C.k = k; const d = g.position.clone().normalize(), px = g.r / g.position.length() / Math.tan(cam.fov * Math.PI / 360) * innerHeight / 2, back = k === "from" && px < 400;
+  C.z = g.k === "mark" || g.sun ? 1 : clamp(Math.min(innerWidth, innerHeight) * 0.2 / px, 1, 9); C.vaz = 0; const far = C.z > 1.4, o = far ? 0.5 : wide ? 0.17 : 0.1;
+  Object.assign(C, back ? { taz: near(Math.atan2(-d.x, -d.z) + o), tel: clamp(Math.asin(-d.y) + (far ? 0.3 : wide ? 0.05 : 0), -1.1, 1.25), td: base.d } : { taz: near(base.az), tel: base.el, td: base.d }); C.tp.copy(base.p); list(); way(); wake();
 }
 function list() {
   $("mods").innerHTML = shown.mods.map((m, i) => `<button type="button" data-i="${i}" class="${m.lost ? "is-lost" : m.days >= 365 ? "is-gold" : ""}${i === sel ? " is-on" : ""}" aria-label="${m.name}, ${m.days} ${dn(m.days)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${((icons.src && icons.src.getElementById("i-" + m.icon)) || { innerHTML: "" }).innerHTML}</svg><span>${m.name}</span><i>${m.days}</i></button>`).join("");
@@ -205,23 +246,26 @@ function list() {
 }
 
 /* ---------------------------------------------------------------- камера --- */
-const C = { az: 0, el: 0, d: 30, taz: 0, tel: 0, td: 30, p: V3(), tp: V3(), vaz: 0 }; let base, wide;
+const C = { az: 0, el: 0, d: 30, taz: 0, tel: 0, td: 30, m: 0, z: 1, p: V3(), tp: V3(), vaz: 0 }; let base, wide, BOT = 214;
 function frame() {
-  const w = innerWidth, h = innerHeight; wide = w / h > 1; ren.setSize(w, h, false); cam.aspect = w / h; cam.fov = wide ? 30 : 38; 
-  const left = w >= 900 ? 340 : 0, bottom = w >= 900 ? 0 : 214; cam.setViewOffset(w, h, -left / 2, bottom / 2, w, h); cam.updateProjectionMatrix();
-  const pad = P.st !== "fly"; ship.rotation.z = pad ? Math.PI / 2 : wide ? 0.2 : 0.86; ship.updateMatrixWorld(); world.set(P, wide); rad.visible = !pad;
+  const w = innerWidth, h = innerHeight; wide = w / h > 1; BOT = P.st === "fly" && P.ad ? 268 : 214; ren.setSize(w, h, false); cam.aspect = w / h; cam.fov = wide ? 30 : 38; 
+  const left = w >= 900 ? 340 : 0, bottom = w >= 900 ? 0 : BOT; cam.setViewOffset(w, h, -left / 2, bottom / 2, w, h); cam.updateProjectionMatrix();
+  const pad = P.st !== "fly"; ship.rotation.z = pad ? Math.PI / 2 : wide ? 0.2 : 0.86; ship.updateMatrixWorld(); world.set(Object.assign({}, P, { f: leg().f }), wide); rad.visible = !pad;
   mods.forEach((o, i) => o.signs.forEach((m) => { m.rotation.z = m.userData.z + (pad ? (i % 2 ? 1 : -1) * m.userData.s * Math.PI / 2 : 0); })); ren.shadowMap.needsUpdate = true;
-  const t = Math.tan(cam.fov * Math.PI / 360), W = pad ? 14.6 : wide ? 21.5 : 14.4, H = pad ? 26.5 : wide ? 9 : 16, d = Math.max(H / 2 / t / ((h - bottom) / h), W / 2 / t / cam.aspect / ((w - left) / w));
-  base = { az: pad ? -0.3 : wide ? 0.5 : 0.42, el: pad ? 0 : wide ? 0.16 : 0.12, y: pad ? 0.7 : 0, d }; if (sel < 0) home(); else focus(sel); wake();
+  const t = Math.tan(cam.fov * Math.PI / 360), q = wide ? VIEW.wide : VIEW.tall, W = pad ? 14.6 : wide ? 18.5 : 14.6, H = pad ? 26.5 : wide ? 11 : 19, d = Math.max(H / 2 / t / ((h - bottom) / h), W / 2 / t / cam.aspect / ((w - left) / w));
+  base = { az: pad ? -0.3 : q.az, el: pad ? 0 : q.el, y: pad ? 0.7 : 0, d }; base.p = V3(0, base.y, 0); if (!pad && !wide) base.p.set(1.7 * Math.cos(q.az), 1.7, -1.7 * Math.sin(q.az)); if (sel < 0) home(); else focus(sel); way(); wake();
 }
-const home = () => { sel = -1; Object.assign(C, { taz: near(base.az), tel: base.el, td: base.d }); C.tp.set(0, base.y, 0); if (shown) list(); wake(); };
+const home = () => { sel = -1; look = ""; Object.assign(C, { taz: near(base.az), tel: base.el, td: base.d }); C.tp.copy(base.p); if (shown) list(); if (shown) way(); wake(); };
 const near = (a) => C.az + Math.atan2(Math.sin(a - C.az), Math.cos(a - C.az));
-function focus(i) { sel = i; const p = mods[i].g.getWorldPosition(V3()); C.tp.copy(p); const up = slot(i).y > 0; C.td = P.st === "fly" ? base.d * 0.46 : 19; C.taz = near(P.st === "fly" ? 0.32 : up ? -0.42 : 0.42); C.tel = P.st === "fly" ? (up ? 0.26 : -0.2) : 0.1; list(); wake(); }
+function focus(i) { sel = i; look = ""; const p = mods[i].g.getWorldPosition(V3()); C.tp.copy(p); const up = slot(i).y > 0; C.td = P.st === "fly" ? base.d * 0.46 : 19; C.taz = near(P.st === "fly" ? 0.32 : up ? -0.42 : 0.42); C.tel = P.st === "fly" ? (up ? 0.26 : -0.2) : 0.1; list(); way(); wake(); }
 function place(dt) {
   const k = 1 - Math.exp(-dt * 4.2); if (Math.abs(C.vaz) > 1e-4) { C.taz += C.vaz * dt; C.vaz *= Math.exp(-dt * 2.6); }
   C.az = mix(C.az, C.taz, k); C.el = mix(C.el, C.tel, k); C.d = mix(C.d, C.td, k); C.p.lerp(C.tp, k); const sway = calm || drag ? 0 : Math.sin(clock * 0.13) * 0.09, a = C.az + sway;
   cam.position.set(C.p.x + Math.sin(a) * Math.cos(C.el) * C.d, C.p.y + Math.sin(C.el) * C.d, C.p.z + Math.cos(a) * Math.cos(C.el) * C.d);
   if (P.st !== "fly") cam.position.y = Math.max(GROUND + 0.8, cam.position.y); if (L) { const q = 0.05 * L.on * Math.exp(-L.h * 0.02); cam.position.x += q * Math.sin(clock * 71); cam.position.y += q * Math.sin(clock * 83); } cam.lookAt(C.p);
+  /* підзорна труба: погляд переходить із корабля на тіло, і воно наближається */
+  C.m = mix(C.m, look && C.z > 1.05 ? 1 : 0, k); if (C.m < 0.002) C.m = 0; const g = C.m && world.leg()[look || C.k]; if (g) { P3.copy(g.position).sub(cam.position).setLength(cam.position.distanceTo(C.p)).add(cam.position).sub(C.p).multiplyScalar(C.m).add(C.p); cam.lookAt(P3); }
+  const z = Math.exp(Math.log(C.z) * C.m); if (Math.abs(cam.zoom - z) > 1e-4) { cam.zoom = z; cam.updateProjectionMatrix(); } world.dust.visible = C.m < 0.5;
 }
 const unex = () => { if (["hit", "best"].some((x) => $(x).getAttribute("aria-pressed") === "true")) { ["hit", "best"].forEach((x) => $(x).setAttribute("aria-pressed", "false")); apply(S); } };          // торкнувся корабля — приклад закінчився
 let drag = null; const pts = new Map();
@@ -229,7 +273,7 @@ function wire() {
   cv.addEventListener("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); drag = { x: e.clientX, y: e.clientY, m: 0, t: performance.now() }; C.vaz = 0; wake(); });
   cv.addEventListener("pointermove", (e) => { if (!pts.has(e.pointerId)) return; const o = pts.get(e.pointerId), gap = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
     if (pts.size === 2) { const g0 = gap(); pts.set(e.pointerId, [e.clientX, e.clientY]); C.td = clamp(C.td * g0 / Math.max(20, gap()), 6, base.d * 1.6); drag.m = 99; }
-    else { const dx = e.clientX - o[0], dy = e.clientY - o[1], n = performance.now(), s = 0.0062; pts.set(e.pointerId, [e.clientX, e.clientY]); C.taz -= dx * s; C.tel = clamp(C.tel + dy * s * 0.8, -1.2, 1.3); C.vaz = -dx * s / Math.max(0.008, (n - drag.t) / 1000) * 0.35; drag.t = n; drag.m += Math.abs(dx) + Math.abs(dy); } wake(); });
+    else { const dx = e.clientX - o[0], dy = e.clientY - o[1], n = performance.now(), s = 0.0062; pts.set(e.pointerId, [e.clientX, e.clientY]); C.taz -= dx * s; C.tel = clamp(C.tel + dy * s * 0.8, -1.2, 1.3); C.vaz = -dx * s / Math.max(0.008, (n - drag.t) / 1000) * 0.35; drag.t = n; drag.m += Math.abs(dx) + Math.abs(dy); if (look && drag.m > 8) { look = ""; way(); } } wake(); });
   const up = (e) => { if (!pts.delete(e.pointerId)) return; if (e.type === "pointerup" && drag && drag.m < 8) { const r = new T.Raycaster(); cam.updateMatrixWorld(); r.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam); const h = r.intersectObjects(mods.map((m) => m.hit), false)[0]; unex(); if (h) focus(h.object.userData.i); else home(); } if (performance.now() - (drag ? drag.t : 0) > 90) C.vaz = 0; if (!pts.size) drag = null; };
   cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
   cv.addEventListener("webglcontextrestored", () => location.reload());          // iPhone міг забрати памʼять, поки застосунок був згорнутий: запечені небо й планету треба намалювати знову
@@ -239,6 +283,8 @@ function wire() {
   const show = (id, mk) => $(id).addEventListener("click", () => { const on = $(id).getAttribute("aria-pressed") !== "true"; ["hit", "best"].forEach((x) => $(x).setAttribute("aria-pressed", "false")); if (!on) { apply(S); home(); return; } $(id).setAttribute("aria-pressed", "true"); const i = sel < 0 ? Math.max(0, S.mods.findIndex((m) => !m.lost && m.days < 365)) : sel; apply(mk(i)); if (id === "hit") focus(i); else home(); });
   show("hit", (i) => ({ demo: S.demo, power: 0, mods: S.mods.map((m, j) => (j === i ? Object.assign({}, m, { days: 0, lost: true, ice: false }) : m)) }));
   show("best", () => ({ demo: S.demo, power: 80, mods: S.mods.map((m) => Object.assign({}, m, { days: Math.max(365, m.days), lost: false, ice: false })) }));
+  $("way").addEventListener("click", (e) => { const b = e.target.closest("[data-w]"); if (b) { unex(); turn(b.dataset.w); } }); $("tag").addEventListener("click", (e) => { unex(); turn(e.currentTarget.dataset.w); });
+  $("snd").addEventListener("click", () => { snd.toggle(); sndUI(); }); $("go").addEventListener("click", () => { $("go").hidden = true; launch(); });
   $("again").addEventListener("click", () => launch()); $("skip").addEventListener("click", () => finish());
   document.querySelector(".back").addEventListener("click", (e) => { if (document.referrer.startsWith(location.origin) && history.length > 1) { e.preventDefault(); history.back(); } });
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.type === "ordo-call") location.href = "./"; });          // тап по вісті, поки відкрито корабель
@@ -248,15 +294,19 @@ function wire() {
 /* ---------------------------------------------------------------- рух --- */
 let clock = 0, last = 0, lastIn = 0, raf = 0; const M4 = new T.Matrix4(), QT = new T.Quaternion(), EU = new T.Euler(), P3 = V3();
 function wake() { lastIn = performance.now(); if (!raf && base) { last = 0; raf = requestAnimationFrame(loop); } }
-function loop(t) { raf = 0; if (document.hidden) return; const idle = L ? 0 : t - lastIn, gap = idle > 20000 ? 64 : 31; if (calm && idle > 2500) return; raf = requestAnimationFrame(loop); if (last && t - last < gap) return; const dt = last ? Math.min(0.1, (t - last) / 1000) : 0.016; last = t; draw(dt); }
+function loop(t) { raf = 0; if (document.hidden) return; const idle = L ? 0 : t - lastIn, gap = idle > 20000 ? 64 : 31; if (calm && idle > 2500) return; raf = requestAnimationFrame(loop); if (last && t - last < gap) return; const dt = last ? Math.min(L ? 1 : 0.1, (t - last) / 1000) : 0.016; last = t; draw(dt); }
 /* СТАРТ: раз, коли застосунок уперше каже, що корабель у космосі (далі — «Старт ще раз») */
-let L = null, padP = null;
-function launch() { if (L || calm) return; const go = P; padP = go; sel = -1; P = { st: "pad" }; L = { t: 0, h: 0, on: 0, go }; $("pan").hidden = true; $("skip").hidden = false; frame(); Object.assign(C, { az: -0.62, taz: 0.2, el: -0.02, tel: 0.02, d: base.d * 0.92, td: base.d * 1.02 }); C.p.set(0, base.y - 2, 0); wake(); }
-function fly1(dt) { L.t += dt; const u = Math.max(0, L.t - 4.2); L.on = clamp((L.t - 1.8) / 1.5); L.h = 0.4 * u * u + 0.09 * u * u * u; ship.position.y = L.h; C.tp.y = base.y + L.h * clamp(u / 3.2); C.p.y = C.tp.y; C.taz = 0.2 + u * 0.05;
-  const n = L.t < 3.9 ? 3 - Math.floor(L.t / 1.3) : 0, c = $("count"); if (c.dataset.n !== String(n)) { c.dataset.n = n; c.textContent = n || (u > 0 && u < 2 ? "Поїхали" : ""); c.className = "count"; void c.offsetWidth; c.className = "count in"; } if (u > 2) c.textContent = "";
+let L = null, padP = null; const snd = makeSound(LS);
+const sndUI = () => { $("snd").setAttribute("aria-pressed", String(snd.on)); $("snd").setAttribute("aria-label", snd.on ? "Вимкнути музику" : "Увімкнути музику"); };
+/* перший старт сам: якщо пристрій не дає звуку без дотику (iPhone), корабель чекає на столі кнопки «Почати старт» — щоб відлік і музика йшли разом */
+async function first() { if (calm) return; snd.prep(); if (!snd.on || await snd.wake()) return launch(); hold = P; P = { st: "pad" }; $("pan").hidden = true; $("go").hidden = false; frame(); }
+let hold = null;
+function launch() { if (L || calm) return; if (hold) { P = hold; hold = null; } const go = P; padP = go; sel = -1; P = { st: "pad" }; L = { t: 0, h: 0, on: 0, go }; $("pan").hidden = true; $("skip").hidden = false; frame(); Object.assign(C, { az: -0.62, taz: 0.2, el: -0.02, tel: 0.02, d: base.d * 0.92, td: base.d * 1.02 }); C.p.set(0, base.y - 2, 0); snd.launch(); wake(); }
+function fly1(dt) { L.t += dt; const u = Math.max(0, L.t - 4.2); snd.engine(L.on * Math.exp(-L.h * 0.021)); L.on = clamp((L.t - 1.8) / 1.5); L.h = 0.4 * u * u + 0.09 * u * u * u; ship.position.y = L.h; C.tp.y = base.y + L.h * clamp(u / 3.2); C.p.y = C.tp.y; C.taz = 0.2 + u * 0.05;
+  const n = L.t < 3.9 ? 3 - Math.floor(L.t / 1.3) : 0, c = $("count"); if (c.dataset.n !== String(n)) { if (n) snd.tick(n); c.dataset.n = n; c.textContent = n || (u > 0 && u < 2 ? "Поїхали" : ""); c.className = "count"; void c.offsetWidth; c.className = "count in"; } if (u > 2) c.textContent = "";
   document.body.classList.toggle("is-fade", u > 6.6); if (u > 7.7) finish(); }
-function finish() { if (!L) return; P = L.go; L = null; ship.position.y = 0; $("count").textContent = ""; $("skip").hidden = true; $("pan").hidden = false; try { localStorage.setItem("ordo.k.ship.flown", "1"); } catch (e) {} frame(); C.d = C.td * 1.7; C.az = C.taz - 0.6; C.el = C.tel; C.p.copy(C.tp); document.body.classList.remove("is-fade"); }
-function put() { P = LS("ordo.k.ship", null) || { st: "pad" }; if (S.demo) P = { st: "pad" }; $("again").hidden = !(P.st === "fly" && P.idx === 1) || calm; if (base) frame(); }
+function finish() { if (!L) return; snd.space(); P = L.go; L = null; ship.position.y = 0; $("count").textContent = ""; $("skip").hidden = true; $("pan").hidden = false; try { localStorage.setItem("ordo.k.ship.flown", "1"); } catch (e) {} frame(); C.d = C.td * 1.7; C.az = C.taz - 0.6; C.el = C.tel; C.p.copy(C.tp); document.body.classList.remove("is-fade"); }
+function put() { P = LS("ordo.k.ship", null) || { st: "pad" }; if (S.demo) P = { st: "pad" }; if (hold) { hold = P; P = { st: "pad" }; } $("again").hidden = !(P.st === "fly" && P.idx === 1) || calm; if (base) frame(); }
 function draw(dt) {
   clock += dt; const t = clock; power = mix(power, shown.power / 80, 1 - Math.exp(-dt * 1.6)); if (L) fly1(dt); place(dt); world.tick(t, dt, power, L); const thrust = L ? L.on * 1.15 : P.st === "fly" ? power : 0, cold = P.st !== "fly" && !L;
   engines.forEach((e, i) => { const p = thrust, f = 0.94 + 0.06 * Math.sin(t * 23 + i * 2); e.jet.visible = e.halo.visible = !cold; e.disc.material.color.setRGB(0.1 + p * 1.5, 0.3 + p * 1.7, 0.62 + p * 1.7).multiplyScalar(cold ? 0.03 : f); e.jet.scale.set(0.7 + p * 6.6 * f, 1, 1); e.jet.material.uniforms.t.value = t; e.jet.material.uniforms.p.value = 0.12 + p; e.halo.scale.setScalar(2.1 + p * 4.6); e.halo.material.opacity = (0.3 + p * 0.6) * f; });
@@ -268,7 +318,8 @@ function draw(dt) {
   sparks.p.forEach((q, j) => { const i = (j / 26) | 0, lost = mods[i].m && mods[i].m.lost; if (q.l <= 0) { if (lost && rnd() < dt * (Math.sin(t * 1.7 + i * 2) > 0.2 ? 2.6 : 0.3)) { const { x, y } = slot(i), s = rnd() > 0.5 ? 1 : -1; q.l = 1; q.k = rnd(0.7, 1.6); q.p = V3(x + rnd(-0.3, 0.5), y + rnd(-0.3, 0.3), s * 0.95); q.v = V3(rnd(-1.5, 1.8), rnd(-1.6, 1.6), s * rnd(0.6, 2.6)); } else { aa.setX(j, 0); return; } }
     any = true; q.l -= dt * q.k; if (P.st !== "fly") q.v.x -= 5 * dt; q.p.addScaledVector(q.v, dt); pa.setXYZ(j, q.p.x, q.p.y, q.p.z); aa.setX(j, Math.max(0, q.l)); }); if (any || sparks.was) { pa.needsUpdate = aa.needsUpdate = true; } sparks.was = any;
   if (rocks.count) { rocks.q.forEach(([i, j], n) => { const d = rocks.d[(i * 9 + j) % 72], { x, y } = slot(i), k = 1 + 0.12 * Math.sin(t * 0.2 + d.r); P3.set(x, y, 0).addScaledVector(d.v, k); QT.setFromEuler(EU.set(d.r + t * d.w, t * d.w * 0.7, d.r)); rocks.setMatrixAt(n, M4.compose(P3, QT, d.s)); }); rocks.instanceMatrix.needsUpdate = true; }
-  ren.render(scene, cam);
+  if (performance.now() - wayAt > 1000 && !L) { way(); if (P.st === "fly" && P.ad) { const f = leg().f; if (Math.abs(f - (world.f || 0)) > 2e-5) { world.f = f; world.move(f); } } }
+  cam.updateMatrixWorld(); tag(); ren.render(scene, cam);
 }
 
 /* ---------------------------------------------------------------- старт --- */
@@ -284,6 +335,7 @@ const load = vows();
   const pm = new T.PMREMGenerator(ren); scene.environment = pm.fromScene(es, 0.03).texture;
   const sun = new T.DirectionalLight(0xffecd2, 4.2); sun.position.copy(LIGHT); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 15, bottom: -15, near: 1, far: 60 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; scene.add(sun);
   const hemi = new T.HemisphereLight(0x2a3444, 0x44688f, 0.6); scene.add(hemi); const rim = new T.DirectionalLight(0x7db4f0, 1.1); rim.position.set(6, -9, -10); scene.add(rim);
-  buildShip(); world = makeWorld({ ren, scene, ship, sun, hemi, rim, glow, hullMat, darkMat, B, L8, rnd }); S = state(V); put(); frame(); C.az = C.taz - 0.7; C.el = C.tel + 0.25; C.d = C.td * 1.5; $("pan").hidden = false; apply(S); wire(); draw(0.016); ren.shadowMap.autoUpdate = false; ren.shadowMap.needsUpdate = true; if (P.st === "fly" && P.idx === 1 && !LS("ordo.k.ship.flown", 0)) launch(); document.body.classList.add("is-ready"); wake();
-  window.SHIP = { C, launch, L: () => L, draw, focus, home, apply, state: () => shown, ren, stop: () => { cancelAnimationFrame(raf); raf = 1; } };          // для перевірок і знімків
+  buildShip(); world = makeWorld({ ren, scene, ship, sun, hemi, rim, glow, hullMat, darkMat, B, L8, rnd, calm }); S = state(V); put(); frame(); C.az = C.taz - 0.7; C.el = C.tel + 0.25; C.d = C.td * 1.5; $("pan").hidden = false; apply(S); wire(); draw(0.016); ren.shadowMap.autoUpdate = false; ren.shadowMap.needsUpdate = true; if (P.st === "fly" && P.idx === 1 && !LS("ordo.k.ship.flown", 0)) first(); else snd.wake(); document.body.classList.add("is-ready"); wake();
+  $("snd").innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${((icons.src && icons.src.getElementById("i-lyre")) || { innerHTML: "" }).innerHTML}</svg>`; $("snd").hidden = false; sndUI();
+  window.SHIP = { snd, turn, leg, C, launch, L: () => L, draw, focus, home, apply, state: () => shown, ren, stop: () => { cancelAnimationFrame(raf); raf = 1; } };          // для перевірок і знімків
 })().catch((e) => { $("msg").textContent = "Корабель не зібрався: " + e.message; console.error(e); });

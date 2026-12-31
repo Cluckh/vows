@@ -3,12 +3,12 @@
    тож нова версія приходить одразу після деплою; кеш — запасний для офлайну.
    Версію бампати при кожній зміні (+1 до номера нижче): так телефон дізнається
    про оновлення й тихо перезавантажить додаток. */
-const CACHE = "ordo-v435";
+const CACHE = "ordo-v436";
 const SLOW = 4000;
 let deaf = 0;                    // коли мережа востаннє промовчала: далі пів хвилини чекаємо недовго, інакше паузи складаються
 const ASSETS = [
   "./", "./index.html", "./styles.css", "./desk.css", "./rules.js", "./app.js", "./hall.js", "./day.js", "./treasury.js", "./gold.js", "./arm.js", "./boot.js", "./story.js", "./panel.js", "./trainer.js", "./sb.js", "./cloud.js", "./vault.json",
-  "./ship.html", "./ship.js", "./ship-world.js", "./three.min.js",
+  "./ship.html", "./ship.js", "./ship-world.js", "./ship-sound.js", "./three.min.js",
   "./manifest.webmanifest", "./art/s/bg-day.webp", "./art/s/bg-night.webp", "./art/s/bg-p1.webp", "./art/s/bg-p2.webp", "./art/s/bg-p3.webp", "./art/s/bg-p4.webp",
   "./art/s/commander.webp", "./art/s/commander-full.webp", "./art/s/doctor.webp", "./art/s/navigator.webp", "./art/s/engineer.webp", "./art/s/alien.webp",
   "./art/s/quartermaster.webp", "./art/s/ai.webp", "./art/s/narrator.webp", "./art/s/letter.webp", "./art/s/hall-day.webp", "./art/s/hall-night.webp",
@@ -16,7 +16,7 @@ const ASSETS = [
   "./art/s/ai-cold.webp", "./art/s/ai-warm.webp", "./art/s/alien-cold.webp", "./art/s/alien-warm.webp", "./art/s/commander-cold.webp", "./art/s/commander-warm.webp", "./art/s/doctor-cold.webp", "./art/s/doctor-warm.webp",
   "./art/s/engineer-cold.webp", "./art/s/engineer-warm.webp", "./art/s/navigator-cold.webp", "./art/s/navigator-warm.webp", "./art/s/quartermaster-cold.webp", "./art/s/quartermaster-warm.webp",
   "./s2-icon-180.png", "./s2-icon-192.png", "./s2-icon-512.png",
-  "./fonts/Exo2-cyrillic.woff2", "./fonts/Exo2-latin.woff2", "./fonts/Exo2i-cyrillic.woff2", "./fonts/Exo2i-latin.woff2", "./fonts/Mono-cyrillic.woff2", "./fonts/Mono-latin.woff2", "./music/steller-dreams.mp3"
+  "./fonts/Exo2-cyrillic.woff2", "./fonts/Exo2-latin.woff2", "./fonts/Exo2i-cyrillic.woff2", "./fonts/Exo2i-latin.woff2", "./fonts/Mono-cyrillic.woff2", "./fonts/Mono-latin.woff2", "./music/steller-dreams.mp3", "./music/launch.mp3"
 ];
 
 self.addEventListener("install", (e) => {

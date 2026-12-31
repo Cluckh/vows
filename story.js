@@ -124,7 +124,7 @@
     const last = St.periods.length - 1, q = i === 0 ? St.periods[1] : p, n = St.periods.indexOf(q), st = q.stops;
     if (n === last && k > g.to && g.passed) return { st: "home", idx: n };
     const pr = progress(q), j = Math.min(Math.floor(pr), st.length - 1), a = st[j], b = st[j + 1] || (St.periods[n + 1] || { stops: [] }).stops[0] || null;
-    return { st: "fly", idx: n, lib: a.lib || "", t: a.t, next: b ? b.lib || "" : "", nt: b ? b.t : "", nd: b ? b.d : "", f: st[j + 1] ? pr - j : 0 };
+    return { st: "fly", idx: n, lib: a.lib || "", t: a.t, next: b ? b.lib || "" : "", nt: b ? b.t : "", nd: b ? b.d : "", ad: st[j + 1] ? a.d : "", f: st[j + 1] ? pr - j : 0 };          // ad — від якого дня летимо: 3D рахує місце на маршруті до хвилини
   }
   function mark() {                  // нічого в дані: ordo.k.* лишається на пристрої
     if (!S0() || !DY().valor) return; const p = place(); document.body.dataset.place = p.st === "fly" ? "p" + p.idx : p.st;

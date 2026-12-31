@@ -230,6 +230,8 @@ window.ORDO_START = function () {
       const c = ctx(); if (!c) return;
       if (c.state !== "running") c.resume().then(musicStart).catch(() => {}); else musicStart();
     }
+    /* повернулись із 3D-корабля кнопкою «назад»: музику могли ввімкнути чи вимкнути там (31.12.2026) */
+    window.addEventListener("pageshow", (e) => { if (!e.persisted) return; enabled = LS.get("ordo.sound", true); music = LS.get("ordo.music", true); if (!enabled || !music) musicStop(); renderSound(); });
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) musicStop();
       else if (ac && ac.state === "running") musicStart();

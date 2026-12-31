@@ -5,3 +5,4 @@ exploration-theme.mp3     — «Exploration Theme», CleytonKauffman — https:/
 magnificent-cosmos.mp3    — «The Magnificent Cosmos», Adiutorium — https://opengameart.org/content/the-magnificent-cosmos
 observing-the-star.mp3    — «Another space background track» (Observing the Star), yd — https://opengameart.org/content/another-space-background-track
 spacelife-14.mp3          — «Spacelife #14», yd — https://opengameart.org/content/spacelife-14
+launch.mp3                — уривок «The Magnificent Cosmos», Adiutorium (CC0, те саме джерело), з 64,5-ї секунди, 48 с, із затуханням — для старту в 3D (31.12.2026)

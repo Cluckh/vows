@@ -1702,7 +1702,7 @@ window.ORDO_START = function () {
     let sty = window.ORDO_STORY ? window.ORDO_STORY.cardHTML() : "";
     if (sty) { const p = window.ORDO_STORY.period(), g = p && window.ORDO_STORY.gateOf ? window.ORDO_STORY.gateOf(p) : null;
       sty = sty.replace('<div class="sty-card" data-sty="1">', `<div class="sty-card${shut("sty", false)}" data-sty="1" data-fold="sty"><div class="gl-sec__head gl-fold-h"><span class="gl-sec__kind">Маршрут</span><span class="gl-sec__name">${esc((p && p.t) || "")}</span><span class="gl-sec__meta">${g && !g.over && !g.pending ? (todayKey() < g.from ? `місії з ${+g.from.slice(8)} ${MONTHS[+g.from.slice(5, 7) - 1]}` : `місії ${g.done}/${g.need}`) : ""}</span></div>`); }
-    box.innerHTML = tzHTML("goals") + sty + h;
+    box.innerHTML = tzHTML("goals") + sty + (window.ORDO_STORY && window.ORDO_STORY.earthHTML ? window.ORDO_STORY.earthHTML() : "") + h;
   }
 
   on("goalsBody", "click", (e) => {

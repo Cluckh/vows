@@ -3117,3 +3117,40 @@ body[data-place="p4"] .scene i{background-image:url(art/s/bg-p4.webp)}
 .gl-it.rar-sing.gl-it--no::before{display:none}
 .gl-it.rar-sing.gl-it--no .gl-t{background:none;color:var(--ash);filter:none;animation:none}
 .gl-it.rar-sing.gl-it--no .gl-mark--btn::before{background:none;border:1.3px solid var(--ash-2);box-shadow:none}.gl-it.rar-sing.gl-it--no .gl-mark--btn::after{border-color:var(--ash-2);opacity:.6}
+
+/* лист до повернення на Землю (31.12.2026): єдина паперова річ на кораблі, тому тепла */
+.erl{display:flex;align-items:center;gap:16px;width:100%;margin:14px 0 6px;padding:12px 14px;border:1px solid rgba(232,205,160,.28);border-radius:14px;background:rgba(232,205,160,.06);color:var(--ash);font:inherit;text-align:left;cursor:pointer}
+.erl .erl-env{flex:none;width:72px;height:48px}
+.erl b{display:block;font-family:var(--f-display);font-weight:500;font-size:16px;color:var(--bone)}
+.erl em{display:block;margin-top:3px;font-style:normal;font-size:13px;line-height:1.4}
+.erl:focus-visible{outline:2px solid #e8cda0;outline-offset:2px}
+.erl.is-ready{border-color:#e8cda0;background:rgba(232,205,160,.14)}
+.erl.is-ready em{color:#e8cda0}
+.erl.is-read .erl-wax{display:none}
+.erl-env{display:block;overflow:visible}
+.erl-env__in{fill:#b99c6e}.erl-env__side{fill:#d9bd8d}.erl-env__low{fill:#e3c99c}.erl-env__flap{fill:#ecd5ad;stroke:rgba(92,64,28,.35);stroke-width:1.2;transform-origin:50% 4px;transition:transform .7s ease .45s}
+.erl-env__low{stroke:rgba(92,64,28,.25);stroke-width:1}
+.erl-wax{transform-origin:150px 109px;transition:transform .5s ease,opacity .5s ease}
+.erl-wax>path:first-child{fill:#8f2a24}.erl-wax circle{fill:none;stroke:rgba(40,6,4,.45);stroke-width:2}.erl-wax .erl-wax__m{fill:#d98a78}
+.erl-view{position:fixed;inset:0;z-index:1200;overflow-y:auto;display:flex;flex-direction:column;align-items:center;gap:14px;padding:max(28px,env(safe-area-inset-top)) 20px max(28px,env(safe-area-inset-bottom));background:rgba(3,5,11,.96);opacity:0;transition:opacity .3s}
+.erl-view::before,.erl-view::after{content:"";flex:1 0 0}
+.erl-view.in{opacity:1}
+.erl-view>*{flex:none}
+.erl-view>.erl-env{width:min(300px,78vw);height:auto;filter:drop-shadow(0 18px 34px rgba(0,0,0,.6))}
+.erl-cap{max-width:420px;margin:14px 0 6px;text-align:center;color:var(--ash)}
+.erl-cap b{font-family:var(--f-display);font-weight:500;font-size:22px;color:var(--bone)}
+.erl-cap p{margin:10px 0 0;font-size:15px;line-height:1.55;text-wrap:pretty}
+.erl-go,.erl-x{width:min(300px,78vw);min-height:48px;padding:12px;border-radius:12px;font-family:var(--f-display);font-size:16px;cursor:pointer}
+.erl-go{border:0;background:#e8cda0;color:#2a1a08}
+.erl-x{border:1px solid rgba(232,205,160,.35);background:none;color:var(--bone)}
+.erl-hand{min-height:44px;padding:8px 12px;border:0;background:none;color:var(--ash);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.erl-view.is-break .erl-wax{transform:scale(1.25) rotate(8deg);opacity:0}
+.erl-view.is-break .erl-env__flap{transform:scaleY(-.6)}
+.erl-view.is-break>button{visibility:hidden}
+.erl-paper{width:100%;max-width:640px;padding:30px 24px;border-radius:6px;background:#f0e2c6;color:#2c2013;box-shadow:0 20px 50px rgba(0,0,0,.6)}
+.erl-paper h2{margin:0 0 18px;font-family:var(--f-display);font-weight:500;font-size:15px;color:#7a5a30}
+.erl-paper p{margin:0 0 14px;font-family:Georgia,"Times New Roman",serif;font-size:17.5px;line-height:1.6;color:inherit;text-wrap:pretty;overflow-wrap:anywhere}
+.erl-paper hr{margin:26px 0;border:0;border-top:1px solid rgba(122,90,48,.4)}
+.erl-sign{display:block;text-align:right;font-family:Georgia,"Times New Roman",serif;font-size:17.5px}
+@media (min-width:700px){.erl-paper{padding:46px 52px}}
+@media (prefers-reduced-motion:reduce){.erl-view,.erl-wax,.erl-env__flap{transition:none}}

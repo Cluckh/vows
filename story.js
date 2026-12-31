@@ -241,3 +241,46 @@ const ordoCalm = () => { const it = document.getElementById("intro"), H = window
   window.ORDO_STORY.onboarding = onboarding; window.ORDO_STORY.onbDone = () => !!LS.get(KEY, 0) && !busy;
   let n = 0; const t = setInterval(() => { if (++n > 60) return clearInterval(t); if (window.ORDO_DATA && window.ORDO_DATA.STORY && window.ORDO_HALL && window.ORDO_DAY) { clearInterval(t); setTimeout(() => onboarding(), 2500); } }, 2000);
 })();
+/* ЛИСТ ДО ПОВЕРНЕННЯ НА ЗЕМЛЮ (31.12.2026, прохання Андрія: «він відкриється коли (якщо) ми повернемось на землю»).
+   Текст — ORDO_DATA.EARTH (content/earth.txt у приватному сховищі, сюди потрапляє лише в зашифрованому vault.json); до відкриття його ніде не показуємо.
+   Відкривається, коли корабель сів: place().st === "home" (умову останнього етапу виконано), а не за датою — запізнився політ, то й лист чекає.
+   Щоб не загубився, якщо посадки не буде: від EARTH.hand у самому конверті є тихе «відкрити, не чекаючи». Відкрите лишається відкритим — ORDO_DAY.ltMark (S.lt["0-earth"], синхронізується) */
+(() => {
+  const E = () => (window.ORDO_DATA || {}).EARTH || null, Y = () => window.ORDO_STORY, DY = () => window.ORDO_DAY || {}, ID = "0-earth";
+  const p2 = (x) => String(x).padStart(2, "0"), keyOf = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+  const MON = ["січня", "лютого", "березня", "квітня", "травня", "червня", "липня", "серпня", "вересня", "жовтня", "листопада", "грудня"];
+  const human = (k) => `${+k.slice(8)} ${MON[+k.slice(5, 7) - 1]} ${k.slice(0, 4)}`;
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const readAt = () => (DY().ltAt ? DY().ltAt(ID) : 0), home = () => { try { return Y().place().st === "home"; } catch (e) { return false; } };
+  const text = () => { try { return JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(E().box), (c) => c.charCodeAt(0)))); } catch (e) { return null; } };
+  const ENV = `<svg class="erl-env" viewBox="0 0 300 200" aria-hidden="true"><rect class="erl-env__in" x="4" y="4" width="292" height="192" rx="10"/>
+    <path class="erl-env__side" d="M4 14 L132 112 L4 192 Z M296 14 L168 112 L296 192 Z"/><path class="erl-env__low" d="M8 195 L138 104 Q150 96 162 104 L292 195 Q288 196 286 196 L14 196 Q10 196 8 195 Z"/>
+    <path class="erl-env__flap" d="M5 11 Q7 4 14 4 L286 4 Q293 4 295 11 L163 116 Q150 126 137 116 Z"/>
+    <g class="erl-wax"><path d="M150 82 C162 78 171 85 176 92 C184 97 186 107 181 115 C181 126 172 134 162 134 C154 141 143 140 137 134 C126 134 119 125 120 115 C114 106 118 96 126 92 C131 83 141 79 150 82 Z"/><circle cx="150" cy="109" r="20"/><path class="erl-wax__m" d="M150 95 L159 121 L150 115 L141 121 Z"/></g></svg>`;
+  function row(day) {
+    const e = E(); if (!e) return ""; const at = readAt(), ok = !at && home();
+    if (day && !ok) return "";
+    return `<button type="button" class="erl${ok ? " is-ready" : at ? " is-read" : ""}" data-earth>${ENV}<span><b>Лист до повернення на Землю</b><em>${at ? `відкрито ${human(keyOf(new Date(at)))} · перечитати` : ok ? "«Стала» вдома. Лист дочекався" : `запечатано ${human(e.d)} · відкриється, коли «Стала» сяде на Землю`}</em></span></button>`;
+  }
+  function open() {
+    const e = E(); if (!e || document.querySelector(".erl-view")) return;
+    const el = document.createElement("div"), back = document.activeElement; el.className = "erl-view"; el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); el.setAttribute("aria-label", "Лист до повернення на Землю");
+    const close = () => { document.removeEventListener("keydown", key); el.classList.remove("in"); setTimeout(() => el.remove(), 300); if (back && back.isConnected) back.focus({ preventScroll: true }); };
+    const key = (ev) => { if (ev.key === "Escape") close(); };
+    const paras = (s) => s.split(/\n+/).map((x) => `<p>${esc(x)}</p>`).join("");
+    const letter = () => { const t = text(); el.classList.remove("is-break"); el.classList.add("is-open"); el.scrollTop = 0;
+      el.innerHTML = t ? `<div class="erl-paper"><h2>${human(e.d)}</h2><section>${paras(t.me)}<i class="erl-sign">Андрій</i></section><hr><section>${paras(t.claude)}</section></div><button type="button" class="erl-x" data-x>Закрити</button>` : `<p class="erl-cap">Конверт не розпечатався на цьому пристрої. Лист цілий: онови застосунок і спробуй ще раз.</p><button type="button" class="erl-x" data-x>Закрити</button>`;
+      return !!t; };
+    const breakSeal = () => { if (el.classList.contains("is-break")) return; el.classList.add("is-break"); setTimeout(() => { if (letter() && DY().ltMark) DY().ltMark(ID); }, matchMedia("(prefers-reduced-motion:reduce)").matches ? 50 : 1300); };
+    if (readAt()) letter();
+    else { const ok = home(), k = keyOf(new Date());
+      el.innerHTML = `${ENV}<div class="erl-cap"><b>${ok ? "«Стала» вдома" : "Лист до повернення на Землю"}</b><p>${ok ? `Цей лист запечатано ${human(e.d)}. Він чекав саме на цей день.` : `Запечатано ${human(e.d)}. Усередині слова Андрія і кілька від Клода. Печатка зламається, коли «Стала» повернеться й сяде, хоч би скільки тривав політ.`}</p></div>
+        ${ok ? `<button type="button" class="erl-go" data-break>Зламати печатку</button>` : ""}<button type="button" class="erl-x" data-x>${ok ? "Пізніше" : "Хай чекає"}</button>${!ok && k >= e.hand ? `<button type="button" class="erl-hand" data-hand>відкрити, не чекаючи посадки</button>` : ""}`; }
+    el.addEventListener("click", (ev) => { const b = ev.target.closest("button"); if (!b) { if (ev.target === el && !el.classList.contains("is-break")) close(); return; }
+      if (b.dataset.x != null) close(); else if (b.dataset.break != null) breakSeal();
+      else if (b.dataset.hand != null) { if (b.dataset.sure) { b.remove(); breakSeal(); } else { b.dataset.sure = 1; b.textContent = "Точно? Назад не запечатати. Торкнись ще раз"; } } });
+    document.addEventListener("keydown", key); document.body.appendChild(el); requestAnimationFrame(() => el.classList.add("in")); const f = el.querySelector("button"); if (f) f.focus({ preventScroll: true });
+  }
+  document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-earth]")) open(); });
+  window.ORDO_STORY.earthHTML = () => row(false); window.ORDO_STORY.earthDay = () => row(true);
+})();

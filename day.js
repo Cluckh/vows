@@ -1074,6 +1074,7 @@
       const T = window.ORDO_TREASURY, FX = T && T.freedom ? T.freedom() : null, dc = FX && FX.dca, b = FX && FX.poker, up = b ? b.rules.up : 20;
       Object.assign(fresh, { frDca: dc ? dc.months : 0, frRun: dc ? dc.run : 0, frOne: dc ? dc.runOne : 0, frHold: dc && dc.months ? dc.holdDays : 0,
         frNL10: b && b.peak >= 10 * 100 * up ? 1 : 0, frNL25: b && b.peak >= 25 * 100 * up ? 1 : 0, frClean: b ? b.clean : 0, frDown: b ? b.honest : 0 }); }
+    fresh.path = pathStats();
     fresh.books = Math.max(fresh.books, R.books || 0);                // дочитані — з полиці й з бібліотеки (прочитане до корабля)
     return Object.assign(fresh, { f, jn: Object.keys(S.journal).filter(jSent).length, gym: sessions().length, done, early, pdBest, pdN: Object.keys(X.e).filter((i) => i.startsWith("pd:")).length, chainBest, qd, lv: levelOf(totalXP()).L });
   }
@@ -1191,9 +1192,12 @@
     pk10k: ["pkHands", 10000], pk100k: ["pkHands", 100000], pk500k: ["pkHands", 500000], pkday: ["pkBest", 3000], sc7: ["calmBest", 7], sc30: ["calmDays", 30], du30: ["duoDays", 30], du100: ["duoDays", 100],
     md10: ["mindN", 10], md50: ["mindN", 50], md100: ["mindN", 100], wt10: ["weighN", 10], wt3: [(c) => Math.max(0, Math.round(c.wDrop * 10) / 10), 3], wt6: [(c) => Math.max(0, Math.round(c.wDrop * 10) / 10), 6],
     zz7: ["sleep7", 7], zz30: ["sleep7", 30], gl1: ["goalsDone", 1], gl10: ["goalsDone", 10], gl50: ["goalsDone", 50], gw1: ["whiteN", 1], gw10: ["whiteN", 10] };
-  const progOf = (a, c) => { const p = PROG[a.id]; if (!p) return null; const v = typeof p[0] === "function" ? p[0](c) : c[p[0]]; return [Math.min(+v || 0, p[1]), p[1]]; };
+  const progOf = (a, c) => { if (a.path) { if (a.shut) return null; const n = a.need, v = a.val(c); return [Math.min(+v || 0, n), n]; }
+    const p = PROG[a.id]; if (!p) return null; const v = typeof p[0] === "function" ? p[0](c) : c[p[0]]; return [Math.min(+v || 0, p[1]), p[1]]; };
   const TIERN = { bronze: "бронзова", silver: "срібна", gold: "золота", legend: "легендарна", sing: "сингулярна", myth: "міфічна" };
-  const achFace = (a, big) => { const GD = window.ORDO_GOLD, img = GD && GD.achArt ? GD.achArt(a.id) : null;
+  const PTH = (t) => `<svg class="pth" role="img" aria-label="${t || "основний шлях"}"><use href="#i-path"/></svg>`;          // мініатюрний знак основного шляху: медалі й місії (31.12.2026)
+  const achFace = (a, big) => (a.path ? `<i class="dy-a__w">${achFace0(a, big)}${PTH()}</i>` : achFace0(a, big));
+  const achFace0 = (a, big) => { const GD = window.ORDO_GOLD, img = GD && GD.achArt && !a.shut ? GD.achArt(a.art || a.id) : null;
     return img ? `<i class="dy-a__m has-art${big ? " dy-a__m--big" : ""}"><img src="${img}" alt=""></i>`
       : `<i class="dy-a__m${big ? " dy-a__m--big" : ""}"><svg><use href="#medal"/></svg>${a.ic ? `<svg class="dy-a__ic"><use href="#i-${a.ic}"/></svg>` : ""}</i>`; };
   /* звання артом (rank:i), інакше — гравюра кодом */
@@ -1247,7 +1251,80 @@
     { id: "brmclean", g: "fr", ic: "dice", tier: "silver", n: "Стоп — значить стоп", h: "20 ігрових днів поспіль без порушень BRM і стоп-лосу", ok: (c) => c.frClean >= 20, xp: 200 },
     { id: "brmdown", g: "fr", ic: "dice", tier: "silver", n: "Крок назад — не поразка", h: "Даунгрейд ліміту за правилом", ok: (c) => c.frDown >= 1, xp: 150 }
   );
-  const ACH_G = [["x", "Експедиція «Сталої»"], ["d", "Справи"], ["q", "Місії"], ["v", "Протоколи"], ["b", "Доповідь, тіло, звання"], ["w", "Слова офіцерів"], ["m", "Раціон"], ["s", "Ранки й ночі"], ["r", "Читання"], ["f", "Кроки"], ["a", "Спортвідсік"], ["l", "Бібліотека"], ["p", "Покер"], ["e", "Екран і розум"], ["h", "Тіло й сон"], ["o", "Цілі й трюм"], ["fr", "Фінансова свобода"]];
+  /* ================================================== ОСНОВНИЙ ШЛЯХ 2027 ===
+     31.12.2026 (Андрій: «нагенеруй ще ачівок, квестів саме на основний шлях з 01.01.27 до кінця… познач мініатюрним значком… 1й етап завтра, інші відкриються пізніше»).
+     Тексти, норми й місії — у зашифрованому вмісті (content/path.js → ORDO_DATA.PATH), тут лише лічба й показ. Медаль шляху — звичайна медаль у ACHS (g: "path"):
+     n і h — геттери, тож етап, що ще не почався, і нездобута секретна медаль ніде (список, картка, банер) не показують назви. Етапи — за маршрутом story.js, разом зі зсувами */
+  const PATH0 = () => D().PATH || null;
+  const stPeriods = () => { try { const St = window.ORDO_STORY && window.ORDO_STORY.story ? window.ORDO_STORY.story() : null; return St ? St.periods : (D().STORY || {}).periods || []; } catch (e) { return []; } };
+  const stNow = () => { const L = stPeriods(), t0 = today(); let n = 0; L.forEach((p, i) => { if (i && t0 >= p.from) n = i; }); return n; };              // 0 — ще на Землі, 1–4 — етап
+  const ROM = ["", "I", "II", "III", "IV"];
+  function pathStats() {
+    const P = PATH0(), memo = {}, t0 = today(); if (!P || t0 < P.from) return () => 0;
+    const M = (key, f) => (key in memo ? memo[key] : (memo[key] = f()));
+    const HDx = (HL && HL.days) || {}, end = P.to < t0 ? P.to : t0, T0 = () => M("td", () => trainDays(P.from, end)), inR = (a, b) => (k) => k >= a && k <= b;
+    const each = (a, b, f) => { let n = 0; for (let k = a; k <= (b < t0 ? b : t0); k = add(k, 1)) if (f(k)) n++; return n; };
+    const mons = (a, b) => { const o = []; let m = a.slice(0, 7); const z = (b < t0 ? b : t0).slice(0, 7); while (m <= z && o.length < 24) { o.push(m); m = add(`${m}-28`, 5).slice(0, 7); } return o; };
+    const okMind = (k) => mindDay(HDx[k]), okDuo = (k) => appMin(k, "duolingo") >= 10, okFood = (k) => { const J = S.journal[k]; return !!(J && J.sent && J.meal === "g"); };
+    /* ворота етапу i (1–4): пройдено, коли умову виконано й настав останній день; full — усі місії набору; gate.retry — етап затягнувся */
+    const gate = (i) => M("g" + i, () => { const p = stPeriods()[i], Y = window.ORDO_STORY; if (!p || t0 < p.from || !Y) return {}; const g = Y.gateOf(p); return g && !g.pending && t0 >= g.to ? { ok: g.passed, full: g.done === g.items.length, clean: g.passed && !g.retry } : {}; });
+    const four = (f) => [1, 2, 3, 4].filter((i) => gate(i)[f]).length;
+    const F = { gym: (a, b) => T0().gym.filter(inR(a, b)).length, st10: (a, b) => each(a, b, (k) => (HDx[k] || {}).steps >= 10000),
+      steps: (a, b) => mons(a, b).reduce((x, m) => x + ((periodSteps(m) || {}).steps || 0), 0), hands: (a, b) => mons(a, b).reduce((x, m) => x + ((periodHands(m) || {}).hands || 0), 0),
+      mind: (a, b) => spanDays("mind", a, b).n, duo: (a, b) => spanDays("duo", a, b).n, food: (a, b) => spanDays("food", a, b).n, clean: (a, b) => spanDays("clean", a, b).n,
+      mindRun: (a, b) => spanDays("mind", a, b).best, cleanRun: (a, b) => spanDays("clean", a, b).best, vowRun: (a, b, o) => spanDays("vow", a, b, o.vow).best,
+      journal: (a, b) => journalCount(a, b), pages: (a, b) => periodPages(a, b),
+      quests: (a, b) => Q.list.filter((q) => q.path && q.st === "done" && q.end >= a && q.end <= b).length,
+      weeks: (a, b) => { let n = 0, w = a; while (wd(w) !== 1) w = add(w, 1); const g = new Set(T0().gym); for (; add(w, 6) <= b && w <= t0; w = add(w, 7)) { const L = [0, 1, 2, 3, 4, 5, 6].map((i) => add(w, i)); if (L.filter((k) => g.has(k)).length >= 3 && L.filter(okMind).length >= 4 && L.filter(okDuo).length >= 4) n++; } return n; },
+      game: (a, b, o) => { const L = window.ORDO_ARM && window.ORDO_ARM.libGames ? window.ORDO_ARM.libGames() : [], re = new RegExp(o.re, "i"); return L.some((x) => x.st === "done" && re.test(x.t || "") && (x.d || "") >= a && x.d <= b) ? 1 : 0; },
+      gate: (a, b, o) => (gate(o.stage).ok ? 1 : 0), gate5: (a, b, o) => (gate(o.stage).full ? 1 : 0), gates: () => four("ok"), gatesOn: () => four("clean"),
+      year0: (a, b) => { const I = faithIdx(); let n = 0; for (let k = a; k <= b && k < t0 && faithful(I, k); k = add(k, 1)) n++; return n; },
+      allday: (a, b) => { const I = faithIdx(), g = new Set(T0().gym); return each(a, b, (k) => k < t0 && g.has(k) && (HDx[k] || {}).steps >= 10000 && okMind(k) && okDuo(k) && okFood(k) && faithful(I, k)); },
+      stops: () => new Set(stPeriods().slice(1).flatMap((p) => p.stops.map((s) => s.d)).filter((d) => d <= t0 && (S.journal[d] || {}).sent)).size,
+      growth: (a, b) => { let run = 0, best = 0, was = null; mons(a, b).filter((m) => m < t0.slice(0, 7)).forEach((m) => { const v = (periodSteps(m) || {}).avg || 0; run = v && was != null && v > was ? run + 1 : v ? 1 : 0; was = v || null; best = Math.max(best, run); }); return best; } };
+    return (o, a, b) => M([o.k, a, b, o.vow, o.stage, o.re].join("|"), () => { try { return F[o.k] ? F[o.k](a, b, o) : 0; } catch (e) { return 0; } });
+  }
+  function pathBuild() {
+    const P = PATH0(); if (!P || ACHS.some((a) => a.path)) return;
+    const STG = (i) => stPeriods()[i] || {}, STG0 = (i) => ((D().STORY || {}).periods || [])[i] || {}, RARS = { legend: 1, myth: 1, sing: 1 };
+    const mk = (o) => {
+      const a = { id: o.id, g: "path", path: 1, ic: o.ic || "medal", tier: o.tier, xp: o.xp, art: "path-" + o.art, stage: o.stage || 0, line: o.line || "", secret: !!o.secret, rar: RARS[o.tier] ? o.tier : undefined };
+      const range = () => (o.stage ? [STG(o.stage).from, STG(o.stage).to] : [P.from, P.to]);
+      /* етап, скорочений запізненням, — менша норма (крім серій і воріт); довший — та сама */
+      const need = () => { if (!o.stage || /Run$|^gate/.test(o.k)) return o.n; const [x, y] = range(), z = STG0(o.stage), full = diff(z.from, z.to) + 1, d = diff(x, y) + 1; if (!(d < full)) return o.n; const st = o.step || 1; return Math.max(st, Math.round(o.n * d / full / st) * st); };
+      const text = (s) => String(s).replace(/\{n:([^}]+)\}/g, (_, w) => R.pl(need(), w.split("|"))).replace(/\{n\}/g, fmtN(need())).replace(/\{to\}/g, o.stage ? human(STG(o.stage).to) : "");
+      /* lock — етап ще не почався (етап I видно й напередодні); shut — назву показувати не можна */
+      Object.defineProperties(a, { lock: { get: () => o.stage > 1 && stNow() < o.stage }, shut: { get: () => !ACH[a.id] && (a.lock || a.secret) }, need: { get: need },
+        n: { get: () => (!a.shut ? o.t : a.lock ? `Етап ${ROM[o.stage]}` : "Секретна медаль") }, h: { get: () => (!a.shut ? text(o.h) : a.lock ? `Відкриється ${human(STG(o.stage).from)}` : "Назву й умову побачиш, коли здобудеш") } });
+      a.val = (c) => { const [x, y] = range(); return c.path && x && !a.lock ? c.path(o, x, y) : 0; };
+      a.ok = (c) => a.val(c) >= need();
+      return a;
+    };
+    const L = [];
+    P.stages.forEach((s, i) => { const n = i + 1, w = `ps${n}`;
+      L.push(mk({ id: w + "gate", stage: n, k: "gate", n: 1, art: s.art, tier: s.tier, xp: s.xp, t: s.t, h: s.h, ic: "medal" }), mk({ id: w + "all", stage: n, k: "gate5", n: 1, art: "st-all", tier: "legend", xp: 600, t: s.t5, h: `Виконати всі сюжетні місії етапу ${ROM[n]}, а не лише потрібні для переходу`, ic: "scroll" }));
+      s.m.forEach((m) => L.push(mk(Object.assign({}, m, { id: w + m.id, stage: n, art: m.id, ic: (P.lines.find((x) => x.id === m.id) || {}).ic })))); });
+    P.lines.forEach((l) => l.r.forEach(([n, tier, t, xp, more], i) => L.push(mk({ id: `pl${l.id}${i + 1}`, line: l.id, k: l.k, vow: l.vow, re: l.re, n, tier, t, xp, ic: l.ic, art: l.id, h: l.h + (more ? `: ${more}` : "") }))));
+    P.fin.forEach((x) => L.push(mk(Object.assign({}, x, { id: "pf" + x.id, line: "fin" }))));
+    P.secret.forEach((x) => L.push(mk(Object.assign({}, x, { id: "p" + x.id, line: "secret", secret: 1 }))));
+    ACHS.unshift(...L);
+  }
+  /* блок «Основний шлях» на екрані медалей: поточний етап — цілком, минулі — згорнуто, майбутні — лише дата; вся подорож — найближчий щабель кожної лінії, решта за тапом */
+  function pathHTML(medal) {
+    const L = ACHS.filter((a) => a.path); if (!L.length) return "";
+    const n = L.filter((a) => ACH[a.id]).length, now = Math.max(1, stNow()), P = PATH0(), got = (l) => l.filter((a) => ACH[a.id]).length;
+    const grid = (l) => `<div class="dy-ach">${l.map((a) => medal(a)).join("")}</div>`;
+    let h = `<section class="md-sec md-path"><div class="st-h">${PTH()}${esc(P.name)} <em class="md-c">${n}/${L.length}</em></div><span class="md-bar"><i style="width:${Math.round(100 * n / L.length)}%"></i></span>`;
+    [1, 2, 3, 4].forEach((i) => { const p = stPeriods()[i], l = L.filter((a) => a.stage === i); if (!p || !l.length) return;
+      if (i > now) { h += `<div class="md-lock"><svg><use href="#i-lock"/></svg><b>Етап ${ROM[i]}</b><span>${l.length} медалей · відкриється ${human(p.from)}</span></div>`; return; }
+      const open = i === now || mdOpen["ps" + i];
+      h += `<div class="md-stage"><b>${esc(p.t)}</b><span>${got(l)}/${l.length} · ${p.from > today() ? `рахуємо з ${human(p.from)}` : p.to < today() ? "позаду" : `до ${human(p.to)}`}</span>${i < now ? `<button type="button" class="md-more" data-mdg="ps${i}">${open ? "згорнути" : "показати ›"}</button>` : ""}</div>${open ? grid(l) : ""}`; });
+    const Y = L.filter((a) => !a.stage), all = !!mdOpen.path, first = new Set(); Y.forEach((a) => { if (!ACH[a.id] && a.line !== "fin" && a.line !== "secret" && ![...first].some((x) => x.line === a.line)) first.add(a); });
+    const list = Y.filter((a) => all || ACH[a.id] || first.has(a) || a.line === "fin" || a.line === "secret"), rest = Y.length - list.length;
+    h += `<div class="md-stage"><b>Уся подорож</b><span>${got(Y)}/${Y.length} · ${human(P.from)} — ${human(P.to)}</span>${rest || all ? `<button type="button" class="md-more" data-mdg="path">${all ? "лише найближчі" : `ще ${rest} ›`}</button>` : ""}</div>${grid(list)}`;
+    return h + `</section>`;
+  }
+  const ACH_G = [["path", "Основний шлях"], ["x", "Експедиція «Сталої»"], ["d", "Справи"], ["q", "Місії"], ["v", "Протоколи"], ["b", "Доповідь, тіло, звання"], ["w", "Слова офіцерів"], ["m", "Раціон"], ["s", "Ранки й ночі"], ["r", "Читання"], ["f", "Кроки"], ["a", "Спортвідсік"], ["l", "Бібліотека"], ["p", "Покер"], ["e", "Екран і розум"], ["h", "Тіло й сон"], ["o", "Цілі й трюм"], ["fr", "Фінансова свобода"]];
   const achG = (a) => a.g || (/^(first|t\d|pd|early|ch)/.test(a.id) ? "d" : /^q/.test(a.id) ? "q" : /^(f\d|rise|fmon)/.test(a.id) ? "v" : "b");
   /* 26.10 — день тестів: досвід і кредити тестових сцен та медалі «Слів офіцерів», здобуті на них, не рахуються (і при злитті — boot.js) */
   const TEST_DAY = "2026-10-26", isTestMo = (id) => /^(t\d?-|test-)/.test(id || "");
@@ -1393,7 +1470,20 @@
 
   /* ============================================================ КВЕСТИ ===== */
   const RAR = { rare: { n: "Рідкісний", xp: 150 }, legend: { n: "Легендарний", xp: 400 }, myth: { n: "Міфічний", xp: 1200 }, sing: { n: "Сингулярний", xp: 3000 } };
-  const pool = () => (D().QUESTS || []).concat(LS.get("ordo.k.drop", {}).quests || []);
+  const pool = () => (D().QUESTS || []).concat((PATH0() || {}).quests || [], LS.get("ordo.k.drop", {}).quests || []);
+  /* місії основного шляху (31.12.2026): p.path — номер етапу (1–4) або true (писар: будь-який етап). Випадають лише на своєму етапі, кожна раз, не більше однієї водночас
+     і не частіше ніж раз на PATH_GAP днів — замість звичайної місії того самого жеребу, не понад стелю */
+  const PATH_GAP = 5, PATH_MAX = 8;
+  const pathDue = (gap) => !!PATH0() && today() >= PATH0().from && stNow() > 0 && !Q.list.some((q) => q.path && (q.st === "active" || q.st === "offer")) && (!Q.clock.path || diff(Q.clock.path, today()) >= gap);
+  const pathFits = (p) => p.path === true ? stNow() > 0 : p.path === stNow();
+  /* мета за його звичним рівнем: медіана кроків на день чи роздачі на день за 28 діб × x × днів, у межах min…max */
+  function adapted(p) {
+    const A = p.adapt; if (!A) return p;
+    const t0 = today(), d28 = Array.from({ length: 28 }, (_, i) => add(t0, -i - 1)), med = (a) => { const b = a.filter((x) => x > 0).sort((x, y) => x - y); return b.length ? b[Math.floor(b.length / 2)] : 0; };
+    const base = A.k === "hands" ? d28.reduce((a, k) => a + ((pDay(k) || {}).hands || 0), 0) / 28 : med(d28.map((k) => (hDay(k) || {}).steps || 0)), st = A.k === "hands" ? 250 : 500;
+    const n = Math.round(Math.min(A.max, Math.max(A.min, base * A.x * (p.days || 1))) / st) * st, o = Object.assign({}, p, { target: n });
+    ["t", "desc", "offer", "accept", "done"].forEach((k) => { if (o[k]) o[k] = String(o[k]).replace(/\{n\}/g, fmtN(n)); }); return o;
+  }
   function untilFor(scope, from, days) {
     if (days) return add(from, days - 1);
     if (scope === "week") return add(from, 6);
@@ -1595,7 +1685,7 @@
             type: "count", target: tg, unit: q.unit || "", xp: ECON.quest[rar][0], cats: null, limitPct: 0, limit: 0, vow: q.vow || null, app: q.app || null, appMax: q.appMax != null ? q.appMax : null, sessMax: q.sessMax || null, stopBB: q.stopBB || null, bn: q.bn || null, pledge: q.pledge || null, skip0: q.skip0 || 0, weight: null,
             offer: roll("ro" + q.id) < 0.5 ? "Не встиг — буває навіть із найкращими. Даю ще два дні й трохи нижчу планку. Зроблене не пропало." : "Пілоте, ти пройшов більше половини шляху. Не глуши двигуни на пів дорозі: два дні — і доведи.",
             accept: "Добре. Цього разу — до кінця.", decline: "Як знаєш. Не кожен виток треба дотискати.", done: "Доведено. Друга спроба — теж перемога.",
-            st: "offer", offerOn: t0, cur: q.cur || 0, retry: 1, from0: q.from });
+            st: "offer", offerOn: t0, cur: q.cur || 0, retry: 1, from0: q.from, path: q.path || null });
         }
       }
       if (q.st === "offer" && q.offerOn && diff(q.offerOn, t0) >= 1) { q.st = "lapsed"; q.at = Date.now(); }          // пропозиція живе один день: не відповів — уранці її вже нема
@@ -1612,26 +1702,28 @@
   const GEAR = (type) => (window.ORDO_GOLD && window.ORDO_GOLD.gear ? window.ORDO_GOLD.gear(type) : 0);
   function draw(rar, tag, only) {
     if (!only && rar !== "myth" && GEAR("questUp") > 0 && Q.clock.up !== wkKey(today())) { Q.clock.up = wkKey(today()); rar = rar === "legend" ? "myth" : "legend"; }     // обладнання: раз на тиждень — квест на рідкість вищий
-    const seen = new Set(Q.list.filter((q) => q.st !== "void" || q.reset).map((q) => q.pid)), can = (p) => (only ? p.id === only : !p.offerOn) && (p.type !== "budget" || (T() && T().ready() && (!p.limitPct || T().avgWeek(p.cats)))) && (!p.pledge || p.pledge === "all" || (() => { const x = ((LS.get("ordo.pledge", null) || {}).list || {})[p.pledge]; return !!(x && !x.broken); })()) && (!p.app || appTracked(p.app));
+    const seen = new Set(Q.list.filter((q) => q.st !== "void" || q.reset).map((q) => q.pid)), can = (p) => (only ? p.id === only : !p.offerOn && (!p.path || (!tag && pathFits(p) && !seen.has(p.id) && pathDue(PATH_GAP)))) && (p.type !== "budget" || (T() && T().ready() && (!p.limitPct || T().avgWeek(p.cats)))) && (!p.pledge || p.pledge === "all" || (() => { const x = ((LS.get("ordo.pledge", null) || {}).list || {})[p.pledge]; return !!(x && !x.broken); })()) && (!p.app || appTracked(p.app));
     let c = pool().filter((p) => (only || p.rar === rar) && can(p) && !seen.has(p.id) && (!tag || (p.tags || []).includes(tag)));
     const free = (p) => p.rar === rar && can(p) && !Q.list.some((q) => q.pid === p.id && (q.st === "active" || q.st === "offer"));
     if (!c.length && tag) c = pool().filter((p) => free(p) && (p.tags || []).includes(tag));      // тематичні можна повторювати
     if (!c.length) c = pool().filter(free);
+    if (!only && c.some((p) => p.path)) c = c.filter((p) => p.path);                  // настала черга місії шляху — вона, а не звичайна
     if (!c.length) return null;
     const p = c[Math.floor(roll(today() + rar + Q.list.length) * c.length)];
+    if (p.path) Q.clock.path = today();
     return qFrom(p);
   }
   /* квест із пулу чи з писаря → доручення в пропозиції. flash: "21:00" — блискавичний (лише сьогодні, до години);
      next — ланцюжок: наступний крок сюжету, що приходить одразу після виконання */
   function qFrom(p, pid) {
-    const rar = p.rar;
+    p = adapted(p); const rar = p.rar;
     let qid = "q" + hashStr((pid || p.id) + "|" + today()).toString(36); for (let n = 2; Q.list.some((x) => x.id === qid); n++) qid = "q" + hashStr((pid || p.id) + "|" + today()).toString(36) + "-" + n;
     return { id: qid, pid: pid || p.id, rar, giver: p.giver || "supreme", t: p.t, desc: p.desc || "", scope: p.scope || "day", days: p.days || 0,
       type: p.type === "count" || p.type === "budget" ? p.type : "do", target: p.target || null, unit: p.unit || "", xp: ECON.quest[rar] ? ECON.quest[rar][0] : p.xp || 0,
       lift: p.lift && p.lift.ex ? { ex: p.lift.ex, w: +p.lift.w || 0, r: +p.lift.r || 0 } : null, cats: p.cats || null, limitPct: p.limitPct || 0, limit: p.limit || 0, vow: p.vow || null, app: p.app || null, appMax: p.appMax != null ? p.appMax : null, sessMax: +p.sessMax || null, stopBB: +p.stopBB || null, pledge: p.pledge || null, bn: ["buy", "in", "hold"].includes(p.bn) ? p.bn : null, weight: p.weight || null,
       offer: p.offer || "", accept: p.accept || "", decline: p.decline || "", done: p.done || "",
       ap: p.ap && typeof p.ap === "object" ? p.ap : null, doneN: Array.isArray(p.doneN) ? p.doneN : null, setF: p.set || null,     // 3.12: схвалення й прапорець за виконання, продовження сцени (вибір)
-      chest: !!p.chest, hold: !!p.hold, flash: /^\d\d:\d\d$/.test(p.flash || "") ? p.flash : null, next: p.next && p.next.t ? p.next : null, step: p.step || 1,
+      chest: !!p.chest, hold: !!p.hold, flash: /^\d\d:\d\d$/.test(p.flash || "") ? p.flash : null, next: p.next && p.next.t ? p.next : null, step: p.step || 1, path: p.path ? (p.path === true ? stNow() || 1 : p.path) : null,
       st: "offer", offerOn: today(), cur: 0 };
   }
   /* розклад: рідкісні ~2–3 на тиждень, легендарні ~раз на 10 днів, міфічні ~раз на місяць; плюс тригери */
@@ -1722,7 +1814,7 @@
         type: "count", target: tg, unit: q.unit || "", xp: ECON.quest[rar][0], cats: null, limitPct: 0, limit: 0, vow: q.vow || null, app: q.app || null, appMax: q.appMax != null ? q.appMax : null, sessMax: q.sessMax || null, stopBB: q.stopBB || null, bn: q.bn || null, pledge: q.pledge || null, skip0: q.skip0 || 0, weight: null,
         offer: "Бачу, пілоте, цей шлях зараз задовгий. Не кидай — візьми коротший: менша мета, той самий строк. Зроблене не пропаде.",
         accept: "Мудро. Краще дійти до ближчої вершини, ніж зірватися з далекої.", decline: "Добре. Тоді йди до повної мети — я вірю.", done: "Дійшов. Не так далеко, як планував, — але дійшов.",
-        st: "offer", offerOn: t0, cur: q.cur || 0, replaces: q.id, from0: q.from, until0: q.until });
+        st: "offer", offerOn: t0, cur: q.cur || 0, replaces: q.id, from0: q.from, until0: q.until, path: q.path || null });
       saveQ(); return;
     }
     /* «Надолужити»: учора справа-лічильник недотягнула (менше 70% норми) — зрідка (1 з 3, не частіше ніж раз на 4 дні) на сьогодні
@@ -1754,6 +1846,8 @@
     const ODDS = { myth: [18, 0.045, 0.015], legend: [6, 0.18, 0.07], rare: [2, 0.5, 0.22] };     // [після скількох днів — повний шанс, повний, знижений]; v1.1: ~в 1,5 раза частіше
     const rolled = again ? [] : ["myth", "legend", "rare"].filter((r) => { const [d, hi, lo] = ODDS[r]; return roll(t0 + r[0]) < (since(r) >= d ? hi : lo); });
     (trig ? [[trig, tag]] : []).concat(rolled.map((r) => [r, null])).forEach(([r, tg], i) => { if (!(trig && !i && bought) && !room(r)) return; const q = draw(r, tg); if (q) { Q.list.push(q); Q.clock[r] = t0; } });
+    /* основний шлях: довго нічого не випадало — рідкісна місія шляху приходить сама (перша — щойно почався етап I), якщо є місце */
+    if (!again && !Q.list.some((q) => q.st === "offer") && pathDue(PATH_MAX) && room("rare") && pool().some((p) => p.path && p.rar === "rare" && !p.offerOn && pathFits(p) && !Q.list.some((q) => q.pid === p.id))) { const q = draw("rare"); if (q) { Q.list.push(q); Q.clock.rare = t0; } }
     /* Маневр: не частіше ніж раз на 10 днів, ~15 % на день після того; лише коли на рахунку є чим заставити (і є місце під стелею) */
     if (!again && room() && since("stake") >= 10 && roll(t0 + "stake") < 0.15) { const q = drawStake(); if (q) { Q.list.push(q); Q.clock.stake = t0; } }
     saveQ();
@@ -1766,7 +1860,7 @@
     if (!G || !G.balance || G.balance() < V || !room(rar)) return null;
     const perDay = (u) => /вірн|зал|тренуван|кардіо|сповід|доповід|ранк|дн/i.test(u || "");
     const win = (p) => p.days || ({ day: 1, week: 7, month: 30 })[p.scope] || 1;
-    const c = pool().filter((p) => p.rar === rar && p.type === "count" && +p.target > 0 && qAuto(p) && !p.offerOn && !p.flash && (!p.app || appTracked(p.app))
+    const c = pool().filter((p) => p.rar === rar && p.type === "count" && +p.target > 0 && qAuto(p) && !p.path && !p.offerOn && !p.flash && (!p.app || appTracked(p.app))
       && !Q.list.some((q) => (q.pid === p.id || q.pid === "stake:" + p.id) && (q.st === "active" || q.st === "offer"))
       && (!perDay(p.unit) || Math.ceil(p.target * STAKE_X) <= win(p)));
     if (!c.length) return null;
@@ -1799,7 +1893,7 @@
   function questCard(q) {
     const r = RAR[q.rar], due = offerDue(q);
     const lim = q.type === "budget" ? (q.limitPct && T() ? ` Ліміт — близько ${T().money(q.limitPct * (T().avgWeek(q.cats) || 0) * ((q.days || (q.scope === "week" ? 7 : q.scope === "month" ? 30 : 1))) / 7)}.` : q.limit ? ` Ліміт — ${T() ? T().money(q.limit) : q.limit}.` : " Жодної гривні.") + " Перевірить виписка банку." : "";
-    return `«${q.t}»${q.desc ? ` — ${q.desc}` : ""} ${r.n.slice(0, -2)}а місія, ${due}, +${fmtN(qGold(q))} ${CRED(qGold(q))} й ${fmtN(q.xp)} досвіду.${lim}`;
+    return `«${q.t}»${q.desc ? ` — ${q.desc}` : ""} ${r.n.slice(0, -2)}а місія${q.path ? " основного шляху" : ""}, ${due}, +${fmtN(qGold(q))} ${CRED(qGold(q))} й ${fmtN(q.xp)} досвіду.${lim}`;
   }
   async function offerScene(q) {
     const h = H(); if (!h) return false;
@@ -1807,7 +1901,7 @@
     if (!(await claimOk("offer:" + q.id))) return true;                           // цю пропозицію вже показує інший пристрій — відповідь прийде звідти
     q.shDev = MY_DEV; q.shAt = Date.now(); q.at = Date.now(); saveQ();              // «показую я» — їде на інший пристрій за секунду
     const L = (D().DAY || {}).quest || {};
-    h.stage(q.giver, { glow: glowOf(q.rar) });
+    h.stage(q.giver, { glow: glowOf(q.rar), path: !!q.path });
     const lines = (L.offer && L.offer[q.rar]) || [];
     const open = q.offer || pick(lines) || "Пілоте, маю для тебе доручення.";
     if ((await h.say(fill(open, { rar: RAR[q.rar].n.toLowerCase() }))) === "closed") return false;
@@ -1857,12 +1951,12 @@
     if (!(await claimOk("qdone:" + q.id))) { q.dShown = 1; saveQ(); return; }
     q.dShown = 1; saveQ();
     const L = (D().DAY || {}).quest || {};
-    h.stage(q.giver, { glow: glowOf(q.rar) });
+    h.stage(q.giver, { glow: glowOf(q.rar), path: !!q.path });
     await h.say(q.done || pick(L.done && L.done[q.rar]) || "Місію виконано. Корабель це пам'ятає.");
     if (window.ORDO_CREW && (q.ap || q.setF)) window.ORDO_CREW.apply({ t: "місія: " + (q.t || q.pid), ap: q.ap || null, set: q.setF || null });     // 3.12: виконана місія — схвалення того, хто просив
     if (q.doneN && q.doneN.length && h.isOpen()) { const pk = picker("q:" + q.pid, q.doneN); const ok = await h.runDialog({ n: q.doneN }, pk && pk.on); if (pk) pk.end(ok); }
     if (q.next && !q.chained) {                                     // ланцюжок: наступний крок сюжету — одразу
-      q.chained = 1; const nq = qFrom(Object.assign({ rar: q.rar, giver: q.giver, scope: "day" }, q.next), `${q.pid}>${(q.step || 1) + 1}`); nq.step = (q.step || 1) + 1;
+      q.chained = 1; const nq = qFrom(Object.assign({ rar: q.rar, giver: q.giver, scope: "day", path: q.path || null }, q.next), `${q.pid}>${(q.step || 1) + 1}`); nq.step = (q.step || 1) + 1;
       Q.list.push(nq); saveQ(); if (h.isOpen()) { await offerScene(nq); render(); return; }
     }
     if (h.isOpen()) h.close();
@@ -2078,9 +2172,9 @@
     const due = q.st === "fail" ? "не встиг — є «Друге дихання»" : q.st !== "active" ? "" : q.flash ? `⚡ до ${q.flash}` : left < 0 ? "строк минув — звіряю останні дані" : left === 0 ? "сьогодні останній день" : left === 1 ? "завтра останній день" : `до ${human(q.until)} включно`;
     const who = q.giver === "supreme" ? (D().KEEPERS || {}).supreme : q.giver === "seneschal" ? D().SENESCHAL : q.giver === "chronicler" ? D().CHRONICLER : (D().KEEPERS || {})[q.giver];
     const img = who && who.art ? `<img src="${esc(who.art)}" alt="">` : "";
-    return `<li class="dy-q dy-q--${q.rar} st-${q.st}" data-dq="${q.id}">
+    return `<li class="dy-q dy-q--${q.rar} st-${q.st}${q.path ? " dy-q--path" : ""}" data-dq="${q.id}">
       <div class="dy-q__fig">${img}</div>
-      <div class="dy-q__body"><span class="dy-q__kind">${r.n.slice(0, -2)}а місія${who ? ` · ${esc(who.name)}` : ""}</span><b class="dy-q__t">${esc(q.t)}</b>
+      <div class="dy-q__body"><span class="dy-q__kind">${q.path ? PTH("місія основного шляху") : ""}${r.n.slice(0, -2)}а місія${who ? ` · ${esc(who.name)}` : ""}</span><b class="dy-q__t">${esc(q.t)}</b>
         ${q.desc ? `<span class="dy-q__d">${esc(q.desc)}</span>` : ""}
         ${q.type === "budget" ? budgetLine(q) : ""}
         ${q.type === "count" && q.target ? `<div class="gl-bar"><i style="width:${Math.round(pr * 100)}%"></i></div><span class="dy-num">${fmtN(q.cur || 0)} <em>/ ${fmtN(q.target)} ${esc(uShow(q.unit))}${q.app && q.appMax == null && q.st === "active" && (q.cur || 0) < q.target ? ` · ще ${fmtN(q.target - (q.cur || 0))}` : ""}${(() => { const w = isSessQ(q) && sessTally(q).wait; if (!w) return ""; const d = new Date(w.at); return ` · сесія ${esc(w.s || "")} зарахується о ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; })()}</em></span>` : ""}
@@ -2779,13 +2873,13 @@
         <button class="btn btn--ghost" type="button" data-ds="close">Закрити</button>`;
     } else if (sh.mode === "ach") {                     // картка нагороди: за що, коли, скільки дала (або скільки лишилось)
       const a = ACHS.find((x) => x.id === sh.id) || ACHS[0], got = ACH[a.id], pr = got ? null : progOf(a, ctx()), gname = (ACH_G.find(([g]) => g === achG(a)) || [])[1] || "";
-      const gold = !got || got >= "2026-11-08" ? ECON.achGold(a.xp, got || null) : 0;
+      const gold = !got || got >= "2026-11-08" ? ECON.achGold(a.xp, got || null) : 0; if (window.ORDO_GOLD && window.ORDO_GOLD.wantAch && !a.shut) window.ORDO_GOLD.wantAch([a.art || a.id]);
       h += `<div class="ach-big tier-${got ? a.tier || "gold" : "ash"}${got ? " is-on" : ""}">${achFace(a, true)}</div>
-        <div class="gs-kicker ach-k rar-${{ legend: "legend", myth: "myth", sing: "sing" }[a.tier] || "common"}">${TIERN[a.tier] || "золота"} нагорода · ${esc(gname.toLowerCase())}</div>
+        <div class="gs-kicker ach-k rar-${(!a.shut && { legend: "legend", myth: "myth", sing: "sing" }[a.tier]) || "common"}">${a.shut ? "" : `${TIERN[a.tier] || "золота"} нагорода · `}${esc(gname.toLowerCase())}</div>
         <div class="sheet__title dy-sht">${esc(a.n)}</div><p class="dy-note dy-note--t">${esc(a.h)}</p>
         ${(() => { const w = window.ORDO_ARM && window.ORDO_ARM.achWhy ? window.ORDO_ARM.achWhy(a.id) : ""; return w ? `<p class="ach-src">${esc(w)}</p>` : ""; })()}
-        ${got ? `<p class="ach-when">здобуто ${human(got)}</p>` : pr ? `<div class="gl-bar ach-bar"><i style="width:${Math.round((pr[0] / pr[1]) * 100)}%"></i></div><p class="ach-when">${fmtN(pr[0])} з ${fmtN(pr[1])}</p>` : `<p class="ach-when">ще попереду</p>`}
-        <p class="ach-rew">${a.xp || gold ? `${got ? "Дала" : "Дасть"}${gold ? ` <b>+${fmtN(gold)}</b> ${CRED(gold)}` : ""}${a.xp ? `${gold ? " ·" : ""} <b>+${fmtN(a.xp)}</b> досвіду` : ""}` : "Почесна — без досвіду, на згадку"}</p>
+        ${got ? `<p class="ach-when">здобуто ${human(got)}</p>` : pr && pr[1] > 1 ? `<div class="gl-bar ach-bar"><i style="width:${Math.round((pr[0] / pr[1]) * 100)}%"></i></div><p class="ach-when">${fmtN(pr[0])} з ${fmtN(pr[1])}</p>` : `<p class="ach-when">${a.shut && !a.lock ? "десь на маршруті" : "ще попереду"}</p>`}
+        <p class="ach-rew">${a.shut ? "Нагорода — теж поки таємниця" : a.xp || gold ? `${got ? "Дала" : "Дасть"}${gold ? ` <b>+${fmtN(gold)}</b> ${CRED(gold)}` : ""}${a.xp ? `${gold ? " ·" : ""} <b>+${fmtN(a.xp)}</b> досвіду` : ""}` : "Почесна — без досвіду, на згадку"}</p>
         <button class="btn btn--ghost" type="button" data-ds="close">Закрити</button>`;
     } else if (sh.mode === "fix") {
       const t = S.tasks[sh.id], r = rec(sh.k, sh.id);
@@ -3243,7 +3337,7 @@
       ${(() => { const f = faith(); return `<div class="dy-g__qs dy-g__faith"><span><b>${f.total}</b>${R.pl(f.total, ["доба", "доби", "діб"])} на курсі</span><span><b>${f.d30}/${f.n30}</b>за 30 днів</span><span><b>${f.best}</b>найдовше поспіль</span></div>`; })()}
       ${medalsLink()}`;
     const done = Q.list.filter((q) => q.st === "done" && (q.from || q.offerOn || "9999") >= "2026-11-30").slice(-6).reverse();
-    if (done.length) h += `<div class="st-h st-h--sub">Хроніка місій</div><ul class="dy-qlog">${done.map((q) => `<li class="dy-q--${q.rar}"><b><i class="dy-qlog__ok">✓</i>${esc(q.t)}</b><span>${human(q.end)} · ${qRew(q)}</span></li>`).join("")}</ul>`;
+    if (done.length) h += `<div class="st-h st-h--sub">Хроніка місій</div><ul class="dy-qlog">${done.map((q) => `<li class="dy-q--${q.rar}"><b><i class="dy-qlog__ok">✓</i>${q.path ? PTH("місія основного шляху") : ""}${esc(q.t)}</b><span>${human(q.end)} · ${qRew(q)}</span></li>`).join("")}</ul>`;
     return h + `</section>`;
   }
 
@@ -3255,23 +3349,24 @@
   const achName = (a) => (achPast(a) ? FEATS_N[a.id] || a.n : a.n);
   const achNew = (a) => ACH[a.id] && !achPast(a) && ACH[a.id] >= add(today(), -1) && !(LS.get("ordo.k.achSeen", {}) || {})[a.id];
   function medalsLink() {
-    const got = achGot(); if (window.ORDO_GOLD && window.ORDO_GOLD.wantAch) window.ORDO_GOLD.wantAch(got.slice(0, 3).map((a) => a.id));
+    const got = achGot(); if (window.ORDO_GOLD && window.ORDO_GOLD.wantAch) window.ORDO_GOLD.wantAch(got.slice(0, 3).map((a) => a.art || a.id));
     return `<button type="button" class="md-open" data-medals><span class="md-open__f">${got.slice(0, 3).map((a) => `<span class="dy-a is-on tier-${a.tier || "gold"}">${achFace(a)}</span>`).join("")}</span>
       <span class="md-open__t"><b>Медалі <span class="md-n">${got.length}<i>/${ACHS.length}</i></span></b><em>${got.length ? `${achNew(got[0]) ? "нова" : "остання"}: ${esc(achName(got[0]))}` : "перша ще попереду"}</em></span><i class="md-open__go">›</i></button>`;
   }
   let mdOpen = {};                                                        // які групи розгорнуто повністю (до закриття застосунку)
   function medalsHTML() {
     const GD = window.ORDO_GOLD, lv = levelOf(totalXP()), c = ctx(), got = achGot();
-    if (GD && GD.wantAch) { GD.wantAch(ACHS.map((a) => a.id)); if (GD.want) GD.want(RANKS.map((r, i) => "rank:" + i)); }
+    if (GD && GD.wantAch) { GD.wantAch(ACHS.filter((a) => !a.shut).map((a) => a.art || a.id)); if (GD.want) GD.want(RANKS.map((r, i) => "rank:" + i)); }
     const medal = (a, big) => { const at = ACH[a.id], past = achPast(a), pr = at ? null : progOf(a, c), show = pr && pr[1] > 1 && pr[0] > 0;
-      return `<div class="dy-a${at ? " is-on" : ""}${achNew(a) ? " is-new" : ""}${past ? " is-past" : ""} tier-${at ? a.tier || "gold" : "ash"}" data-ach="${a.id}" role="button" tabindex="0">${achFace(a)}<b>${esc(achName(a))}</b><span>${at ? (big && past ? "сезон Ордену · " : "") + human(at) : esc(a.h)}</span>${show ? `<span class="dy-a__p"><i style="width:${Math.max(4, Math.round(100 * pr[0] / pr[1]))}%"></i></span>` : ""}</div>`; };
+      return `<div class="dy-a${at ? " is-on" : ""}${achNew(a) ? " is-new" : ""}${past ? " is-past" : ""}${a.path ? ` dy-a--path t-${a.tier}${a.shut ? " is-shut" : ""}` : ""} tier-${at ? a.tier || "gold" : "ash"}" data-ach="${a.id}" role="button" tabindex="0">${achFace(a)}<b>${esc(achName(a))}</b><span>${at ? (big && past ? "сезон Ордену · " : "") + human(at) : esc(a.h)}</span>${show ? `<span class="dy-a__p"><i style="width:${Math.max(4, Math.round(100 * pr[0] / pr[1]))}%"></i></span>` : ""}</div>`; };
     let h = "";
     if (got.length) h += `<section class="md-sec"><div class="st-h">Останні</div><div class="md-top">${got.slice(0, 3).map((a) => medal(a, 1)).join("")}</div></section>`;
     const near = ACHS.filter((a) => !ACH[a.id]).map((a) => ({ a, p: progOf(a, c) })).filter((x) => x.p && x.p[1] > 1 && x.p[0] > 0 && x.p[0] < x.p[1]).sort((x, y) => y.p[0] / y.p[1] - x.p[0] / x.p[1]).slice(0, 3);
     if (near.length) h += `<section class="md-sec"><div class="st-h">Найближчі</div><ul class="md-near">${near.map(({ a, p }) => `<li data-ach="${a.id}" role="button" tabindex="0"><span class="tier-ash dy-a">${achFace(a)}</span><span class="md-near__b"><b>${esc(a.n)}</b><em>${esc(a.h)}</em><span class="dy-a__p"><i style="width:${Math.round(100 * p[0] / p[1])}%"></i></span></span><span class="md-near__n">${fmtN(p[0])}<i>/${fmtN(p[1])}</i></span></li>`).join("")}</ul></section>`;
     const vows = (D().VOWS || []).map((v) => { const s = API().streak ? API().streak(v) : 0, t = [30, 90, 180, 365].filter((n) => s >= n); return t.length ? { v, n: t[t.length - 1] } : null; }).filter(Boolean);
     if (vows.length) h += `<section class="md-sec"><div class="st-h">Пломби протоколів <em class="md-c">${vows.length}</em></div><div class="dy-ach">${vows.map((m) => `<div class="dy-a is-on dy-a--vow"><svg><use href="#i-${m.v.icon}"/></svg><b>${esc(m.v.name)} · ${m.n}</b><span>пломба протоколу</span></div>`).join("")}</div></section>`;
-    h += ACH_G.map(([g, name]) => { const L = ACHS.filter((a) => achG(a) === g); if (!L.length) return "";
+    h += pathHTML(medal);
+    h += ACH_G.map(([g, name]) => { if (g === "path") return ""; const L = ACHS.filter((a) => achG(a) === g); if (!L.length) return "";
       const n = L.filter((a) => ACH[a.id]).length, on = L.filter((a) => ACH[a.id] && !achPast(a)), off = L.filter((a) => !ACH[a.id]), all = !!mdOpen[g];
       return `<section class="md-sec md-g"><div class="st-h">${esc(name)} <em class="md-c">${n}/${L.length}</em></div><span class="md-bar"><i style="width:${Math.round(100 * n / L.length)}%"></i></span>
         ${on.length || (all && off.length) ? `<div class="dy-ach">${on.concat(all ? off : []).map((a) => medal(a)).join("")}</div>` : ""}
@@ -3312,8 +3407,8 @@
     banBusy = true; S.ban[due[0].id] = 1; saveS();                               // позначаємо, щойно показали (а не після тапу) — інший пристрій дізнається одразу
     claimOk("ban:" + due[0].id).then((ok) => { if (!ok) { banBusy = false; setTimeout(medalCheck, 50); return; }
       /* 24.11: арт медалі — спершу просимо й чекаємо до ~4 с (банер без картинки виглядав порожнім); не встиг — підставимо, коли доїде */
-      const GD = window.ORDO_GOLD, a = due[0]; if (GD && GD.want && !(GD.achArt && GD.achArt(a.id))) GD.want(["ach:" + a.id]);
-      let n = 0; const go = () => { if (GD && GD.achArt && !GD.achArt(a.id) && n++ < 8) { setTimeout(go, 500); return; } if (taken() || held()) { setTimeout(go, 1200); return; } showBanner(a, due.length - 1, () => { banBusy = false; setTimeout(medalCheck, 350); }); }; go(); });
+      const GD = window.ORDO_GOLD, a = due[0]; if (GD && GD.want && !(GD.achArt && GD.achArt(a.art || a.id))) GD.want(["ach:" + (a.art || a.id)]);
+      let n = 0; const go = () => { if (GD && GD.achArt && !GD.achArt(a.art || a.id) && n++ < 8) { setTimeout(go, 500); return; } if (taken() || held()) { setTimeout(go, 1200); return; } showBanner(a, due.length - 1, () => { banBusy = false; setTimeout(medalCheck, 350); }); }; go(); });
   }
   function showBanner(a, more, done) {
     const gname = (ACH_G.find(([g]) => g === achG(a)) || [])[1] || "", gold = ACH[a.id] >= "2026-11-08" ? ECON.achGold(a.xp, ACH[a.id]) : 0;
@@ -3326,7 +3421,7 @@
       ${a.xp || gold ? `<p class="ach-ban__r">${gold ? `<b>+${fmtN(gold)}</b> ${CRED(gold)}` : ""}${a.xp ? `${gold ? " · " : ""}<b>+${fmtN(a.xp)}</b> досвіду` : ""}</p>` : `<p class="ach-ban__r">почесна — на згадку</p>`}
       <button class="btn btn--gold" type="button">${more > 0 ? `Далі · ще ${more}` : "Прийняти"}</button></div>`;
     document.body.appendChild(el); void el.offsetWidth; el.classList.add("on"); fx("date"); buzz("heavy");
-    const late = () => { const b = el.querySelector(".ach-big"); if (b && !b.querySelector("img") && window.ORDO_GOLD && window.ORDO_GOLD.achArt && window.ORDO_GOLD.achArt(a.id)) b.innerHTML = achFace(a, true); };
+    const late = () => { const b = el.querySelector(".ach-big"); if (b && !b.querySelector("img") && window.ORDO_GOLD && window.ORDO_GOLD.achArt && window.ORDO_GOLD.achArt(a.art || a.id)) b.innerHTML = achFace(a, true); };
     window.addEventListener("ordo-art", late);
     const t0 = performance.now();
     el.addEventListener("click", (e) => { if (performance.now() - t0 < 600 || (!e.target.closest("button") && e.target.closest(".ach-ban__card"))) return;
@@ -3445,7 +3540,7 @@
       hfix: days14.reduce((o, k) => { const f = (S.hFix || {})[k] || {}, ap = Object.assign({}, (S.appFix || {})[k] || {}, f.apps || {}), x = {};
         ["steps", "weight", "sleep", "up"].forEach((m) => { if (f[m] != null) x[m] = f[m]; }); if (Object.keys(ap).length) x.apps = ap; if (Object.keys(x).length) o[k] = x; return o; }, {}),
       perfectDays14: days14.filter((k) => perfect(k)).length,
-      quests: Q.list.slice(-25).map((q) => ({ pid: q.pid, rar: q.rar, giver: q.giver, t: q.t, st: q.st, from: q.from || q.offerOn, until: q.until, cur: q.cur, target: q.target })),
+      quests: Q.list.slice(-25).map((q) => ({ pid: q.pid, rar: q.rar, giver: q.giver, t: q.t, st: q.st, from: q.from || q.offerOn, until: q.until, cur: q.cur, target: q.target, path: q.path || undefined })),
       pledges: Object.values((LS.get("ordo.pledge", null) || {}).list || {}).filter((x) => x && x.t).map((x) => ({ id: x.id, t: x.t, tab: x.tab, d: x.d, from: x.from || x.d, vow: x.vow || null, broken: x.broken || null, hidden: !!x.hide,
         days: x.broken ? diff(x.from || x.d, x.broken) : diff(x.from || x.d, t0) + 1 })),     // присяги власника (з 24.11): для квестів «днів присяги» й слова на віхах
       achievements: Object.keys(ACH),
@@ -3531,7 +3626,7 @@
   function init() {
     setTimeout(medalCheck, 4000);                // здобута медаль, якої ще не бачив на цьому пристрої — банером
     if (started) return; started = true;
-    loadState();
+    loadState(); pathBuild();
     const box = $("dayBody"); if (box) { box.addEventListener("click", onBody); box.addEventListener("pointerup", onBodyTouch); }
     const sc = $("scrim"); if (sc) sc.addEventListener("click", () => { if (sh) closeSheet(); });
     const seed = (D().DAY || {}).seed;

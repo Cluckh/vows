@@ -298,7 +298,7 @@
       if (/(^|[^а-яіїєґ])ігор|(^|[^а-яіїєґ])ігри|пройти \d+ ігр/i.test(s)) return "games";
       if (/сторін/i.test(s)) return "pages";
     }
-    return /крок/i.test(s) ? "steps" : /роздач/i.test(s) ? "poker" : /медит|calm/i.test(s) ? "mind" : ty === "measure" && /ваг/i.test(s) ? "weight" : "";
+    return /крок/i.test(s) ? "steps" : /роздач/i.test(s) ? "poker" : /медит|calm/i.test(s) ? "mind" : ty === "measure" && /ваг/i.test(s) ? "weight" : ty === "measure" && /net\s*-?worth|нет\s*-?ворс|чист\S* капітал/i.test(s) ? "worth" : "";
   }
 
   root.ORDO_RULES = { p2, dt, add, diff, wd, dim, endOfMonth, wkKey, WD, MG, human, many, pl, ECON, RK, rarOf, effRar, XP_START_DAY, RANKS, need, levelOf,

@@ -39,10 +39,10 @@
   let loadedAt = 0;
   /* з 20.11.2026 виписка — у базі: монобанк сам повідомляє про кожну транзакцію (вебхук), підсумок приходить сюди наживо. Без входу в базу — файл на GitHub */
   const CLB = () => window.ORDO_CLOUD && window.ORDO_CLOUD.active() ? window.ORDO_CLOUD : null;
-  const take = (s) => { if (s && s.at && s.at !== (B && B.at)) { B = s; LS.set("ordo.k.bank", s); try { finSnap(); } catch (e) {} const A = API(); if (A.tab && A.tab() === "treasury" && A.renderTreasury) A.renderTreasury(); if (window.ORDO_DAY && window.ORDO_DAY.bankSync) window.ORDO_DAY.bankSync(); } };
+  const take = (s) => { if (s && s.at && s.at !== (B && B.at)) { B = s; LS.set("ordo.k.bank", s); try { finSnap(); } catch (e) {} const A = API(); if (A.tab && A.tab() === "treasury" && A.renderTreasury) A.renderTreasury(); else if (A.tab && A.tab() === "goals" && A.goalsSync) A.goalsSync(); if (window.ORDO_DAY && window.ORDO_DAY.bankSync) window.ORDO_DAY.bankSync(); } };
   /* Binance (з 11.12.2026): функція бази binance читає гаманці лише на читання раз на 20 хв → srv «binance», сюди — наживо */
   let BN = LS.get("ordo.k.binance", null);
-  const takeBn = (s) => { if (s && s.at && s.at !== (BN && BN.at)) { BN = s; LS.set("ordo.k.binance", s); const A = API(); if (A.tab && A.tab() === "treasury" && A.renderTreasury) A.renderTreasury(); } };
+  const takeBn = (s) => { if (s && s.at && s.at !== (BN && BN.at)) { BN = s; LS.set("ordo.k.binance", s); const A = API(); if (A.tab && A.tab() === "treasury" && A.renderTreasury) A.renderTreasury(); else if (A.tab && A.tab() === "goals" && A.goalsSync) A.goalsSync(); } };
   let bWatch = false;
   async function load(force) {
     const C = CLB();
@@ -298,6 +298,12 @@
     if (L.nw[d] === W0.total) return;
     L.nw[d] = W0.total; Object.keys(L.nw).sort().slice(0, -800).forEach((k) => delete L.nw[k]);
     LS.set("ordo.fin", L);
+  }
+  /* для цілі «чистий капітал»: цілі євро; період минув — останній знімок у ньому; банку чи курсу ще нема — null (ціль лишає попереднє число) */
+  function worthAt(end) {
+    if (end < today()) { const N = (LS.get("ordo.fin", {}) || {}).nw || {}, k = Object.keys(N).filter((x) => /^\d{4}-/.test(x) && x <= end).sort().pop(); return k ? Math.round(N[k] / 100) : null; }
+    if (!B || !B.at) return null;
+    const X = worth(); return X ? Math.round(X.total / 100) : null;
   }
   const GN = { ovdp: "облігації", mono: "монобанк", bn: "Binance", poker: "покер", cash: "готівка й Приват" };
   function nwHTML() {
@@ -774,5 +780,5 @@
     const h = H(); if (h && h.isOpen()) h.close();
   }
 
-  window.ORDO_TREASURY = { spentNow: () => { const M = B && B.months && B.months[today().slice(0, 7)]; return M ? M.spent : B && B.months ? 0 : null; }, refresh, load, cashIn, cashUndo, cashUah: () => { const c = cashOf().uah; return (c && +c.v) || 0; }, statsHTML, scenes, xfer, spentIn, avgWeek, savings, ready: () => !!(B && B.days), at: () => B && B.at ? B.at.slice(0, 10) : "", money, cats: () => (B && B.cats) || {}, accs: () => ((B && B.accs) || []).concat(BN && BN.at ? [{ label: "Binance", kind: "bn", cur: 980, bal: (BN.uah || 0) * 100, goal: null }] : []), bn: () => BN, bnFlows, freedom: () => { try { finSnap(); return freedom(); } catch (e) { return null; } }, frItems: () => { try { return frItems(); } catch (e) { return null; } }, roll: () => rollNow(), worth: () => { try { return worth(); } catch (e) { return null; } }, white: () => (B && B.white) || null };
+  window.ORDO_TREASURY = { spentNow: () => { const M = B && B.months && B.months[today().slice(0, 7)]; return M ? M.spent : B && B.months ? 0 : null; }, refresh, load, cashIn, cashUndo, cashUah: () => { const c = cashOf().uah; return (c && +c.v) || 0; }, statsHTML, scenes, xfer, spentIn, avgWeek, savings, ready: () => !!(B && B.days), at: () => B && B.at ? B.at.slice(0, 10) : "", money, cats: () => (B && B.cats) || {}, accs: () => ((B && B.accs) || []).concat(BN && BN.at ? [{ label: "Binance", kind: "bn", cur: 980, bal: (BN.uah || 0) * 100, goal: null }] : []), bn: () => BN, bnFlows, freedom: () => { try { finSnap(); return freedom(); } catch (e) { return null; } }, frItems: () => { try { return frItems(); } catch (e) { return null; } }, roll: () => rollNow(), worth: () => { try { return worth(); } catch (e) { return null; } }, worthAt: (end) => { try { return worthAt(end); } catch (e) { return null; } }, white: () => (B && B.white) || null };
 })();

@@ -1416,7 +1416,7 @@ window.ORDO_START = function () {
   /* звідки місячна чи річна ціль бере число: вручну, з привʼязаних денних цілей, зі «Здоровʼя» (кроки, медитації, вага) чи з HM3.
      Старі цілі без поля src — за назвою */
   const SRCG = { count: { "": "вручну", link: "денні цілі", steps: "кроки", poker: "роздачі", mind: "медитації", faith: "доби на курсі", allvows: "дні всіх протоколів", journal: "доповіді", pages: "сторінки", gym: "зали", cardio: "кардіо", books: "дочитані книжки", games: "пройдені ігри" },
-                 measure: { "": "вручну", steps: "кроки (середнє)", poker: "роздачі (середнє)", weight: "вага", jar: "скарбничка" } };
+                 measure: { "": "вручну", steps: "кроки (середнє)", poker: "роздачі (середнє)", weight: "вага", worth: "чистий капітал", jar: "скарбничка" } };
   const { goalSrc } = R;
   const periodOf = (key) => key.length === 4 ? [`${key}-01-01`, `${key}-12-31`] : [`${key}-01`, `${key}-${pad(daysIn(key))}`];
   /* число з джерела: лічильник — сума за період, мірило — середнє на день або вага */
@@ -1431,6 +1431,8 @@ window.ORDO_START = function () {
     if (src === "pages") return t === "count" && DY.periodPages ? DY.periodPages(a, b) : null;
     if (src === "gym" || src === "cardio" || src === "books" || src === "games") { const R = window.ORDO_ARM; return t === "count" && R && R.count ? R.count(src, a, b) : null; }
     if (src === "weight") return t === "measure" ? DY.weightOn(b < todayKey() ? b : todayKey(), it.wmode || "avg7") : null;
+    /* 31.12.2026, Андрій: «привʼяжи нетворс до значення загальної суми моїх грошей» — та сама сума, що «чистий капітал» угорі Трюму (€). Минулий період — останній знімок у ньому */
+    if (src === "worth") { const T = window.ORDO_TREASURY; return t === "measure" && T && T.worthAt ? T.worthAt(b) : null; }
     if (src === "jar") { const T = window.ORDO_TREASURY, acc = T && T.accs && T.accs().find((x) => x.label === it.jar); return t === "measure" && acc ? Math.round(acc.bal) / 100 : null; }
     const f = { steps: DY.periodSteps, poker: DY.periodHands, mind: DY.periodMind }[src], ps = f && f(key);
     return ps ? (t === "count" ? ps.steps : ps.avg) : null;
@@ -1614,6 +1616,7 @@ window.ORDO_START = function () {
       const lv = lastVal(it);
       if (!lv) return `<span class="gl-num">ціль ${OPS[it.op]} ${fmtN(it.target)} · значень ще немає</span>`;
       const st = msState(it), pill = st === "ok" ? "у нормі" : "поки ні";
+      if (goalSrc(it) === "worth" && it.op[0] === ">" && it.target > 0) return `${bar(Math.max(0, Math.min(1, lv.v / it.target)))}<span class="gl-num">${fmtN(lv.v)} € <em>/ ${fmtN(it.target)} €</em>${st === "ok" ? ` <span class="gl-status is-ok">${pill}</span>` : ` · ще ${fmtN(Math.max(1, Math.ceil(it.target - lv.v)))} €`}</span>${sparkSVG(it.hist, it.target, st)}`;
       return `<span class="gl-num gl-num--${st}">зараз <b class="gl-cur">${fmtN(lv.v)}</b> <em>· ціль ${OPS[it.op]} ${fmtN(it.target)}</em> <span class="gl-status is-${st}">${pill}</span></span>${sparkSVG(it.hist, it.target, st)}`;
     }
     if (t === "stages") {
@@ -1788,7 +1791,7 @@ window.ORDO_START = function () {
       if (src === "jar") { const T = window.ORDO_TREASURY, accs = T && T.accs ? T.accs() : [];
         h += `<div class="cmp__ops gs-src">${accs.map((x) => `<button type="button" data-gjar="${esc(x.label)}" class="${it.jar === x.label ? "is-on" : ""}">${esc(x.label)} · ${T.money(x.bal, x.cur)}</button>`).join("") || `<span class="cmp__hint">чекаю виписку банку</span>`}</div>`; }
       if (src === "weight") h += `<div class="cmp__ops gs-src">${[["avg7", "середня за 7 днів"], ["last", "останнє зважування"]].map(([v, n]) => `<button type="button" data-gwm="${v}" class="${(it.wmode || "avg7") === v ? "is-on" : ""}">${n}</button>`).join("")}</div>`;
-      if (src && src !== "link") h += `<p class="cmp__hint">${src === "jar" ? "Баланс рахунку чи банки з виписки підставляється сам (4 рази на день)." : src === "faith" ? "Дні без жодного зриву за період — рахуються самі, коли день минув." : src === "allvows" ? `Дні без жодного зриву в усіх протоколах${it.from ? " з " + fmtKey(it.from) : ""} — рахуються самі, коли день минув. Відмітки вікон — не зрив.` : src === "journal" ? "Дні, коли віддано доповідь, — рахуються самі." : src === "weight" ? "Вага зі «Здоровʼя» підставляється щодня; середня згладжує коливання води." : src === "poker" ? "Роздачі з HM3 підставляються самі." : src === "mind" ? "Медитації: з листопада — дні, коли у фокусі «Усвідомленість» сумарно набралось 10+ хв; до того — сесії, як було." : src === "pages" ? "Сторінки, прочитані за цей період, — сума приростів зі справи читання (сторінка, до якої дійшов). Не номер сторінки в книжці." : src === "gym" || src === "cardio" ? "Тренування зі Спортвідсіку рахуються самі." : src === "books" ? "Дочитані за період книжки з полиці рахуються самі." : src === "games" ? "Пройдені за період ігри з бібліотеки рахуються самі." : "Дані зі «Здоровʼя» підставляються самі."}</p>`;
+      if (src && src !== "link") h += `<p class="cmp__hint">${src === "worth" ? "Уся сума грошей у євро — той самий «чистий капітал», що вгорі Трюму: картки, банки, облігації, Binance, покерний банкрол і готівка. Підставляється сама; готівку й Приват онови в Трюмі." : src === "jar" ? "Баланс рахунку чи банки з виписки підставляється сам (4 рази на день)." : src === "faith" ? "Дні без жодного зриву за період — рахуються самі, коли день минув." : src === "allvows" ? `Дні без жодного зриву в усіх протоколах${it.from ? " з " + fmtKey(it.from) : ""} — рахуються самі, коли день минув. Відмітки вікон — не зрив.` : src === "journal" ? "Дні, коли віддано доповідь, — рахуються самі." : src === "weight" ? "Вага зі «Здоровʼя» підставляється щодня; середня згладжує коливання води." : src === "poker" ? "Роздачі з HM3 підставляються самі." : src === "mind" ? "Медитації: з листопада — дні, коли у фокусі «Усвідомленість» сумарно набралось 10+ хв; до того — сесії, як було." : src === "pages" ? "Сторінки, прочитані за цей період, — сума приростів зі справи читання (сторінка, до якої дійшов). Не номер сторінки в книжці." : src === "gym" || src === "cardio" ? "Тренування зі Спортвідсіку рахуються самі." : src === "books" ? "Дочитані за період книжки з полиці рахуються самі." : src === "games" ? "Пройдені за період ігри з бібліотеки рахуються самі." : "Дані зі «Здоровʼя» підставляються самі."}</p>`;
       /* 30.11.2026: сторінки — показати, де ти зараз у книжці і на якій сторінці ціль закриється */
       if (src === "pages" && t === "count" && DY && DY.bookNow) { const bn = DY.bookNow();
         if (bn) h += `<p class="cmp__hint gs-book">Зараз: «${esc(bn.t)}», с. ${fmtN(bn.page)}${bn.pages ? ` з ${fmtN(bn.pages)}` : ""}.${it.target > 0 ? ` Ціль закриється, коли дійдеш до с. ${fmtN(bn.page + Math.max(0, it.target - (it.cur || 0)))}.` : ""}</p>`; }

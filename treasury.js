@@ -682,7 +682,7 @@
   /* ПИТАННЯ ПРО ДЕПОЗИТ (27.12.2026; HM3 депозитів не бачить — старий баланс дав хибний зрив BRM). Правило Андрія: депозит понад місячний ліміт — зрив, гра за новим балансом — ні.
      1) зрив за ліміт (down / early), а баланс після того дня не звіряли — Хіро спершу питає; «депозит» чи «інший баланс» → форма «звірити», до неї ці порушення мовчать (W.roll);
      2) «звірити» дало на $5+ більше, ніж пораховано, — депозит чи кешбек (незакрите питання лишається в точці, q: 1, і повернеться з наступними сценами);
-     3) 31.12.2026: депозит — зрив, лише коли разом за місяць понад ліміт (depMax). Різниця більша за залишок ліміту — питаємо, бо в ній буває й кешбек.
+     3) 31.12.2026: депозит — зрив, лише коли разом за місяць понад ліміт (depMax). Різниця більша за залишок ліміту — питаємо, бо в ній буває й кешбек. Депозит у день програшу — теж зрив (T.loss).
      Вимкнути: прибрати блок rollAsk з DAY.bank.freedom (content/quests-v4.js) і зробити seal — усе як до 27.12 */
   const RA = () => (FR() || {}).rollAsk || null;
   const depBreach = (d) => { const A = API(); return A.breachAuto ? A.breachAuto("gambling", "deposit", d) : false; };
@@ -701,11 +701,17 @@
       if (j === "closed") return false;
       if (j === 0) dep = left; else bad = true;
     }
+    /* депозит не в день програшу (31.12.2026): сам день депозиту знає лише пілот, тож питаємо, коли день звірки чи попередній — у мінусі */
+    let lossDay = "";
+    if (c.dep && !bad && T.loss) {
+      const P = pkDays(), k = [day, add(day, -1)].find((y) => P[y] && +P[y].net < 0);
+      if (k) { const j = await h.choose(fill(T.loss.q, { d: fmtD(k), net: eur(-P[k].net) }), [T.loss.no, T.loss.yes]); if (j === "closed") return false; if (j === 1) { bad = true; lossDay = k; } }
+    }
     const L = LS.get("ordo.roll", []) || [], x = L.find((y) => y && y.k === "anchor" && y.ts === a.ts);
     if (x) { delete x.q; x.why = c.dep ? "депозит" : "кешбек"; if (c.dep) x.dep = dep; LS.set("ordo.roll", L); }
-    if (c.dep && bad) depBreach(day);
+    if (c.dep && bad) depBreach(lossDay || day);
     const A = API(); if (A.renderTreasury) A.renderTreasury();
-    return (await h.say(c.dep ? fill((bad ? T.bad : T.ok) || c.r, { used: eur(depUsed(day.slice(0, 7))), max: eur(max) }) : c.r)) !== "closed";
+    return (await h.say(c.dep ? fill((lossDay ? T.loss.bad : bad ? T.bad : T.ok) || c.r, { used: eur(depUsed(day.slice(0, 7))), max: eur(max) }) : c.r)) !== "closed";
   }
   /* жорсткі — без питання: зрив «Контролю ризику» тим днем (якщо того дня зриву ще нема), Хіро пояснює */
   async function frHardScene(x) {

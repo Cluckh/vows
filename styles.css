@@ -3065,3 +3065,17 @@ body[data-place="p4"] .scene i{background-image:url(art/s/bg-p4.webp)}
 .hall__path{display:flex!important;align-items:center;justify-content:center;margin-top:4px;color:#9fe0ff!important}
 .rel--lost{--rl:#dfe7f2;box-shadow:none;animation:none}
 .rel--lost::before{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1l2.2 8.8L23 12l-8.8 2.2L12 23l-2.2-8.8L1 12l8.8-2.2z'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 1l2.2 8.8L23 12l-8.8 2.2L12 23l-2.2-8.8L1 12l8.8-2.2z'/%3E%3C/svg%3E")}
+/* обладнання з перезарядкою (31.12.2026): готове — зелена рамка, використане — пунктир, приглушене, годинник у кутку */
+.rl-cell,.rl-slot{position:relative}
+.rl-cell.is-ready{border-color:#7fe3ae;outline:2px solid #7fe3ae;outline-offset:0;filter:drop-shadow(0 0 6px rgba(127,227,174,.45))}
+.rl-slot.is-on.is-ready{border:2px solid #7fe3ae;box-shadow:0 0 20px rgba(127,227,174,.28)}
+.rl-cell.is-cd,.rl-slot.is-on.is-cd{border:2px dashed #8fa3bd;box-shadow:none}
+.rl-cell.is-cd.is-eq{box-shadow:0 0 0 2px var(--rc) inset}
+.rl-cell.is-cd .rl-img,.rl-cell.is-cd .rl-gem,.rl-slot.is-cd .rl-img,.rl-slot.is-cd .rl-gem{opacity:.42;filter:grayscale(.7)}
+.rl-cell.is-cd::after{content:"";position:absolute;right:3px;bottom:3px;width:16px;height:16px;border-radius:50%;background:#0a1322 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23c3d3e8' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='5.6'/%3E%3Cpath d='M8 5v3l2 1.4'/%3E%3C/svg%3E") center/cover}
+@media (min-width:1100px){ .rl-slots--5 .rl-slot{grid-template-columns:minmax(0,1fr)} }
+.rl-cdt{display:block;font-style:normal;margin-top:2px;font-family:var(--f-ui);font-size:11.5px}
+.is-ready .rl-cdt,.rl-note.is-ready{color:#7fe3ae}.is-cd .rl-cdt,.rl-note.is-cd{color:#a9bbd3}
+.rl-key{display:flex;flex-wrap:wrap;gap:4px 16px;margin:2px 0 8px;font-family:var(--f-ui);font-size:12px;color:var(--ash)}
+.rl-key span::before{content:"";display:inline-block;width:11px;height:11px;margin-right:7px;border-radius:4px;vertical-align:-1px;border:2px solid #7fe3ae}
+.rl-key span.is-cd::before{border:2px dashed #8fa3bd}

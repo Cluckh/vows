@@ -206,9 +206,27 @@
   const SLOTS = () => D().SLOTS || [{ id: "helm", n: "Шолом" }, { id: "armor", n: "Скафандр" }, { id: "sword", n: "Гаджет" }, { id: "shield", n: "Модуль" }, { id: "trinket", n: "Талісман" }];
   const slotOf = (r) => (r && r.slot) || "trinket";
   const inSlot = (s) => equipped().find((r) => slotOf(r) === s) || null;
-  const hasCd = (r) => effects(r).some((b) => b.type === "reroll" || b.type === "extend");
-  /* на вдягненій реліквії перекидання / відстрочки — чи готова вона зараз (ліміт спільний для всіх вдягнених того ж типу) */
-  const cdText = (r) => { const b = effects(r).find((x) => x.type === "reroll" || x.type === "extend"); return !b ? "" : relicLeft(b.type) > 0 ? " · готова" : ` · знову ${b.type === "reroll" ? "з понеділка" : "з 1-го числа"}`; };
+  /* предмети з перезарядкою (31.12.2026, Андрій: «якось треба виділяти, щоб я міг одягати їх і юзати»): перекинути — раз на тиждень, відстрочка — раз на місяць,
+     місія на рідкість вища — раз на тиждень, сама. cdOf — чи спрацює предмет зараз; невдягнений рахуємо так, ніби його щойно вдягли (сусід по слоту знято).
+     Ліміт спільний для предметів з тією самою дією, тож використане спершу лягає на ті, що вдягнені раніше */
+  const CD = { reroll: "з понеділка", questUp: "з понеділка", extend: "з 1-го числа" };
+  const usedOf = (kind) => { if (kind === "questUp") return DAY() && DAY().upUsed && DAY().upUsed() ? Infinity : 0;
+    const per = kind === "reroll" ? weekKey(today()) : today().slice(0, 7); return Object.values(G.use).filter((u) => u.kind === kind && u.per === per && fresh(u)).length; };
+  function cdOf(r) {
+    const b = effects(r).find((x) => CD[x.type]); if (!b) return null;
+    const vOf = (x) => effects(x).filter((e) => e.type === b.type).reduce((a, e) => a + (e.v || 0), 0), worn = equipped();
+    const before = G.eq.includes(r.id) ? worn.slice(0, worn.findIndex((x) => x.id === r.id)) : worn.filter((x) => slotOf(x) !== slotOf(r));
+    const v = vOf(r), left = Math.max(0, Math.min(v, v + before.reduce((a, x) => a + vOf(x), 0) - usedOf(b.type)));
+    return { type: b.type, v, left, renew: CD[b.type], cls: left > 0 ? " is-ready" : " is-cd" };
+  }
+  const cdCls = (r) => (cdOf(r) || { cls: "" }).cls;
+  const cdText = (r) => { const c = cdOf(r); return !c ? "" : `<em class="rl-cdt">${c.left > 0 ? "готове" : `знову ${c.renew}`}</em>`; };
+  function cdNote(r, on) {                                      // рядок в аркуші предмета
+    const c = cdOf(r); if (!c) return "";
+    const per = c.type === "extend" ? "цього місяця" : "цього тижня";
+    if (c.left <= 0) return `<p class="dy-note rl-note is-cd">Уже використане ${per} — знову ${c.renew}.${on || c.type === "questUp" ? "" : " Ліміт спільний для предметів з такою дією."}</p>`;
+    return `<p class="dy-note rl-note is-ready">${!on ? `Готове: вдягни, щоб діяло${c.type === "questUp" ? "" : ` · ще ${c.left} з ${c.v} ${per}`}.` : c.type === "questUp" ? "Готове: спрацює само на наступній місії." : `Готове: ще ${c.left} з ${c.v} ${per}. Спершу витрачається воно, жетони — лише потім.`}</p>`;
+  }
   const bonusOf = (type, src) => equipped().reduce((a, r) => a + effects(r).filter((b) => b.type === type && (!src || b.src === "all" || b.src === src)).reduce((s, b) => s + (b.v || 0), 0), 0);
   function grant(id, src, cap) {
     if (!relic(id)) return null;
@@ -386,9 +404,7 @@
   /* ------------------------------------------------- жетони й бонуси квестів */
   const tokens = (kind) => Object.values(G.tk).filter((t) => t.kind === kind && fresh(t)).reduce((a, t) => a + t.d, 0);
   const relicLeft = (kind) => {                                 // скільки разів ще можна цього тижня (перекидання) чи місяця (відстрочка)
-    const per = kind === "reroll" ? weekKey(today()) : today().slice(0, 7), cap = bonusOf(kind);
-    const used = Object.values(G.use).filter((u) => u.kind === kind && u.per === per && fresh(u)).length;
-    return Math.max(0, cap - used);
+    return Math.max(0, bonusOf(kind) - usedOf(kind));
   };
   const can = (kind) => relicLeft(kind) > 0 || tokens(kind) > 0;
   /* звідки візьметься наступне перекидання / відстрочка — видно ще до натискання: реліквія (поки не вичерпано тижня / місяця), потім жетон */
@@ -575,9 +591,10 @@
     if (relics().length) {
       const own = relics().filter((r) => G.own[r.id]);
       h += `<section class="st-sec rl"><div class="st-h">Обладнання</div>
-        <div class="rl-slots rl-slots--5">${SLOTS().map((s) => { const r = inSlot(s.id); return r ? `<button type="button" class="rl-slot is-on rl--${r.rar}" data-rl="${r.id}"><em class="rl-sn">${esc(s.n)}</em>${face(r)}<b>${esc(r.n)}</b><span>${esc(fxText(r))}${cdText(r)}</span></button>` : `<div class="rl-slot"><em class="rl-sn">${esc(s.n)}</em><i>порожньо</i></div>`; }).join("")}</div>
+        <div class="rl-slots rl-slots--5">${SLOTS().map((s) => { const r = inSlot(s.id); return r ? `<button type="button" class="rl-slot is-on rl--${r.rar}${cdCls(r)}" data-rl="${r.id}"><em class="rl-sn">${esc(s.n)}</em>${face(r)}<b>${esc(r.n)}</b><span>${esc(fxText(r))}${cdText(r)}</span></button>` : `<div class="rl-slot"><em class="rl-sn">${esc(s.n)}</em><i>порожньо</i></div>`; }).join("")}</div>
         <div class="st-h st-h--sub">Колекція <em>${own.length} / ${relics().length}</em></div>
-        ${SLOTS().map((s) => { const L = relics().filter((r) => slotOf(r) === s.id); return `<div class="rl-gh">${esc(s.n)}</div><div class="rl-grid">${L.map((r) => G.own[r.id] ? `<button type="button" class="rl-cell rl--${r.rar}${G.eq.includes(r.id) ? " is-eq" : ""}" data-rl="${r.id}" title="${esc(r.n)}">${face(r)}</button>`
+        ${own.some(cdOf) ? `<p class="rl-key"><span class="is-ready">готове до дії</span><span class="is-cd">перезаряджається</span></p>` : ""}
+        ${SLOTS().map((s) => { const L = relics().filter((r) => slotOf(r) === s.id); return `<div class="rl-gh">${esc(s.n)}</div><div class="rl-grid">${L.map((r) => G.own[r.id] ? `<button type="button" class="rl-cell rl--${r.rar}${G.eq.includes(r.id) ? " is-eq" : ""}${cdCls(r)}" data-rl="${r.id}" title="${esc(r.n)}${cdCls(r) ? (cdOf(r).left > 0 ? " · готове" : ` · знову ${cdOf(r).renew}`) : ""}">${face(r)}</button>`
           : `<button type="button" class="rl-cell is-locked rl--${r.rar}" data-rlx="${r.id}" title="${r.secret ? "таємне" : "ще не знайдене"}"><span>${r.secret ? "?" : ""}</span></button>`).join("")}</div>`; }).join("")}
         <p class="tr-at">обладнання випадає за місії, з контейнерів і за таємні подвиги. По одному предмету в кожному слоті</p></section>`;
     }
@@ -679,9 +696,9 @@
     } else if (m === "loot") {
       el.innerHTML = `${grip}<div class="gs-kicker">${esc(arg.kicker || "Контейнер Інтенданта")}</div>${lootHTML(arg)}<button type="button" class="btn btn--gold" data-gd="close">Забрати</button>`;
     } else if (m === "relic") {
-      const r = relic(arg), on = G.eq.includes(r.id), cur = inSlot(slotOf(r)), sn = (SLOTS().find((x) => x.id === slotOf(r)) || {}).n || "", cd = effects(r).find((x) => x.type === "reroll" || x.type === "extend");
+      const r = relic(arg), on = G.eq.includes(r.id), cur = inSlot(slotOf(r)), sn = (SLOTS().find((x) => x.id === slotOf(r)) || {}).n || "";
       el.innerHTML = `${grip}<div class="gs-kicker rl-k--${r.rar}">${RN[r.rar]} · ${esc(sn.toLowerCase())}</div><div class="rl-big rl--${r.rar}">${face(r, "rl-face")}</div>
-        <div class="sheet__title dy-sht">${esc(r.n)}</div>${effects(r).map((b) => `<p class="rl-bonus">${esc(bonusText(b))}</p>`).join("")}${cd ? `<p class="dy-note">${!on ? "Діє, лише коли вдягнене." : relicLeft(cd.type) > 0 ? `Готове: ще ${relicLeft(cd.type)} з ${bonusOf(cd.type)} ${srcInfo(cd.type).per}. Спершу витрачається воно, жетони — лише потім.` : `Уже використане ${srcInfo(cd.type).per} — знову ${srcInfo(cd.type).renew}.`}</p>` : ""}<p class="dy-note dy-note--t rl-lore">${esc(r.lore)}</p>
+        <div class="sheet__title dy-sht">${esc(r.n)}</div>${effects(r).map((b) => `<p class="rl-bonus">${esc(bonusText(b))}</p>`).join("")}${cdNote(r, on)}<p class="dy-note dy-note--t rl-lore">${esc(r.lore)}</p>
         ${on ? `<button type="button" class="btn btn--line" data-rleq="${r.id}">Зняти</button>` : `<button type="button" class="btn btn--gold" data-rleq="${r.id}">${cur ? `Вдягнути замість «${esc(cur.n)}»` : "Вдягнути"}</button>`}
         <button type="button" class="btn btn--ghost" data-gd="close">Закрити</button>`;
     } else if (m === "locked") {

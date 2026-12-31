@@ -2597,6 +2597,7 @@ window.ORDO_START = function () {
       "armory:ar-table": (a) => `${cnt(a, "li")} ${pluralUk(cnt(a, "li"), ["вправа", "вправи", "вправ"])}`,
       "stats:tn": (a) => txt(q1(a, ".st-sum b")) && `сьогодні ${txt(q1(a, ".st-sum b"))}`,
       "stats:хроніка місій": (a) => `${txt(q1(a, ".dy-qlog li span")).split(" · ")[0]}`, "stats:записи": (a) => txt(q1(a, ".lg-d")),
+      "treasury:колекція": (a) => { const n = cnt(a, ".rl-cell.is-ready"); return n ? `готових до дії ${n}` : ""; },
       "treasury:нещодавно": (a) => txt(q1(a, "li b")), "treasury:виведено й витрачено": (a) => txt(q1(a, "li b")), "treasury:найбільші витрати": (a) => txt(q1(a, "li b")),
       "treasury:збережено протоколами": (a) => txt(q1(a, ".tr-save__all b")), "treasury:сторожа": (a) => txt(q1(a, "li span")).split(" · ")[0] };
     const norm = (t) => (t || "").toLowerCase().replace(/[^a-zа-яіїєґ']+/g, " ").trim().split(" ").slice(0, 3).join(" ");

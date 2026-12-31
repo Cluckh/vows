@@ -4,7 +4,7 @@
    Вантажиться лише на вхід: import("./walk.js").open(). Карта коду — DEV.md «Прогулянка в 3D». */
 import * as T from "./three.min.js";
 import { inflate, clips, makeFigure } from "./walk-crew.js?v=2";
-import { makeRoomKit } from "./walk-rooms.js?v=2";
+import { makeRoomKit } from "./walk-rooms.js?v=3";
 import { makeSpace } from "./walk-space.js";
 const OUT = () => import("./walk-out.js?v=2");                                // вихід назовні й події за бортом: вантажиться, коли палуба вже ожила
 const $ = (id) => document.getElementById(id), API = () => window.ORDO_API || {}, DY = () => window.ORDO_DAY || {}, HL = () => window.ORDO_HALL || {}, CR = () => window.ORDO_CREW || {}, DD = () => (typeof API().D === "function" ? API().D() : API().D) || {};
@@ -49,7 +49,7 @@ async function get(url) { for (let i = 0; ; i++) { try { const r = await fetch(u
 const GATE = () => window.ORDO_GATE || { shut: () => Promise.resolve(), set() {}, open: () => Promise.resolve(), text() {} };
 /* скільки перших файлів уже доїхало — за байтами, тож смужка в замку чесна */
 const FIRST = 2.5e6; let got = null;
-const VER = "?v=2", BASE = "./walk/", N2 = new Set(["pilot", "kofi", "sol", "hiro", "marta", "mateus", "viss"]);
+const VER = "?v=3", BASE = "./walk/", N2 = new Set(["pilot", "kofi", "sol", "hiro", "marta", "mateus", "viss"]);
 async function picture(src, blob) { const im = new Image(); im.decoding = "async"; const u = blob ? URL.createObjectURL(blob) : src; im.src = u; await im.decode(); if (blob) URL.revokeObjectURL(u); const t = new T.Texture(im); t.flipY = false; t.needsUpdate = true; return t; }
 
 /* телефону — фігури у 1536: на його екрані різниці не видно, а памʼяті йде майже вдвічі менше */
@@ -69,7 +69,10 @@ async function build(el) {
   g.UF = { uFill: { value: new T.Color(.4, .45, .52) }, uRim: { value: new T.Color(.5, .75, .9) }, uGlow: { value: 1 } };
   g.kit = makeRoomKit(g.UR); g.space = makeSpace(S, g); size(g);
   const raw = {}, tick = () => {}; got = { n: 0, f: () => { const q = Math.min(1, got.n / FIRST); GATE().set(.16 + q * .74, q < .3 ? "Прокидаються системи" : q < .72 ? "Вмикаю світло в коридорі" : "Дістаю твою форму"); } };
-  const room = async (n) => { const [a, t] = await Promise.all([get(`${BASE}r-${n}.bin${VER}`).then(inflate), get(`${BASE}r-${n}.webp${VER}`).then((b) => picture("", new Blob([b], { type: "image/webp" })))]); if (!g.alive) return; const R = g.kit.room(a, t); if (g.on) { R.dim.value = 0; R.t0 = g.t; } g.rooms[n] = R; S.add(R.g); R.H.spots.forEach((s) => { g.spots[s.id] = Object.assign(s, { room: n }); }); R.H.items.forEach((x) => g.items.push(Object.assign(x, { room: n }))); R.H.doors.forEach((d) => door(g, d)); grid(g); };
+  const room = async (n) => { const [a, t] = await Promise.all([get(`${BASE}r-${n}.bin${VER}`).then(inflate), get(`${BASE}r-${n}.webp${VER}`).then((b) => picture("", new Blob([b], { type: "image/webp" })))]); if (!g.alive) return; const R = g.kit.room(a, t); if (g.on) { R.dim.value = 0; R.t0 = g.t; } g.rooms[n] = R; S.add(R.g); R.H.spots.forEach((s) => { g.spots[s.id] = Object.assign(s, { room: n }); }); R.H.items.forEach((x) => g.items.push(Object.assign(x, { room: n }))); R.H.doors.forEach((d) => door(g, d)); grid(g); if (g.ready) furnish(R); else g.late.push(R); };
+  /* речі з власними текстурами: вантажаться після перших відсіків, вхід не затримують */
+  g.late = []; const goods = {}, goodsOf = (k) => goods[k] || (goods[k] = Promise.all([get(`${BASE}p-${k}.bin${VER}`).then(inflate), picture(`${BASE}p-${k}.webp${VER}`), picture(`${BASE}p-${k}-n.webp${VER}`)]).then(([a, t, n]) => g.kit.thing(a, t, n)));
+  const furnish = (R) => (R.H.props || []).forEach((d) => goodsOf(d.k).then((q) => { if (g.alive) g.kit.put(q, R, d); }).catch((e) => console.warn("річ", d.k, e)));
   const mv = get(`${BASE}moves.bin${VER}`).then(inflate).then((b) => { raw.moves = b; tick(); });
   const fig = async (w) => { const bin = w === "pilot" ? sealed(`${BASE}pilot.enc${VER}`) : get(`${BASE}${w}.bin${VER}`).then(inflate); const [b] = await Promise.all([bin, mv]); let body = b, tex;
     if (w === "pilot") { const n = new DataView(b.buffer, b.byteOffset).getUint32(0, true); body = await inflate(b.slice(4, 4 + n)); tex = await picture("", new Blob([b.slice(4 + n)], { type: "image/webp" })); } else tex = await picture(`${BASE}${w}.webp${VER}`);
@@ -79,7 +82,7 @@ async function build(el) {
   g.fig = fig;
   const first = Promise.all([room("corr").then(tick), room("bridge").then(tick), room("cabins").then(tick), fig("pilot").then((F) => { g.me = hero(g, F); tick(); })]);
   await first; got = null; if (!g.alive) return null;
-  place(g); g.ready = true;
+  place(g); g.ready = true; g.late.forEach(furnish);
   (async () => { for (const n of ORDER.slice(3)) { if (!g.alive) return; try { await room(n); } catch (e) { console.warn("відсік", n, e); } }
     seat(g); for (const w of ["sol", "kofi", "hiro", "marta", "mateus", "viss"]) { if (!g.alive) return; if (CR().lost && CR().lost(VOW[w])) continue; try { const F = await fig(w); if (F && g.alive) join(g, w, F); } catch (e) { console.warn("екіпаж", w, e); } }
     if (!(CR().lost && CR().lost("chronicler"))) kalli(g); g.full = true; refresh(g); try { g.mod = await OUT(); if (g.alive) refresh(g); } catch (e) { console.warn("вихід", e); } })();
@@ -130,6 +133,8 @@ function wish(g, w, salt) { const D = DUTY[w], h = hourOf(), d = new Date().toDa
   if (!g.pend[w] && (sleepy(h) ? !watch.includes(w) : r < .13)) { if (w === "viss") return "comm_rest"; if (ok("cab_" + w)) return (r2 < .7 ? "bed_" : "cab_") + w; }
   let L = r < .66 ? D.work : D.roam; if (meal(h) && r2 < .6) L = ["gal_n0", "gal_n1", "gal_n2", "gal_s0", "gal_s1", "gal_s2", "gal_sofa", "gal_sofa2"]; L = L.filter(ok); if (!L.length) L = D.work.concat(D.roam).filter(ok); return L[Math.floor(hash(w + salt + "c") * L.length)] || null; }
 const SPOTLOCK = (id) => id && (id.startsWith("cab_") || id.startsWith("bed_")) && !id.startsWith("cab_hall") ? id.slice(4) : null;
+/* поза сидіння відводить таз на довжину стегна назад — підсуваємо людину вперед, щоб сиділа на подушці, а не за спинкою (у кожного свій зріст) */
+const sitOff = (g, P, s, dt) => { const F = P.F, J = F.H.joints, on = s && s.id && !s.id.startsWith("bed_") && P.st !== "walk" && P.st !== "key" && /sit/.test(F.curName || ""); if (F.sitK == null) F.sitK = J && J.thigh_l ? Math.max(0, Math.hypot(J.thigh_l[1] - J.calf_l[1], J.thigh_l[2] - J.calf_l[2]) - 1.25) : 2.4; P.so = lerp(P.so || 0, on ? F.sitK : 0, Math.min(1, dt * 5)); if (P.so < .01) P.so = 0; return P.so; };
 function settle(g, P, s) { P.spot = s; P.st = "at"; P.p.set(s.x, 0, s.z); P.y = s.y || 0; P.ry = s.ry * Math.PI / 180; P.F.play(actOf(g, P), .35); P.until = g.t + 26 + Math.random() * 70; const c = SPOTLOCK(s.id); if (c === P.w) { const o = g.doors.find((x) => x.own === c); if (o) { o.lock = true; grid(g); } P.until = g.t + 150 + Math.random() * 240; } }
 const actOf = (g, P) => { const a = P.spot ? P.spot.a : "idle"; return a === "talk" ? "idle" : a; };
 function join(g, w, F) { const P = body(g, F, w); g.people[w] = P; const slot = Math.floor(Date.now() / 6e5), id = wish(g, w, slot); const s = g.spots[id] || g.spots[DUTY[w].work[0]] || Object.values(g.spots)[0]; settle(g, P, s); }
@@ -149,7 +154,7 @@ function crewTick(g, dt) { if (g.out) return mateTick(g, dt); const L = Object.v
       if (P.talk || P.hold > g.t) { P.ry = turn(P.ry, Math.atan2(me.p.x - P.p.x, me.p.z - P.p.z), Math.min(1, dt * 5)); P.y += (0 - P.y) * Math.min(1, dt * 6); } }
     /* погляд: на пілота, коли він поруч; інакше — на сусіда, з яким стоїть */
     let lk = null; if (dm < 24 || P.talk) lk = head(me); else { const n = L.find((q) => q !== P && Math.hypot(q.p.x - P.p.x, q.p.z - P.p.z) < 14); if (n) lk = head(n); } P.F.look = lk ? (P.lkv || (P.lkv = V3())).copy(lk) : null; P.F.smile = P.talk || dm < 14 ? .3 : 0;
-    const vis = !(g.tk > .5 && !P.talk && (P.p.x - g.UR.uCut.value.x) * g.UR.uCut.value.z + (P.p.z - g.UR.uCut.value.y) * g.UR.uCut.value.w > 1) && g.fr.intersectsSphere(SPH.set(TMP.set(P.p.x, 8, P.p.z), 12)); P.F.g.visible = vis && !(SPOTLOCK(P.spot && P.spot.id) === P.w && P.st === "at" && lidOn(g, P.w)); P.acc = (P.acc || 0) + dt; if (P.F.g.visible) { const far = dm > 70; if (!far || (g.fn + (P.w.length)) % 2 === 0) { P.F.g.position.set(P.p.x, P.y, P.p.z); P.F.g.rotation.y = P.ry; P.F.update(P.acc, !far); P.acc = 0; } } } }
+    const vis = !(g.tk > .5 && !P.talk && (P.p.x - g.UR.uCut.value.x) * g.UR.uCut.value.z + (P.p.z - g.UR.uCut.value.y) * g.UR.uCut.value.w > 1) && g.fr.intersectsSphere(SPH.set(TMP.set(P.p.x, 8, P.p.z), 12)); P.F.g.visible = vis && !(SPOTLOCK(P.spot && P.spot.id) === P.w && P.st === "at" && lidOn(g, P.w)); P.acc = (P.acc || 0) + dt; if (P.F.g.visible) { const far = dm > 70; if (!far || (g.fn + (P.w.length)) % 2 === 0) { const so = sitOff(g, P, P.st === "slide" ? P.sl.s : P.spot, P.acc); P.F.g.position.set(P.p.x + so * Math.sin(P.ry), P.y, P.p.z + so * Math.cos(P.ry)); P.F.g.rotation.y = P.ry; P.F.update(P.acc, !far); P.acc = 0; } } } }
 const cabOf = (x, z) => { for (const w in CAB) { const [a, b, c, d] = CAB[w]; if (x > a && x < c && z > b && z < d) return w; } return null; };
 const lidOn = (g, w) => { const o = g.doors.find((x) => x.own === w); return !!(o && o.lid && o.lid.material.opacity > .9); }, TMP = V3(), TM2 = V3(), SPH = { c: null, r: 0, set(c, r) { this.center = c; this.radius = r; return this; } };
 const HD = V3(), head = (P) => HD.set(P.p.x, (P.F ? P.F.height || 17.5 : 14) * .93 + P.y, P.p.z);
@@ -169,7 +174,7 @@ function meTick(g, dt) { const m = g.me, K = g.keys; let dx = 0, dz = 0; if (!g.
   else if (m.st === "key") stop(g, m);
   else if (m.st === "walk") { if (m.F.curName !== m.gait) m.F.play(m.gait, .2, m.gait === "jog" ? 1.12 : 1); if (step(g, m, dt)) { stop(g, m); const f = g.then; g.then = null; if (f) f(); } }
   if (g.face) { m.ry = turn(m.ry, g.face(), Math.min(1, dt * 7)); }
-  g.ring.material.opacity *= m.st === "walk" ? 1 : Math.exp(-dt * 6); g.ring.scale.setScalar(1 + .08 * Math.sin(g.t * 6)); m.F.look = g.lookAt || null; m.F.smile = g.talk ? .2 : 0; if (g.out) { m.y = stride(g, m, dt); if (m.st === "walk" || m.st === "key") g.out.step(m); } m.F.g.position.set(m.p.x, m.y, m.p.z); m.F.g.rotation.y = m.ry; m.F.update(g.out ? dt * lerp(.72, 1, g.out.g) : dt, true); if (g.out) return;
+  g.ring.material.opacity *= m.st === "walk" ? 1 : Math.exp(-dt * 6); g.ring.scale.setScalar(1 + .08 * Math.sin(g.t * 6)); m.F.look = g.lookAt || null; m.F.smile = g.talk ? .2 : 0; if (g.out) { m.y = stride(g, m, dt); if (m.st === "walk" || m.st === "key") g.out.step(m); } const so = sitOff(g, m, g.sit, dt); m.F.g.position.set(m.p.x + so * Math.sin(m.ry), m.y, m.p.z + so * Math.cos(m.ry)); m.F.g.rotation.y = m.ry; m.F.update(g.out ? dt * lerp(.72, 1, g.out.g) : dt, true); if (g.out) return;
   const n = roomAt(g, m.p.x, m.p.z); if (n && n !== g.room) { g.room = n; where(g); sfx("room"); } }
 
 /* ================================================================= КАМЕРА ===== */
@@ -309,8 +314,8 @@ function light(g, dt) { if (g.out) return; const n = g.rooms[g.room], H = n ? n.
 function frame(g, now) { if (!g.last) g.last = now - 16; const rest = g.t - (g.act || 0) > 8 && g.me.st === "at" && !g.talk, el = now - g.last; if (g.mob && el < (rest ? 31 : 0)) return; let dt = Math.min(.06, el / 1000); g.last = now; g.t += dt; g.fn = (g.fn || 0) + 1;
   camTick(g, dt); meTick(g, dt); crewTick(g, dt); kalliTick(g, dt); talkTick(g); if (g.out) g.out.ticks.forEach((f) => f(dt)); else doorsTick(g, dt); light(g, dt); if (!g.out || g.out.box) g.space.tick(dt, g); for (const o of [g.evo, g.jobo, g.out && g.out.obj]) if (o) { if (o.tick && !g.out) o.tick(dt); if (o.fx) { o.fx(); if (!o.fx && !g.talk) refresh(g); } } if (!g.out) (g.props || []).forEach((q) => q.tick(dt)); g.UR.uTime.value = g.t; if (g.fn % 6 === 0 && !g.out) g.kit.scr.draw(g.t); if (g.t - (g.rf || 0) > 20 && !g.talk) { g.rf = g.t; refresh(g); }
   if (g.fn % 2 === 0) marks(g); g.ren.render(g.S, g.cam);
-  /* не встигає — менше пікселів, встигає з запасом — більше */
-  if (!rest && el < 200) { g.ms = g.ms == null ? el : g.ms * .96 + el * .04; if (g.fn % 90 === 0 && g.fn > 120) { const top = Math.min(devicePixelRatio || 1, g.mob ? 2 : 1.75); if (g.ms > 27 && g.dpr > .9) { g.dpr = Math.max(.85, g.dpr * .85); size(g); g.ms = null; g.slow = g.t; } else if (g.ms < 17.6 && g.dpr < top - .05 && g.t - (g.slow || -99) > 25) { g.dpr = Math.min(top, g.dpr * 1.1); size(g); g.ms = null; } } } }
+  /* не встигає — менше пікселів, встигає з запасом — більше. Зміна розміру стирає полотно — одразу малюємо ще раз, інакше блимає чорним */
+  if (!rest && el < 200) { g.ms = g.ms == null ? el : g.ms * .96 + el * .04; if (g.fn % 90 === 0 && g.fn > 120) { const top = Math.min(devicePixelRatio || 1, g.mob ? 2 : 1.75); if (g.ms > 27 && g.dpr > .9) { g.dpr = Math.max(.85, g.dpr * .85); size(g); g.ren.render(g.S, g.cam); g.ms = null; g.slow = g.t; } else if (g.ms < 17.6 && g.dpr < top - .05 && g.t - (g.slow || -99) > 25) { g.dpr = Math.min(top, g.dpr * 1.1); size(g); g.ren.render(g.S, g.cam); g.ms = null; } } } }
 function loop(g) { if (g.raf) cancelAnimationFrame(g.raf); const f = (t) => { if (!g.on || g.peek || g.held || document.hidden || !g.alive) { g.raf = 0; return; } g.raf = requestAnimationFrame(f); try { frame(g, t); g.err = 0; } catch (e) { console.error(e); if (++g.err > 5) { close(); } } }; g.raf = requestAnimationFrame(f); }
 
 /* ================================================================== ВХІД/ВИХІД ===== */
@@ -326,7 +331,7 @@ export async function open() { clearTimeout(dying); const el = shell(); if (G &&
     if (fresh) { GATE().set(.93, "Кличу екіпаж"); for (let i = 0; i < 26 && !g.full && g.alive; i++) await new Promise((ok) => setTimeout(ok, 100)); if (entry !== me) return; } if (!g.held) for (let i = 0; i < 3; i++) { g.last = 0; frame(g, performance.now()); await new Promise((ok) => setTimeout(ok, 20)); if (entry !== me) return; }
     entry = 0; if (fresh && g.fly) g.fly = 1; GATE().open("Заходь"); setTimeout(() => { g.last = 0; g.act = g.t; if (g.on) loop(g); }, 280); } catch (e) { console.error(e); entry = 0; got = null; if (G) G.on = false; close(); destroy(); throw e; } }
 export function close(pop) { const el = $("walk"), g = G; if (HL().isOpen && HL().isOpen()) return; if (g) { if (g.out) swap(g, null); if (g.me) save(g); g.on = false; g.peek = false; } if (el) el.classList.remove("open", "is-away", "is-load"); entry = 0; document.body.classList.remove("in-walk", "walk-peek"); if (!pop && history.state && history.state.walk) history.back(); clearTimeout(dying); dying = setTimeout(destroy, 60e3); }
-function destroy() { const g = G; if (!g || g.on) return; G = null; g.alive = false; (g.off || []).forEach((f) => f()); g.S.traverse((o) => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) [].concat(m).forEach((x) => { if (x.map) x.map.dispose(); x.dispose(); }); }); if (g.mod) g.mod.forget(); g.ren.dispose(); try { g.ren.forceContextLoss(); } catch (e) {} const el = $("walk"); if (el) el.remove(); const b = $("walkBack"); if (b) b.remove(); }
+function destroy() { const g = G; if (!g || g.on) return; G = null; g.alive = false; (g.off || []).forEach((f) => f()); g.S.traverse((o) => { if (o.geometry) o.geometry.dispose(); const m = o.material; if (m) [].concat(m).forEach((x) => { if (x.map) x.map.dispose(); if (x.normalMap) x.normalMap.dispose(); x.dispose(); }); }); if (g.mod) g.mod.forget(); g.ren.dispose(); try { g.ren.forceContextLoss(); } catch (e) {} const el = $("walk"); if (el) el.remove(); const b = $("walkBack"); if (b) b.remove(); }
 window.addEventListener("popstate", () => { if (entry) return giveUp(true); if (G && G.on) { if (HL().isOpen && HL().isOpen()) HL().close(); close(true); } });
 
 /* для знімків і тестів: _hold() спиняє показ, _step(кадрів) — рахує кроки без малювання, останній малює */

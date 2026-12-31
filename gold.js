@@ -601,7 +601,7 @@
   }
   async function loadArts() {
     if (artBusy || !artSrc()) return;
-    const want = relics().filter((r) => !ART[r.id] && (G.own[r.id] || (r.p && shopSeen))).map((r) => r.id).map((id) => ["relic", id]).concat(SCENES.filter((x) => !ART["scene:" + x]).map((x) => ["scene", x]))
+    const want = relics().filter((r) => !ART[r.id] && (G.own[r.id] || (shopSeen && showcase().includes(r)))).map((r) => r.id).map((id) => ["relic", id]).concat(SCENES.filter((x) => !ART["scene:" + x]).map((x) => ["scene", x]))
       .concat([...WANT].filter((k) => !ART[k]).map((k) => [k.slice(0, k.indexOf(":")), k.slice(k.indexOf(":") + 1)]));
     if (!want.length) return;
     artBusy = true; let ch = false;
@@ -732,11 +732,25 @@
     if (src === "home") return `У Трюмі готівкою записано <b>${kr(c)}</b>. Ця сума вже твоя на забаганки; залишок зменшиш, коли запишеш «витратив».${amt * 100 > c ? " <i>Записано менше, ніж виводиш, — онови залишок, якщо грошей більше.</i>" : ""}`;
     return `Зніми рівно <b>${fmtN(amt)} ₴</b> з монобанку: готівка в Трюмі стане <b>${kr(c + amt * 100)}</b>, а зняття не піде у витрати.${amt % 100 ? " <i>Банкомат видає сотнями — краще кругла сума.</i>" : ""}`;
   }
-  /* крамниця: предмети під акцент (31.12.2026) — кожен один раз; випадають і з місій та контейнерів */
-  const focusShop = (b) => { const L = relics().filter((r) => r.p && focusOf(r)); return !L.length ? "" : `<div class="st-h st-h--sub">Під твій акцент</div><p class="dy-note">Набір доби — те, що на тобі опівдні. Кредити за нього приходять наступного дня.</p>
-        <ul class="gd-shop gd-shop--rl">${L.map((r) => { const own = !!G.own[r.id], mate = L.find((x) => x.set === r.set && x.id !== r.id);
-          return `<li class="rl--${r.rar}"><button type="button" class="gd-rl" data-rl2="${r.id}" aria-label="${esc(r.n)}">${face(r)}</button><div><b>${esc(r.n)}</b><span>${esc(fxText(r))}${mate ? ` · пара з «${esc(mate.n)}» ×1,5` : ""}</span></div>${own ? `<button type="button" class="btn btn--line" disabled>✓ є</button>`
-            : armId === r.id ? `<button type="button" class="btn btn--gold gd-arm" data-rlbuy="${r.id}">Купити?</button>` : `<button type="button" class="btn btn--line${b < r.p ? " is-off" : ""}" data-rlbuy="${r.id}">${coin()} ${r.p}</button>`}</li>`; }).join("")}</ul>`; };
+  /* ВІТРИНА ТИЖНЯ (31.12.2026, Андрій: «лише до 3 штук, і асортимент мінятиметься щотижня… може бути 1 предмет, може 3 максимум, легендарні і міфічні рідше»): з понеділка по неділю
+     1–3 предмети з усього обладнання, крім таємних (ті — лише за подвиги). Черга тижня — від ключа тижня, однакова на всіх пристроях; наявне пропускаємо, куплене цього тижня тримає
+     своє місце (нового замість нього нема). Решта випадає з місій і контейнерів за шансами рідкості */
+  const PRICE = { common: 60, rare: 120, legend: 220, myth: 700 }, SHOW_W = { common: 5, rare: 5, legend: 1, myth: 0.25 };      // ціна — вище за переплавку дубліката; вага — шанс одного предмета
+  const boughtWk = (id, wk) => Object.values(G.out).some((o) => o.kind === "shop" && o.rl === id && live(o) && weekKey(new Date(o.at).toLocaleDateString("sv-SE")) === wk);
+  function showcase(d) {
+    const wk = weekKey(d || today()), x = roll(`${wk}|скільки`), n = x < 0.35 ? 1 : x < 0.75 ? 2 : 3;
+    /* предмети кожної рідкості діляться на дві половини, що чергуються: той самий предмет не стоїть два тижні поспіль (не залежить від того, що вже маєш, тож вітрина не «перестрибує» посеред тижня) */
+    const half = Math.round((Date.parse((d || today()) + "T00:00:00Z") - 4 * 864e5) / 864e5 / 7 - 0.4999), nth = {};
+    const q = relics().filter((r) => !r.secret).map((r) => { const i = nth[r.rar] = (nth[r.rar] || 0) + 1; return { r, on: (i + half) % 2 === 0, k: Math.pow(roll(`${wk}|${r.id}|вітрина`) + 1e-5, 1 / (SHOW_W[r.rar] || 1)) }; }).sort((a, b) => b.k - a.k || (a.r.id < b.r.id ? -1 : 1));
+    const free = q.filter(({ r }) => !G.own[r.id] || boughtWk(r.id, wk)), now = free.filter((y) => y.on); let top = 0;      // легендарний чи міфічний — не більше одного на тиждень
+    return (now.length ? now : free).map((y) => y.r).filter((r) => (r.rar !== "legend" && r.rar !== "myth") || !top++).slice(0, n);
+  }
+  const nextMon = () => addDay(today(), 7 - ((new Date().getDay() + 6) % 7));
+  const showHTML = (b) => { const L = showcase(), mon = new Date(nextMon() + "T12:00:00").toLocaleDateString("uk-UA", { day: "numeric", month: "long" });
+    return `<div class="st-h st-h--sub">Вітрина тижня</div><p class="dy-note">Новий асортимент — у понеділок, ${mon}. Решта обладнання випадає з місій і контейнерів.</p>
+        <ul class="gd-shop gd-shop--rl">${L.map((r) => { const mate = r.set && relics().find((x) => x.set === r.set && x.id !== r.id), pr = PRICE[r.rar];
+          return `<li class="rl--${r.rar}"><button type="button" class="gd-rl" data-rl2="${r.id}" aria-label="${esc(r.n)}">${face(r)}</button><div><b>${esc(r.n)}</b><span>${esc(fxText(r))}${mate ? ` · пара з «${esc(mate.n)}» ×1,5` : ""}</span></div>${G.own[r.id] ? `<button type="button" class="btn btn--line" disabled>✓ є</button>`
+            : armId === r.id ? `<button type="button" class="btn btn--gold gd-arm" data-rlbuy="${r.id}">Купити?</button>` : `<button type="button" class="btn btn--line${b < pr ? " is-off" : ""}" data-rlbuy="${r.id}">${coin()} ${pr}</button>`}</li>`; }).join("") || "<li><div><span>Усе обладнання вже твоє.</span></div></li>"}</ul>`; };
   function render(m, arg) {
     mode = m; const b = balance();
     if (m === "hist") {
@@ -777,11 +791,12 @@
       want(shopItems().map((it) => "shop:" + it.id)); if (!shopSeen) { shopSeen = true; setTimeout(loadArts, 50); }
       el.innerHTML = `${grip}<div class="gs-kicker">Крамниця Інтенданта</div>${ART["scene:shop"] ? `<img class="gd-scene" src="${ART["scene:shop"]}" alt="">` : ""}<div class="sheet__title dy-sht">«Чесно зароблене — чесно й витрачай»</div>
         <p class="dy-note">У тебе ${coin()}<b>${fmtN(b)}</b></p>
+        ${showHTML(b)}
+        <div class="st-h st-h--sub">Завжди є</div>
         <ul class="gd-shop">${shopItems().map((it) => { const lock = lockOf(it);
           return `<li class="${lock ? "is-lock" : ""}">${tkIc(it.id)}<div><b>${esc(it.n)}</b><span>${esc(lock || it.d)}</span></div>${boughtId === it.id ? `<button type="button" class="btn btn--line" disabled>✓ куплено</button>`
             : armId === it.id ? `<button type="button" class="btn btn--gold gd-arm" data-gdbuy="${it.id}">Купити?</button>`
             : `<button type="button" class="btn btn--line${lock || b < it.p ? " is-off" : ""}" data-gdbuy="${it.id}">${lock ? `<svg class="gd-lock"><use href="#i-lock"/></svg>` : `${coin()} ${it.p}`}</button>`}</li>`; }).join("")}</ul>
-        ${focusShop(b)}
         <button type="button" class="btn btn--ghost" data-gd="close">Закрити</button>`;
     } else if (m === "win") {
       want(["shop:win"]); const p = plusNow(), rdy = winReady(), N = (x) => String(x).replace(".", ",");
@@ -804,12 +819,12 @@
     } else if (m === "peek") {                                    // предмет із крамниці, ще не куплений
       const r = relic(arg), mate = relics().find((x) => x.set && x.set === r.set && x.id !== r.id);
       el.innerHTML = `${grip}<div class="gs-kicker rl-k--${r.rar}">${RN[r.rar]} · ${esc(((SLOTS().find((x) => x.id === slotOf(r)) || {}).n || "").toLowerCase())}</div><div class="rl-big rl--${r.rar}">${face(r, "rl-face")}</div>
-        <div class="sheet__title dy-sht">${esc(r.n)}</div><p class="rl-bonus">${esc(fxText(r))}</p>${mate ? `<p class="rl-bonus rl-pair">разом із «${esc(mate.n)}» — обидва ×1,5</p>` : ""}<p class="dy-note dy-note--t rl-lore">${esc(r.lore)}</p>
-        <button type="button" class="btn btn--gold${b < r.p ? " is-off" : ""}" data-rlbuy="${r.id}">${armId === r.id ? "Купити?" : `${coin()} ${r.p}`}</button><button type="button" class="btn btn--ghost" data-gd="shop2">Назад до крамниці</button>`;
+        <div class="sheet__title dy-sht">${esc(r.n)}</div>${effects(r).map((x) => `<p class="rl-bonus">${esc(bonusText(x))}</p>`).join("")}${actOnly(r) ? `<p class="dy-note">Діє прямо з Колекції, вдягати не треба.</p>` : ""}${mate ? `<p class="rl-bonus rl-pair">разом із «${esc(mate.n)}» — обидва ×1,5</p>` : ""}<p class="dy-note dy-note--t rl-lore">${esc(r.lore)}</p>
+        <button type="button" class="btn btn--gold${b < PRICE[r.rar] ? " is-off" : ""}" data-rlbuy="${r.id}">${armId === r.id ? "Купити?" : `${coin()} ${PRICE[r.rar]}`}</button><button type="button" class="btn btn--ghost" data-gd="shop2">Назад до крамниці</button>`;
     } else if (m === "locked") {
       const r = relic(arg);
       el.innerHTML = `${grip}<div class="gs-kicker rl-k--${r.rar}">${RN_O(r.rar)} обладнання</div><div class="rl-big is-locked rl--${r.rar}"><span>?</span></div>
-        <div class="sheet__title dy-sht">${r.secret ? "Засекречене обладнання" : "Ще не знайдене"}</div><p class="dy-note dy-note--t">${r.secret ? esc(r.hint) : "Випадає за місії або з контейнерів інтенданта."}</p>
+        <div class="sheet__title dy-sht">${r.secret ? "Засекречене обладнання" : "Ще не знайдене"}</div><p class="dy-note dy-note--t">${r.secret ? esc(r.hint) : "Випадає за місії або з контейнерів, зрідка зʼявляється на вітрині тижня в крамниці."}</p>
         <button type="button" class="btn btn--ghost" data-gd="close">Закрити</button>`;
     } else if (m === "reveal") {
       if (arg.level) { el.innerHTML = `${grip}<div class="gs-kicker">Церемонія корабля</div>${scene("levelup") ? `<img class="gd-scene gd-scene--tall" src="${scene("levelup")}" alt="">` : ""}
@@ -954,11 +969,12 @@
     const r2 = e.target.closest("[data-rl2]"); if (r2) { render(G.own[r2.dataset.rl2] ? "relic" : "peek", r2.dataset.rl2); return; }
     const rb = e.target.closest("[data-rlbuy]");
     if (rb) {
-      const r = relic(rb.dataset.rlbuy); if (!r || !r.p || G.own[r.id] || Date.now() - boughtAt < 1500) return;
-      if (balance() < r.p) { toast(`${coin()} Не вистачає <b>${fmtN(r.p - balance())}</b> ${CRED(r.p - balance())}`); return; }
+      const r = relic(rb.dataset.rlbuy); if (!r || G.own[r.id] || Date.now() - boughtAt < 1500) return;
+      if (!showcase().includes(r)) { armId = null; toast("Вітрина вже нова — цього предмета на ній нема"); render("shop"); return; }      // аркуш лишили відкритим через північ понеділка
+      const pr = PRICE[r.rar]; if (balance() < pr) { toast(`${coin()} Не вистачає <b>${fmtN(pr - balance())}</b> ${CRED(pr - balance())}`); return; }
       clearTimeout(armT); const back = mode;
       if (armId !== r.id) { armId = r.id; render(back, r.id); armT = setTimeout(() => { armId = null; if (el && el.classList.contains("open") && mode === back) render(back, r.id); }, 4000); return; }
-      armId = null; boughtAt = Date.now(); G.out["s" + Date.now().toString(36)] = { at: Date.now(), amt: r.p, kind: "shop", st: "done", item: r.n };
+      armId = null; boughtAt = Date.now(); G.out["s" + Date.now().toString(36)] = { at: Date.now(), amt: pr, kind: "shop", st: "done", item: r.n, rl: r.id };
       grant(r.id, "крамниця Інтенданта"); save(); fx("yes"); render("relic", r.id); toast(`Куплено: <b>${esc(r.n)}</b>`); return;
     }
     const wn = e.target.closest("[data-gdwin]");
@@ -1051,5 +1067,5 @@
   /* показ сцени квантового стрибка без нарахування (7.12.2026): відкрий застосунок з #leap у кінці адреси */
   if (location.hash === "#leap") { try { window.history.replaceState(null, "", location.pathname + location.search); } catch (e) {} reveals.unshift({ bless: true, demo: true }); setTimeout(nextReveal, 2500); }
   document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-leapdemo]")) { e.stopPropagation(); show("reveal", { bless: true, demo: true }); fx("date"); } }, true);   // кнопка «Показати» в довіднику Трюму
-  window.ORDO_GOLD = { gearCount: () => ({ own: relics().filter((r) => G.own[r.id]).length, all: relics().length }), _hist: history, want, stake, whiteOuts, cashOff, artRetry, html, chip, tick, gear: (type) => bonusOf(type), elixir: (d) => !!(G.elix && G.elix[d]), balance, earned, reconcile, coin, can, use, act, _focus: { worth: focusWorth, set: focusSet, pay: focusPay, relic }, tokens, unsealed, setUnsealed, srcLabel, srcShort, artName, artFor, gift, scene, goldFor, freeChest, chestUsed: (key) => !!G.proc["chest:" + key], chestOk, purge, tkIc, winReady, useWin, openWin: () => show("win"), achArt, wantAch, whiteDone: () => Object.values(G.out).filter((o) => o.kind === "white" && o.st === "done" && live(o)).length, art: artKey };
+  window.ORDO_GOLD = { gearCount: () => ({ own: relics().filter((r) => G.own[r.id]).length, all: relics().length }), _hist: history, want, stake, whiteOuts, cashOff, artRetry, html, chip, tick, gear: (type) => bonusOf(type), elixir: (d) => !!(G.elix && G.elix[d]), balance, earned, reconcile, coin, can, use, act, _focus: { worth: focusWorth, set: focusSet, pay: focusPay, relic }, showcase, tokens, unsealed, setUnsealed, srcLabel, srcShort, artName, artFor, gift, scene, goldFor, freeChest, chestUsed: (key) => !!G.proc["chest:" + key], chestOk, purge, tkIc, winReady, useWin, openWin: () => show("win"), achArt, wantAch, whiteDone: () => Object.values(G.out).filter((o) => o.kind === "white" && o.st === "done" && live(o)).length, art: artKey };
 })();

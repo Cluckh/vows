@@ -556,7 +556,7 @@ window.ORDO_START = function () {
       if (p) { const dd = (a, b) => Math.round((Date.parse(b + "T12:00:00") - Date.parse(a + "T12:00:00")) / 864e5), t0 = todayKey(), from = p.id === "p0" ? "2026-12-01" : p.from;
         const g = STY.gateOf ? STY.gateOf(p) : null, pre = t0 < from;
         signs.push({ kicker: `Етап · ${p.t}`, num: pre ? dd(t0, from) : dd(from, t0) + 1, unit: pre ? "до початку підготовки" : `${p.id === "p0" ? "доба підготовки" : "доба етапу"} з ${dd(from, p.to) + 1}`,
-          vow: g ? (t0 < g.from ? `сюжетні місії — з ${+g.from.slice(8)} ${MONTHS[+g.from.slice(5, 7) - 1]}` : `сюжетні місії: ${g.done} з ${g.need}`) : p.sub, text: p.sub }); } }
+          vow: g ? (g.pending ? p.sub : t0 < g.from ? `сюжетні місії — з ${+g.from.slice(8)} ${MONTHS[+g.from.slice(5, 7) - 1]}` : `сюжетні місії: ${g.done} з ${g.need}`) : p.sub, text: p.sub }); } }
     D.VOWS.forEach((v) => {
       const s = streak(v), nm = nextMilestone(s);
       if (nm && nm >= 180 && marks.includes(nm - s)) {
@@ -1075,7 +1075,7 @@ window.ORDO_START = function () {
       ["Обладнання", "5 слотів: шолом, скафандр, гаджет, модуль корабля, талісман. Випадає з місій і контейнерів; дає бонуси — більше кредитів, шанс квантового стрибка, перекидання місій тощо. Стріків протоколів не захищає жодне."],
       ["Контейнери й жетони", "Контейнер — до 2 на тиждень (рівень, тиждень, дар офіцера, місія): кредити, жетони, обладнання. Жетони: перекидання місії, відстрочка (+1 доба), друге дихання (провалена місія — ще спроба)."],
       ["Рідкість", "Звичайна · рідкісна · легендарна · міфічна · сингулярна (до 5 на рік, лише про цілий рік; одна сингулярна ціль року)."],
-      ["Сюжетні місії", "Наприкінці кожного етапу — контрольна точка: виконай потрібну кількість (у грудні 3 з 5) — «Стала» летить далі; ні — етап затягується."]
+      ["Сюжетні місії", "Кожен етап має свої п'ять місій: їх складає Каллі за тим, як іде політ, а рахуються вони від першої доби етапу до останньої (у «Курсі»). Виконав потрібну кількість — «Стала» летить далі; ні — етап затягується ще на місяць, з місячною нормою. Серії рахуються найдовші за етап: обірвалась — починай нову, спроб скільки завгодно."]
     ];
     return `<section class="st-sec mx"><div class="st-h">Як усе працює</div><dl class="mx-l">${M.map(([t, d]) => `<dt>${t}</dt><dd>${d}${t === "Квантовий стрибок" ? ` <button type="button" class="mx-demo" data-leapdemo>Показати ›</button>` : ""}</dd>`).join("")}</dl></section>`;
   }
@@ -1677,7 +1677,7 @@ window.ORDO_START = function () {
       <p class="gl-note">Нагороду визначає відсоток виконаних цілей. Тап по цілі — прогрес, значення й тип. Цілі можна правити до ревю; після — вони запечатуються.</p></section>`;
     let sty = window.ORDO_STORY ? window.ORDO_STORY.cardHTML() : "";
     if (sty) { const p = window.ORDO_STORY.period(), g = p && window.ORDO_STORY.gateOf ? window.ORDO_STORY.gateOf(p) : null;
-      sty = sty.replace('<div class="sty-card" data-sty="1">', `<div class="sty-card${shut("sty", false)}" data-sty="1" data-fold="sty"><div class="gl-sec__head gl-fold-h"><span class="gl-sec__kind">Маршрут</span><span class="gl-sec__name">${esc((p && p.t) || "")}</span><span class="gl-sec__meta">${g && !g.over ? (todayKey() < g.from ? `місії з ${+g.from.slice(8)} ${MONTHS[+g.from.slice(5, 7) - 1]}` : `місії ${g.done}/${g.need}`) : ""}</span></div>`); }
+      sty = sty.replace('<div class="sty-card" data-sty="1">', `<div class="sty-card${shut("sty", false)}" data-sty="1" data-fold="sty"><div class="gl-sec__head gl-fold-h"><span class="gl-sec__kind">Маршрут</span><span class="gl-sec__name">${esc((p && p.t) || "")}</span><span class="gl-sec__meta">${g && !g.over && !g.pending ? (todayKey() < g.from ? `місії з ${+g.from.slice(8)} ${MONTHS[+g.from.slice(5, 7) - 1]}` : `місії ${g.done}/${g.need}`) : ""}</span></div>`); }
     box.innerHTML = tzHTML("goals") + sty + h;
   }
 

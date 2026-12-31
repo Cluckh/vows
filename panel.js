@@ -9,12 +9,12 @@
   const pl = (n, f) => { const a = Math.abs(n) % 100, b = a % 10; return a > 10 && a < 20 ? f[2] : b === 1 ? f[0] : b > 1 && b < 5 ? f[1] : f[2]; };
   const days = (to) => { const t = A().todayKey(); return Math.max(0, Math.round((Date.parse(to + "T12:00:00") - Date.parse(t + "T12:00:00")) / 864e5)); };
   const safe = (f, d) => { try { const v = f(); return v == null ? d : v; } catch (e) { return d; } };
-  const gate = () => safe(() => { const S = ST(), p = S && S.period(), g = p && S.gateOf(p); return g && g.open && !g.over ? { g, p } : null; }, null);
+  const gate = () => safe(() => { const S = ST(), p = S && S.period(), g = p && S.gateOf(p); return g && g.open && !g.over ? { g, p } : null; }, null), gateOn = () => { const x = gate(); return x && !x.g.pending ? x : null; };      // gateOn — лише коли набір сюжетних місій уже є
 
   /* показник: v — число, l — підпис, p — частка (смужка знизу), go — куди веде, t — тон */
   const HUD = {
     day() {
-      const d = DY().glance(), g = gate(), o = [{ v: `${d.done}/${d.all}`, l: "справи", p: d.all ? d.done / d.all : 0, go: "#vDay .dy-tasks" },
+      const d = DY().glance(), g = gateOn(), o = [{ v: `${d.done}/${d.all}`, l: "справи", p: d.all ? d.done / d.all : 0, go: "#vDay .dy-tasks" },
         { v: d.quests, l: pl(d.quests, ["місія", "місії", "місій"]), go: "#vDay .dy-qsec" },
         { v: d.valor ? `+${d.valor}%` : "0%", l: "імпульс", p: d.valor / (DY().valorMax || 80), go: "tab:stats" }];
       if (g) { const n = days(g.g.to); o.push({ v: `${g.g.done}/${g.g.need}`, l: n ? `${g.p.id === "p0" ? "старт за" : "сюжет, ще"} ${n} д` : "сюжет, сьогодні", p: g.g.done / g.g.need, go: "tab:goals", t: g.g.passed ? "ok" : "sty" }); }
@@ -30,7 +30,7 @@
     },
     goals() {
       const g = A().glance(), s = gate(), o = [];
-      if (s) { const n = days(s.g.to); o.push({ v: `${s.g.done}/${s.g.need}`, l: "сюжетні", p: s.g.done / s.g.need, go: "#goalsBody .sty-gate", t: s.g.passed ? "ok" : "sty" }, { v: n ? `${n} д` : "сьогодні", l: s.p.id === "p0" ? "до старту" : "до кінця етапу", go: "#goalsBody .sty-card" }); }
+      if (s) { const n = days(s.g.to); if (!s.g.pending) o.push({ v: `${s.g.done}/${s.g.need}`, l: "сюжетні", p: s.g.done / s.g.need, go: "#goalsBody .sty-gate", t: s.g.passed ? "ok" : "sty" }); o.push({ v: n ? `${n} д` : "сьогодні", l: s.p.id === "p0" ? "до старту" : "до кінця етапу", go: "#goalsBody .sty-card" }); }
       o.push({ v: g.m.all ? `${g.m.done}/${g.m.all}` : "—", l: "цілі місяця", p: g.m.all ? g.m.done / g.m.all : 0, go: '#goalsBody [data-fold^="m:"]' }, { v: g.y.all ? `${g.y.done}/${g.y.all}` : "—", l: `цілі ${g.Y}`, p: g.y.all ? g.y.done / g.y.all : 0, go: '#goalsBody [data-fold^="y:"]' });
       return o;
     },

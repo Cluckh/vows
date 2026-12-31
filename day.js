@@ -445,6 +445,18 @@
     return Object.assign({ steps: hands, hands, avg: n ? Math.round(sum / n) : null }, st);
   }
 
+  /* сюжетні місії етапу (story.js, 31.12.2026): скільки днів періоду відповідають умові й найдовша серія.
+     mind — 10+ хв медитації, duo — 10+ хв Duolingo, food — доповідь із їжею «по голоду» (80+), clean — доба без зривів, vow — без зриву протоколу vid
+     (clean і vow — лише прожиті доби; доба з вікном серії vow не продовжує й не обриває). cur — серія зараз: сьогоднішній день, поки не зроблений, її не рве */
+  function spanDays(kind, from, to, vid) {
+    const t0 = today(), D = (HL && HL.days) || {}, past = kind === "clean" || kind === "vow", end = past ? (to < t0 ? to : add(t0, -1)) : to < t0 ? to : t0, F = past ? faithIdx() : null;
+    const win = kind === "vow" ? new Set(LS.get("ordo.log", []).filter((e) => e.k === "mark" && e.v === vid).map((e) => e.d)) : null;
+    const ok = { mind: (k) => mindDay(D[k]), duo: (k) => appMin(k, "duolingo") >= 10, food: (k) => { const J = S.journal[k]; return !!(J && J.sent && J.meal === "g"); }, clean: (k) => faithful(F, k), vow: (k) => faithful(F, k, vid) }[kind];
+    let n = 0, run = 0, best = 0;
+    for (let k = from; k <= end; k = add(k, 1)) { if (ok(k)) { if (win && win.has(k)) continue; n++; run++; best = Math.max(best, run); } else if (k !== t0) run = 0; }
+    return { n, best, cur: run };
+  }
+
   /* ============================================================ ДОПОВІДЬ ===== */
   /* щоденний звіт: що було за день, настрій, позначки. Пишеться поступово (зберігається з кожною літерою),
      «Віддати доповідь» — і ціль «Journaling» закривається; писар читає доповіді й зважає на них у квестах, подіях і листах-зведеннях */
@@ -2150,7 +2162,7 @@
       streak_gt: (o) => Object.entries(o || {}).every(([id, n]) => { const v = (D().VOWS || []).find((x) => x.id === id), A = API(); return !!(v && A.streak) && A.streak(v) > n; }),
       streak_lt: (o) => Object.entries(o || {}).every(([id, n]) => { const v = (D().VOWS || []).find((x) => x.id === id), A = API(); return !!(v && A.streak) && A.streak(v) < n; }),
       gate_ok: (id) => { const g = window.ORDO_STORY && window.ORDO_STORY.gate ? window.ORDO_STORY.gate(id) : null; return !!(g && g.passed); },
-      gate_no: (id) => { const g = window.ORDO_STORY && window.ORDO_STORY.gate ? window.ORDO_STORY.gate(id) : null; return !!(g && !g.passed && !(g.over && stale(g.to))); },
+      gate_no: (id) => { const g = window.ORDO_STORY && window.ORDO_STORY.gate ? window.ORDO_STORY.gate(id) : null; return !!(g && !g.passed && !g.pending && !(g.over && stale(g.to))); },
       /* 9.12.2026 (власник: «можуть бути цепочки — але показувати лише коли я переглянув перші елементи»): seen — сцени (id моментів), які пілот
          уже бачив (на будь-якому пристрої: S.mom синхронізується); unseen — не бачив (для версії із зав'язкою замість продовження) */
       seen: (v) => (Array.isArray(v) ? v : [v]).every((id) => !!(S.mom && S.mom[id])),
@@ -3407,7 +3419,7 @@
     const nm = (() => { const d = new Date(+t0.slice(0, 4), +t0.slice(5, 7), 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; })(), ny = String(+yk + 1);
     const SY = window.ORDO_STORY, story = (() => { try { const p = SY && SY.period ? SY.period() : null, g = p && SY.gateOf ? SY.gateOf(p) : null;
       return p ? { period: { id: p.id, t: p.t, from: p.from, to: p.to }, stops: (p.stops || []).map((x) => ({ d: x.d, t: x.t })), launched: SY.launched ? !!SY.launched() : null,
-        gate: g ? { id: g.id, t: g.t, need: g.need, done: g.done, passed: g.passed, from: g.from, to: g.to, left: g.left, items: g.items.map((x) => ({ t: x.t, k: x.k, n: x.n, v: Math.round(x.v || 0), ok: x.ok })) } : null,
+        gate: g ? { id: g.id, t: g.t, need: g.need, done: g.done, passed: g.passed, pending: g.pending || undefined, from: g.from, to: g.to, left: g.left, items: g.items.map((x) => ({ t: x.t, k: x.k, n: x.n, v: Math.round(x.v || 0), ok: x.ok })) } : null,
         scenesSeen: (((D().STORY || {}).scenes || []).filter((m) => S.mom && S.mom[m.id]).map((m) => m.id)) } : null; } catch (e) { return null; } })();
     const crew = (() => { const L = D().LIFE || {}, o = {}, CR = window.ORDO_CREW; Object.keys(L).forEach((w) => { let h = []; try { h = JSON.parse(localStorage.getItem("ordo.hall.life." + w) || "[]") || []; } catch (e) {} o[w] = { heard: h.length, of: L[w].length, bios: h.map((i) => (L[w][i] || {}).bio).filter(Boolean) }; if (CR) { o[w].ap = CR.ap(w); o[w].level = CR.level(w); } });
       if (CR) { const C = CR.get(); o.flags = Object.fromEntries(Object.entries(C.flags || {}).filter(([, v]) => v)); o.apLog = (CR.hist ? CR.hist() : Object.values(C.log || {})).filter((e) => e && e.d >= add(t0, -21)).sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-30); }
@@ -3580,7 +3592,7 @@
   }
   function shown() { settle(); render(); setTimeout(scenes, 700); }
 
-  window.ORDO_DAY = { init, glance, liftDue: () => !!liftDue(), rarAt: (id, k) => { const t = S.tasks[id]; return t ? effRar(ver(t, k), k) : null; }, health: () => HL, hFix: (k, m) => hFixOf(k, m), arcs, cond: (c) => momentIf(c), writerState: () => writerState(), orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, renderMedals, holdOf, holdHTML, moveInfo: () => moveIdx(), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, openJournal, periodSteps, periodHands, periodMind, pokerDays: () => (PK && PK.days) || {}, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, boardSig, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
+  window.ORDO_DAY = { init, glance, liftDue: () => !!liftDue(), rarAt: (id, k) => { const t = S.tasks[id]; return t ? effRar(ver(t, k), k) : null; }, health: () => HL, hFix: (k, m) => hFixOf(k, m), arcs, cond: (c) => momentIf(c), writerState: () => writerState(), orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, renderMedals, holdOf, holdHTML, moveInfo: () => moveIdx(), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, spanDays, gateSets: () => (DROP && DROP.gates) || null, openJournal, periodSteps, periodHands, periodMind, pokerDays: () => (PK && PK.days) || {}, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, boardSig, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
     nextGym: (from) => nextMarked(from, (t) => isGym(t) && !CARDIO_RE.test(t.t || "")), nextCardio: (from) => nextMarked(from, (t) => CARDIO_RE.test(t.t || "")),
     rwAt: () => (X && X.rw && X.rw[RW_DAY]) || 0, rwAt2: () => (X && X.rw && X.rw[RW_DAY + ":2"]) || 0, purge, sleepMin: (k) => { const h = hDay(k) || {}; return h.sleepMin || (S.sleep[k] && S.sleep[k].min) || null; }, ranks: () => RANKS, openChron: (L) => { const c = chapterOf(L) || (D().CHRONICLE || [])[0]; if (c) openSheet("chron", c.n); }, trainDays, gymOpen, sessions, roughNight, nightKind: (k) => (S.night[k] || {}).kind || null, isFullDay: (k) => perfect(k),
     books: () => BK, bookStart: (t, pages, art) => { const nid = "b" + uid(); BK.list[nid] = { id: nid, t, pages: pages || null, from: 0, start: today(), mt: Date.now(), art: art || null }; BK.cur = nid; BK.curAt = Date.now(); saveBK(); render(); return nid; },

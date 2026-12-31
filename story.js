@@ -24,26 +24,45 @@
   }
 
   /* --- сюжетні місії: що зараховано --- */
+  /* 31.12.2026 (Андрій: «сюжетки мають бути на ці періоди… повинно бути різноманіття»): місії рахуються за весь етап, від g.from до g.to, а не за останній місяць.
+     k: train (зал + кардіо, днів) · gym (лише зал) · hands · stepsAvg · journal · mind (дні 10+ хв) · mindRun (днів поспіль) · duo (дні 10+ хв) · food (дні з оцінкою їжі 80+) ·
+     clean (діб без жодного зриву) · cleanRun (поспіль) · vowRun (діб поспіль без зриву протоколу it.vow; доба з вікном не рахується, але й не обриває) · game (гру it.re пройдено в Бібліотеці від it.since) */
+  const monthsOf = (a, b) => { const o = []; for (let m = a.slice(0, 7); m <= b.slice(0, 7); m = nextMk(m)) o.push(m); return o; };
+  const RUN = { mindRun: "mind", cleanRun: "clean", vowRun: "vow" }, DAYS = { mind: 1, duo: 1, food: 1, clean: 1 };
+  const PACED = { train: 1, gym: 1, hands: 1, journal: 1, mind: 1, duo: 1, food: 1, clean: 1 };       // де є рівний темп: риска «сьогодні» на шкалі
+  function runNow(g, it) { try { const r = RUN[it.k] && DY().spanDays && DY().spanDays(RUN[it.k], g.from, g.to, it.vow); return r ? r.cur : null; } catch (e) { return null; } }
   function metric(g, it) {
     const A = DY(), end = g.to < today() ? g.to : today();
     try {
+      if (RUN[it.k]) return A.spanDays ? A.spanDays(RUN[it.k], g.from, g.to, it.vow).best : 0;
+      if (DAYS[it.k]) return A.spanDays ? A.spanDays(it.k, g.from, g.to).n : 0;
+      if (it.k === "gym") return A.trainDays ? A.trainDays(g.from, end).gym.length : 0;
+      if (it.k === "game") { const L = window.ORDO_ARM && window.ORDO_ARM.libGames ? window.ORDO_ARM.libGames() : [], re = new RegExp(it.re, "i"); return L.some((x) => x.st === "done" && re.test(x.t || "") && (x.d || "") >= (it.since || g.from) && x.d <= g.to) ? 1 : 0; }
       if (it.k === "train") { const td = A.trainDays ? A.trainDays(g.from, end) : null; return td ? new Set(td.gym.concat(td.cardio)).size : 0; }
-      if (it.k === "hands") { const h = A.periodHands ? A.periodHands(g.month) : null; return h ? h.hands || 0 : 0; }
-      if (it.k === "stepsAvg") { const s = A.periodSteps ? A.periodSteps(g.month) : null; return s && s.avg ? s.avg : 0; }
+      if (it.k === "hands") return monthsOf(g.from, end).reduce((a, m) => a + ((A.periodHands && A.periodHands(m)) || { hands: 0 }).hands, 0);
+      if (it.k === "stepsAvg") {          // середнє за місяці етапу, зважене на дні з даними (сьогоднішній незакінчений день не рахується, як і в periodSteps)
+        const H = (A.health && A.health() || {}).days || {}, t0 = today(), L = monthsOf(g.from, end).map((m) => ({ s: A.periodSteps ? A.periodSteps(m) : null, n: Object.keys(H).filter((k) => k.startsWith(m) && k < t0 && H[k].steps != null).length })).filter((x) => x.s && x.s.avg);
+        const n = L.reduce((a, x) => a + x.n, 0); return n ? Math.round(L.reduce((a, x) => a + x.s.avg * x.n, 0) / n) : L.length ? L[0].s.avg : 0; }
       if (it.k === "journal") return A.journalCount ? A.journalCount(g.from, g.to) : 0;
-      if (it.k === "mind") { const m = A.periodMind ? A.periodMind(g.month) : null; return m ? m.steps || 0 : 0; }
     } catch (e) {}
     return 0;
   }
   function evalGate(g) {
     const items = g.items.map((it) => { const v = today() < g.from ? 0 : metric(g, it); return Object.assign({}, it, { v, ok: v >= it.n }); });
     const done = items.filter((x) => x.ok).length;
-    return Object.assign({}, g, { items, done, passed: done >= g.need, open: today() >= g.from && today() <= g.to, over: today() > g.to, left: Math.max(0, days(today(), g.to)) });
+    return Object.assign({}, g, { items, done, pending: !items.length, passed: items.length > 0 && done >= g.need, open: today() >= g.from && today() <= g.to, over: today() > g.to, left: Math.max(0, days(today(), g.to)) });
   }
   /* 18.12.2026: умову етапу не виконано до кінця місяця — етап триває ще місяць, і ті самі сюжетні місії повторюються на цей місяць
      (id «g-2026-12+1»), а наступний етап починається пізніше й «наздоганяє» маршрут (його кінець не зсувається).
      Раніше зсув чекав ручної правки дат у data.js, тож 1 січня застосунок показав би етап I і заставку навіть без старту. */
   const nextMk = (m) => { const [y, mo] = m.split("-").map(Number); return mo === 12 ? `${y + 1}-01` : `${y}-${p2(mo + 1)}`; };
+  /* норма місії під строк: n — за весь етап, m — за один місяць (повтор умови або етап, скорочений запізненням); між ними — рівно. {n} і {w} у назві — число й слово до нього */
+  const plw = (n, f) => { const a = n % 100, b = n % 10; return a > 10 && a < 20 ? f[2] : b > 1 && b < 5 ? f[1] : b === 1 ? f[0] : f[2]; };
+  function fit(g0, from, to) {
+    const full = days(g0.from, g0.to) + 1, d = days(from, to) + 1;
+    return g0.items.map((it) => { let n = it.n; if (it.m != null && d < full) { const st = it.step || 1; n = Math.round((it.m + (it.n - it.m) * Math.max(0, d - 31) / Math.max(1, full - 31)) / st) * st; }
+      return Object.assign({}, it, { n, t: String(it.t).replace("{n}", fmt(n)).replace("{w}", it.w ? plw(n, it.w) : "") }); });
+  }
   const lastDay = (m) => { const [y, mo] = m.split("-").map(Number); return `${m}-${p2(new Date(y, mo, 0).getDate())}`; };
   /* 24.12.2026: етап почався пізніше — точки, чиї дати вже минули, стають рівномірно між новим початком і найближчою точкою, яка ще попереду (вона й далі лишаються на своїх
      датах: маршрут наздоганяє). Раніше після перенесеного старту карта й 3D показували Місяць уже позаду, хоча корабель щойно злетів */
@@ -56,26 +75,32 @@
      «летів» без старту); між етапами — як було, до двох повторів. Етап, який повтори попереднього проковтнули цілком, триває щонайменше місяць,
      і його місії — того місяця. Вирок рахується наново щокілька секунд: раніше він застигав на добу, і дані, що доїхали вранці 1-го, нічого не міняли.
      Обʼєкти міняємо лише коли змінився сам маршрут (period() і S() порівнюють етапи за посиланням) */
+  /* 31.12.2026 (Андрій: «сюжетки ти не маєш прям зараз генерувати, по розвитку сюжета та моїм метрикам орієнтуйся»): набір місій етапу складає Каллі ближче до діла,
+     і він приходить у її видачі (DROP.gates { "<id воріт>": { items, need?, t?, sub?, again? } }, tools/story.mjs gatesCheck). Доки набору нема — ворота pending: нічого не рахуємо й
+     етап не затягуємо; щойно є — рахуємо від початку етапу */
+  const withSets = (St) => { const G = DY().gateSets ? DY().gateSets() : null; return { sig: G ? JSON.stringify(G) : "", gates: St.gates.map((g) => (G && G[g.id] && Array.isArray(G[g.id].items) ? Object.assign({}, g, G[g.id]) : g)) }; };
   let effAt = 0, effK = "", effSrc = null, effSig = "", effV = null;
+  const settled = (g) => { const e = evalGate(g); return e.passed || e.pending; };
   function S() {
     const St = S0(); if (!St) return null; const k = today(), now = Date.now();
     if (effV && effK === k && effSrc === St && now >= effAt && now - effAt < 3000) return effV;
-    const periods = St.periods.map((p) => Object.assign({}, p)), gates = [];
-    St.gates.forEach((g0) => {
-      const i = periods.findIndex((p) => p.id === g0.period), p = periods[i], q = periods[i + 1]; let g = g0, n = 0;
+    const periods = St.periods.map((p) => Object.assign({}, p)), gates = [], W = withSets(St);
+    W.gates.forEach((g0) => {
+      const i = periods.findIndex((p) => p.id === g0.period), p = periods[i], q = periods[i + 1]; let g = Object.assign({}, g0, { items: fit(g0, g0.from, g0.to) }), n = 0;
       const next = () => { const m = nextMk(g.month), was = p.to; n++;
         g = Object.assign({}, g0, { id: `${g0.id}+${n}`, month: m, from: `${m}-01`, to: lastDay(m), retry: n, base: g0.id });
         /* 24.12.2026: текст повтору — про новий строк («до 31 січня», «середнє за січень»), а не слова першої спроби */
         if (g0.again) g.sub = g0.again.replace(/\{to\}/g, human(g.to));
-        g.items = g0.items.map((it) => Object.assign({}, it, { d: String(it.d || "").replace(/середнє за [а-яіїєґ]+/i, `середнє за ${MONN[+m.slice(5) - 1]}`) }));
+        g.items = fit(g0, g.from, g.to).map((it) => Object.assign({}, it, { d: String(it.d || "").replace(/середнє за [а-яіїєґ]+/i, `середнє за ${MONN[+m.slice(5) - 1]}`) }));
         p.to = g.to; if (q) q.from = nextKey(g.to);
         if (i === 0) p.stops = p.stops.map((s) => (s.d === was ? Object.assign({}, s, { d: g.to }) : s)); };       // точка «Старт» — у новий день старту
       while (p && p.from > g.to) next();
+      if (p && p.from > g.from) g = Object.assign({}, g, { from: p.from, items: fit(g0, p.from, g.to) });      // етап почався пізніше — рахуємо від його початку, норма менша
       gates.push(g);
-      for (let r = 0; p && (i === 0 || !q || r < 2) && k > g.to && !evalGate(g).passed; r++) { next(); gates.push(g); }
+      for (let r = 0; p && (i === 0 || !q || r < 2) && k > g.to && !settled(g); r++) { next(); gates.push(g); }
     });
     periods.forEach((p, i) => { if (i && p.from !== St.periods[i].from) p.stops = squeeze(p.stops, p.from, p.to); });
-    const sig = periods.map((p) => p.from + p.to).concat(gates.map((g) => g.id)).join();
+    const sig = periods.map((p) => p.from + p.to).concat(gates.map((g) => g.id), W.sig).join();
     effAt = now; if (effV && effSrc === St && effSig === sig) { effK = k; return effV; }
     effK = k; effSrc = St; effSig = sig; effV = Object.assign({}, St, { periods, gates }); return effV;
   }
@@ -124,11 +149,15 @@
   /* --- картка для «Курсу» (і коротка для «Доби») --- */
   function gateHTML(g) {
     if (!g) return "";
+    if (g.pending) return g.over ? "" : `<div class="sty-gate"><div class="sty-gate__h"><span class="sty-tag">СЮЖЕТ</span><b>${esc(g.t)}</b><em>${g.open ? "набір ще складається" : `з ${human(g.from)}`}</em></div>
+      <p class="sty-gate__sub">Каллі складе сюжетні місії цього етапу за тим, як піде політ. Рахуватимуться вони від ${human(g.from)} до ${human(g.to)}, тож жодна доба не пропаде.</p></div>`;
     const state = g.passed ? (g.over || today() >= g.to ? (g.period === "p0" ? "Старт підтверджено" : "Курс підтверджено") : `Умову виконано — ${g.period === "p0" ? "старт" : "перехід"} ${human(g.to)}`) : g.over ? "Не встигли — етап зсувається" : !g.open ? `рахуємо з ${human(g.from)}` : `${g.done} з ${g.need} · ${g.left ? `лишилось ${g.left} ${dobW(g.left)}` : "останній день"}`;
+    const tick = g.open && !g.passed && days(g.from, g.to) > 40 ? Math.min(99, Math.round(100 * days(g.from, today()) / (days(g.from, g.to) + 1))) : null;      // довгий етап: риска темпу (31.12.2026)
     return `<div class="sty-gate${g.passed ? " is-ok" : ""}"><div class="sty-gate__h"><span class="sty-tag">СЮЖЕТ</span><b>${esc(g.t)}</b><em>${esc(state)}</em></div>
       <p class="sty-gate__sub">${esc(g.sub)}</p>
-      <ul class="sty-gate__list">${g.items.map((it) => { const pct = Math.min(100, Math.round(100 * it.v / it.n)); const K = (D().KEEPERS || {})[it.who] || (it.who === "chronicler" ? D().CHRONICLER : null) || {};
-        return `<li class="${it.ok ? "is-ok" : ""}">${K.art ? `<img src="${esc(K.art)}" alt="">` : ""}<div><b>${it.ok ? "✓ " : ""}${esc(it.t)}</b><span>${esc(it.d)}</span><i class="sty-bar"><i style="width:${pct}%"></i></i><em>${fmt(it.v)} / ${fmt(it.n)}</em></div></li>`; }).join("")}</ul></div>`;
+      ${tick != null ? `<p class="sty-gate__pace"><i></i>де ти був би сьогодні за рівного темпу</p>` : ""}
+      <ul class="sty-gate__list">${g.items.map((it) => { const pct = Math.min(100, Math.round(100 * it.v / it.n)), cur = g.open && !it.ok ? runNow(g, it) : null; const K = (D().KEEPERS || {})[it.who] || (it.who === "chronicler" ? D().CHRONICLER : null) || {};
+        return `<li class="${it.ok ? "is-ok" : ""}">${K.art ? `<img src="${esc(K.art)}" alt="">` : ""}<div><b>${it.ok ? "✓ " : ""}${esc(it.t)}</b><span>${esc(it.d)}${cur ? ` · зараз ${cur} поспіль` : ""}</span><i class="sty-bar"><i style="width:${pct}%"></i>${tick != null && PACED[it.k] && !it.ok ? `<u style="left:${tick}%"></u>` : ""}</i><em>${fmt(it.v)} / ${fmt(it.n)}</em></div></li>`; }).join("")}</ul></div>`;
   }
   function cardHTML() {
     const p = period(); if (!p) return "";
@@ -148,7 +177,7 @@
         <ol>${a.parts.map((x, j) => `<li><button type="button" class="sty-arc__p rar-${esc(x.rar)}" data-arc-play="${esc(x.key)}">${x.art ? `<img src="${esc(x.art)}" alt="">` : ""}<span><i>${j + 1} · ${esc(dm(x.d))}${x.who ? " · " + esc(x.who) : ""}</i>${esc(x.title)}</span></button></li>`).join("")}</ol></details>`).join("")}</div>`;
   }
   function miniHTML() {
-    const p = period(), g = p && gateOf(p); if (!g || g.over || !g.open) return "";          // 18.12: місії наступного етапу — лише коли відкрились (не «0/3 · до старту 0 діб» у січні)
+    const p = period(), g = p && gateOf(p); if (!g || g.over || !g.open || g.pending) return "";          // 18.12: місії наступного етапу — лише коли відкрились (не «0/3 · до старту 0 діб» у січні)
     const n = Math.max(0, days(today(), g.to)), dw = dobW(n);
     return `<button type="button" class="sty-mini${g.passed ? " is-ok" : ""}" data-sty-go="1"><span class="sty-tag">СЮЖЕТ</span><b>${esc(g.t)}</b><em>${g.done}/${g.need} ${g.need === 1 ? "місії" : "місій"} · ${n ? `${p.id === "p0" ? "до старту" : "лишилось"} ${n} ${dw}` : "останній день"}</em></button>`;
   }

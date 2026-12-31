@@ -178,7 +178,7 @@
     || /вірн|сповід|доповід|вечор|ранк|тренуван|кардіо|(^|[^а-яіїєґ])зал|крок|^роздач$|по голоду|без перебор|сторін/i.test((q.unit || "").trim());
 
   /* ==================================================== ПРОТОКОЛИ ===== */
-  /* v — { id, start, window?: { limit, gap?, perDay? } }; start тут — уже чинний старт (STARTS[v.id] або v.start) */
+  /* v — { id, start, window?: { limit, gap?, perDay?, multi? } }; start тут — уже чинний старт (STARTS[v.id] або v.start) */
   const r2 = (x) => Math.round(x * 100) / 100;
   const marks = (LOG, v, a, b) => new Set(LOG.filter((e) => e.k === "mark" && e.v === v.id && e.d >= a && e.d < b).map((e) => e.d)).size;
   /* стрік: дні від старту мінус заморожені вікнами (до сьогодні) */
@@ -207,14 +207,17 @@
   const overWin = (LOG, v, mk, used, f) => used + f > limitOf(LOG, v, mk) + 0.001;
   const logOn = (LOG, v, k, d) => LOG.find((e) => e.k === k && e.v === v.id && e.d === d);
   /* ціле вікно на сьогодні поглинає частку, яку вже зняла доповідь */
-  const usedToday = (LOG, SPENT, v, today) => { const p = logOn(LOG, v, "part", today); return r2(windowsUsed(LOG, SPENT, v, today.slice(0, 7)) - (p ? winOf(p) : 0)); };
+  const usedToday = (LOG, SPENT, v, today) => { const p = v.window.multi ? null : logOn(LOG, v, "part", today); return r2(windowsUsed(LOG, SPENT, v, today.slice(0, 7)) - (p ? winOf(p) : 0)); };
   const sinceMark = (LOG, v, today) => { const last = LOG.filter((e) => e.k === "mark" && e.v === v.id && e.d < today).map((e) => e.d).sort().pop(); return last ? diff(last, today) : Infinity; };
+  /* window.multi (31.12.2026, Андрій про Фільтр: «4 на місяць без правила проміжку, хоч 4 за день») — кожна відмітка дня знімає окреме вікно, день заморожено один раз.
+     Зрив прибирає відмітки свого дня; щоб витрачені вікна не повернулись, їх лишає запис part із цією сумою */
+  const spentOn = (LOG, v, d) => v.window && v.window.multi ? r2(LOG.reduce((a, e) => a + (e.v === v.id && e.d === d ? winOf(e) : 0), 0)) : 0;
   function markPlan(LOG, SPENT, v, today, n) {
     const W = v.window, ex = logOn(LOG, v, "mark", today);
     if (W.perDay && n > W.perDay) return "breach-count";
     if (W.gap && sinceMark(LOG, v, today) < W.gap) return "breach-gap";
     if (ex && W.perDay) return "update";
-    if (ex) return "same";                                                // друга відмітка того ж дня — вікно вдруге не витрачається
+    if (ex && !W.multi) return "same";                                                // друга відмітка того ж дня — вікно вдруге не витрачається
     return overWin(LOG, v, today.slice(0, 7), usedToday(LOG, SPENT, v, today), 1) ? "breach-limit" : "mark";
   }
   /* їжа дня: число 0–100, зона й частка вікна Раціону. 80+ — 0; 80→30 — 0…0,5; 30→0 — 0,5…1. Діє з MEAL_FROM.
@@ -300,5 +303,5 @@
 
   root.ORDO_RULES = { p2, dt, add, diff, wd, dim, endOfMonth, wkKey, WD, MG, human, many, pl, ECON, RK, rarOf, effRar, XP_START_DAY, RANKS, need, levelOf,
     VKEYS, ver, lohHalf, lohCut, occurs, repText, rec, items, stOf, carryPlan, chainBefore, MOVE_FROM, MOVE_FREE, moveIdx, srcOf, isGym, qAuto,
-    r2, streak, streakAt, winOf, windowsUsed, plusIn, limitOf, overWin, logOn, usedToday, sinceMark, markPlan, MEAL_FROM, FOODS, foodMark, foodZone, mealCost, HOLD_FROM, HOLD_TASKS, HOLD_LATE, holdOf, CREW_FROM, CREW_MAX, VOW2CREW, crewLevel, crewSim, goalSrc };
+    r2, streak, streakAt, winOf, windowsUsed, plusIn, limitOf, overWin, logOn, usedToday, sinceMark, spentOn, markPlan, MEAL_FROM, FOODS, foodMark, foodZone, mealCost, HOLD_FROM, HOLD_TASKS, HOLD_LATE, holdOf, CREW_FROM, CREW_MAX, VOW2CREW, crewLevel, crewSim, goalSrc };
 })(globalThis);

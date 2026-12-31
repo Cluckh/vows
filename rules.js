@@ -213,8 +213,16 @@
     if (ex) return "same";                                                // друга відмітка того ж дня — вікно вдруге не витрачається
     return overWin(v, usedToday(LOG, SPENT, v, today), 1) ? "breach-limit" : "mark";
   }
-  /* їжа дня 0–100 (22.12.2026): зона й частка вікна Раціону. 80+ — 0; 80→30 — 0…0,5; 30→0 — 0,5…1. Діє з MEAL_FROM */
+  /* їжа дня: число 0–100, зона й частка вікна Раціону. 80+ — 0; 80→30 — 0…0,5; 30→0 — 0,5…1. Діє з MEAL_FROM.
+     З 31.12.2026 число ставлять пʼять відміток FOODS (раніше — слайдер, у доповідях 22–31.12 є й проміжні); ціни — та сама формула: 0 · 0 · 0,3 · 0,5 · 1 */
   const MEAL_FROM = "2027-01-01";
+  const FOODS = [
+    { n: 0, t: "повний перебір", d: "їв і не міг спинитися" },
+    { n: 30, t: "переїв", d: "відчув це тілом: важко, забагато" },
+    { n: 50, t: "зайве", d: "зайвий прийом їжі або солодке без міри" },
+    { n: 80, t: "дрібниця", d: "одна дрібниця понад голод" },
+    { n: 100, t: "по голоду", d: "їв рівно стільки, скільки треба" }];
+  const foodMark = (n) => FOODS.find((x) => x.n === n) || null;
   const foodZone = (n) => n == null ? null : n >= 80 ? "g" : n >= 30 ? "y" : "r";
   const mealCost = (n) => n == null || n >= 80 ? 0 : r2(n >= 30 ? (80 - n) / 100 : 0.5 + (30 - n) / 60);
 
@@ -288,5 +296,5 @@
 
   root.ORDO_RULES = { p2, dt, add, diff, wd, dim, endOfMonth, wkKey, WD, MG, human, many, pl, ECON, RK, rarOf, effRar, XP_START_DAY, RANKS, need, levelOf,
     VKEYS, ver, lohHalf, lohCut, occurs, repText, rec, items, stOf, carryPlan, chainBefore, MOVE_FROM, MOVE_FREE, moveIdx, srcOf, isGym, qAuto,
-    r2, streak, streakAt, winOf, windowsUsed, overWin, logOn, usedToday, sinceMark, markPlan, MEAL_FROM, foodZone, mealCost, HOLD_FROM, HOLD_TASKS, HOLD_LATE, holdOf, CREW_FROM, CREW_MAX, VOW2CREW, crewLevel, crewSim, goalSrc };
+    r2, streak, streakAt, winOf, windowsUsed, overWin, logOn, usedToday, sinceMark, markPlan, MEAL_FROM, FOODS, foodMark, foodZone, mealCost, HOLD_FROM, HOLD_TASKS, HOLD_LATE, holdOf, CREW_FROM, CREW_MAX, VOW2CREW, crewLevel, crewSim, goalSrc };
 })(globalThis);

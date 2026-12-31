@@ -3079,3 +3079,26 @@ body[data-place="p4"] .scene i{background-image:url(art/s/bg-p4.webp)}
 .rl-key{display:flex;flex-wrap:wrap;gap:4px 16px;margin:2px 0 8px;font-family:var(--f-ui);font-size:12px;color:var(--ash)}
 .rl-key span::before{content:"";display:inline-block;width:11px;height:11px;margin-right:7px;border-radius:4px;vertical-align:-1px;border:2px solid #7fe3ae}
 .rl-key span.is-cd::before{border:2px dashed #8fa3bd}
+/* дії обладнання на місії (31.12.2026): кнопки в аркуші, позначки готового в рядку місії */
+.ac{--rc:#cfc8b8;display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin:14px 0 4px}
+.ac-h{grid-column:1/-1;font-family:var(--f-ui);font-size:12px;color:var(--ash);text-align:left}
+.ac-b{appearance:none;background:rgba(10,19,34,.55);border:2px solid #7fe3ae;border-radius:14px;padding:10px 6px 9px;display:grid;justify-items:center;align-content:start;gap:2px;color:var(--bone);font-family:var(--f-ui);cursor:pointer;min-width:0}
+.ac-b.is-cd{border:2px dashed #8fa3bd;cursor:default}
+.ac-b.is-cd .ac-f{opacity:.42;filter:grayscale(.7)}
+.ac-f{width:46px;height:46px;display:grid;place-items:center;margin-bottom:3px}
+.ac-f .ac-img,.ac-f .rl-gem{width:46px;height:46px;border-radius:10px}
+.ac-b b{font-size:13.5px;font-weight:600;line-height:1.2}
+.ac-n{font-size:12px;line-height:1.25;color:var(--ash);overflow-wrap:anywhere}
+.ac-b em{font-style:normal;font-size:12px;color:#7fe3ae}
+.ac-b.is-cd em{color:#a9bbd3}
+.ac-b:focus-visible{outline:2px solid #cfe9ff;outline-offset:2px}
+.dy-q__ac{display:flex;align-items:center;gap:4px;margin-top:6px;font-family:var(--f-ui);font-size:12px;color:#7fe3ae}
+.dy-q__ac i{width:20px;height:20px;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px rgba(127,227,174,.6);flex:none;display:grid;place-items:center}
+.dy-q__ac i .ac-img,.dy-q__ac i .rl-gem{width:20px;height:20px;border-radius:0}
+.dy-q__ac i .gd-tk{width:20px;height:20px}.dy-q__ac i .gd-tk svg{width:12px;height:12px}
+.dy-q__ac em{font-style:normal;margin-left:3px}
+/* предмети під акцент */
+.rl-cdt.is-act{color:#8fd0ff}
+.rl-pair{opacity:.65}.rl-pair.is-on{opacity:1;color:#8fd0ff}
+.gd-rl{appearance:none;background:none;border:0;padding:0;width:48px;height:48px;flex:none;border-radius:12px;box-shadow:0 0 0 1.5px var(--rc);cursor:pointer}
+.gd-sheet .rl-lore{margin-bottom:14px}.gd-sheet .btn+.btn--gold{margin-top:10px}

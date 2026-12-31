@@ -1689,6 +1689,7 @@
             st: "offer", offerOn: t0, cur: q.cur || 0, retry: 1, from0: q.from, path: q.path || null });
         }
       }
+      if (q.st === "offer" && q.swap && !Q.list.some((o) => o.id === q.swap && o.st === "active")) { q.st = "lapsed"; q.at = Date.now(); }     // заміна місії, якої вже нема в роботі
       if (q.st === "offer" && q.offerOn && diff(q.offerOn, t0) >= 1) { q.st = "lapsed"; q.at = Date.now(); }          // пропозиція живе один день: не відповів — уранці її вже нема
       const id = `q:${q.id}`;
       if (q.st === "done") X.e[id] = { d: q.end || t0, xp: q.xp, src: "quest", why: q.t };
@@ -1701,9 +1702,9 @@
   /* only — конкретний квест (писар призначив на дату); квести з датою в випадковий розіграш не потрапляють */
   /* обладнання: ефект з одягненого (gold.js) */
   const GEAR = (type) => (window.ORDO_GOLD && window.ORDO_GOLD.gear ? window.ORDO_GOLD.gear(type) : 0);
-  function draw(rar, tag, only) {
-    if (!only && rar !== "myth" && GEAR("questUp") > 0 && Q.clock.up !== wkKey(today())) { Q.clock.up = wkKey(today()); rar = rar === "legend" ? "myth" : "legend"; }     // обладнання: раз на тиждень — квест на рідкість вищий
-    const seen = new Set(Q.list.filter((q) => q.st !== "void" || q.reset).map((q) => q.pid)), can = (p) => (only ? p.id === only : !p.offerOn && (!p.path || (!tag && pathFits(p) && !seen.has(p.id) && pathDue(PATH_GAP)))) && (p.type !== "budget" || (T() && T().ready() && (!p.limitPct || T().avgWeek(p.cats)))) && (!p.pledge || p.pledge === "all" || (() => { const x = ((LS.get("ordo.pledge", null) || {}).list || {})[p.pledge]; return !!(x && !x.broken); })()) && (!p.app || appTracked(p.app)) && (only || p.path || !lostOf(p.giver));
+  /* noPath — заміна (31.12.2026): місія основного шляху приходить сама, у заміну не йде. «На рідкість вища» — тепер кнопка на місії (swapQuest), а не сама */
+  function draw(rar, tag, only, noPath) {
+    const seen = new Set(Q.list.filter((q) => q.st !== "void" || q.reset).map((q) => q.pid)), can = (p) => (only ? p.id === only : !p.offerOn && (!p.path || (!noPath && !tag && pathFits(p) && !seen.has(p.id) && pathDue(PATH_GAP)))) && (p.type !== "budget" || (T() && T().ready() && (!p.limitPct || T().avgWeek(p.cats)))) && (!p.pledge || p.pledge === "all" || (() => { const x = ((LS.get("ordo.pledge", null) || {}).list || {})[p.pledge]; return !!(x && !x.broken); })()) && (!p.app || appTracked(p.app)) && (only || p.path || !lostOf(p.giver));
     let c = pool().filter((p) => (only || p.rar === rar) && can(p) && !seen.has(p.id) && (!tag || (p.tags || []).includes(tag)));
     const free = (p) => p.rar === rar && can(p) && !Q.list.some((q) => q.pid === p.id && (q.st === "active" || q.st === "offer"));
     if (!c.length && tag) c = pool().filter((p) => free(p) && (p.tags || []).includes(tag));      // тематичні можна повторювати
@@ -1781,7 +1782,7 @@
      «Надолужити» й Маневр додають нову місію, лише коли є місце: усього ≤ 5 (активні + пропозиції), рідкісних ≤ 3, легендарна ≤ 1, міфічна ≤ 1 — те саме правило, що в WRITER §6 для Каллі.
      Датовані місії писаря (сюжет) і заміни (полегшене, друге дихання) — поза стелею: Каллі сама не дає нових, коли активних ≥ 5. Тригер без місця — згорає (він про мить, а не на потім) */
   const QCAP = { all: 5, rare: 3, legend: 1, myth: 1 };
-  const room = (rar) => { const A = Q.list.filter((q) => q.st === "active" || q.st === "offer"); return A.length < QCAP.all && (!rar || A.filter((q) => q.rar === rar).length < (QCAP[rar] || QCAP.all)); };
+  const room = (rar) => { const A = Q.list.filter((q) => q.st === "active" || (q.st === "offer" && !q.swap)); return A.length < QCAP.all && (!rar || A.filter((q) => q.rar === rar).length < (QCAP[rar] || QCAP.all)); };
   function dailyRoll() {
     const t0 = today(), again = Q.clock.roll === t0;
     /* квест, який писар призначив саме на сьогодні (під доповідь, ціль, віху), — замість випадкового, не на додачу.
@@ -1887,6 +1888,38 @@
 
   /* ============================================================ СЦЕНИ ====== */
   const glowOf = (rar) => rar;
+  const UPR = { rare: "legend", legend: "myth" };
+  /* ЗАМІНА АКТИВНОЇ МІСІЇ (31.12.2026, Андрій: «зробити, щоб навіть активний квест можна було поміняти»). До середини строку (одноденну — перші 3 год після «Приймаю»):
+     не спосіб утекти від провалу. Не можна: Маневр, блискавична, друга спроба, друге дихання. Офіцер показує заміну, і лише «Беру нову» знімає стару */
+  function swapNo(q) {
+    if (q.st !== "active" || q.stake || q.flash || q.retry || !q.from || !q.until) return "цю місію не міняють";
+    if (Q.list.some((x) => x.st === "offer" && x.swap === q.id)) return "";
+    const n = diff(q.from, q.until) + 1, el = diff(q.from, today());
+    if (Date.now() - (q.accAt || q.stAt || 0) < 3 * 3600e3 || (el * 2 < n && today() < q.until)) return "";
+    return n > 1 ? "минула середина строку" : "минуло 3 год від початку";
+  }
+  async function swapQuest(q, up) {
+    const h = H(), G = window.ORDO_GOLD; if (!h || !G || swapNo(q) || busy || h.isOpen()) return;
+    let nq = Q.list.find((x) => x.st === "offer" && x.swap === q.id);                                 // заміну вже показували й закрили — та сама, без нового заряду
+    if (!nq) {
+      nq = G.can(up ? "questUp" : "reroll") ? draw(up ? UPR[q.rar] : q.rar, null, null, true) : null;
+      if (!nq) { toast("Іншої місії такої рідкості зараз нема. Заряд цілий."); return; }
+      if (!G.use(up ? "questUp" : "reroll")) return;
+      nq.swap = q.id; Q.list.push(nq); saveQ();
+    }
+    busy = true; try { await offerScene(nq); } finally { busy = false; if (h.isOpen()) h.close(); render(); }
+  }
+  /* дії обладнання на місії: в аркуші — кнопки з предметами, у рядку місії — маленькі позначки готового */
+  function questActs(q) {
+    const G = window.ORDO_GOLD; if (q.st !== "active" || !G || !G.act || q.stake) return [];
+    const no = swapNo(q), wait = Q.list.some((x) => x.st === "offer" && x.swap === q.id), ext = q.until && q.type !== "budget" && !q.flash && !q.hold;
+    return [["re", "reroll", "Перекинути", no], UPR[q.rar] ? ["up", "questUp", "На рідкість вищу", no] : null, ["ext", "extend", "+1 доба", ext ? "" : "цю місію не продовжити"]].filter(Boolean)
+      .map(([a, kind, t, why]) => { const x = G.act(kind); if (!x && !(wait && a === "re")) return null;
+        if (wait && a !== "ext") return a === "re" ? { a, t: "Глянути заміну", ok: true, face: x ? x.face : "", n: "вже чекає", rar: x ? x.rar : "common", sub: "без нового заряду" } : null;
+        return Object.assign(x, { a, t, ok: x.ok && !why, sub: why || (x.ok ? `ще ${x.left}` : `знову ${x.renew}`) }); }).filter(Boolean);
+  }
+  const gearHTML = (q) => { const L = questActs(q); return !L.length ? "" : `<div class="ac"><div class="ac-h">Обладнання</div>${L.map((x) => `<button type="button" class="ac-b rl--${x.rar}${x.ok ? " is-ready" : " is-cd"}" data-dqs="${x.a}"${x.ok ? "" : " disabled"}><span class="ac-f">${x.face}</span><b>${x.t}</b><span class="ac-n">${esc(x.n)}</span><em>${esc(x.sub)}</em></button>`).join("")}</div>`; };
+  const gearDots = (q) => { const L = questActs(q).filter((x) => x.ok && x.a !== "ext"); return L.length ? `<span class="dy-q__ac" aria-label="готове обладнання">${L.map((x) => `<i class="rl--${x.rar}">${x.face}</i>`).join("")}<em>можна замінити</em></span>` : ""; };
   const fill = (s, o) => String(s || "").replace(/\{(\w+)\}/g, (_, k) => o[k] != null ? o[k] : "");
   /* строк ще не прийнятої місії: той самий, що порахує untilFor (24.12.2026: місії на кілька днів і «Полегшене» казали «на сьогодні») */
   const offerDue = (q) => { const u = q.until || (q.replaces && q.until0) || (q.retry ? add(today(), 1) : ""); if (u) return u === today() ? "до кінця дня" : `до ${human(u)}`;
@@ -1919,14 +1952,24 @@
       } else { q.st = "declined"; q.at = Date.now(); delete q.from; delete q.until; saveQ(); await h.say(q.decline || "Як скажеш."); }
       render(); return h.isOpen();
     }
-    const i = await h.choose(questCard(q), rr ? ["Приймаю", "Не цього разу", `Перекинути · ${G.srcShort ? G.srcShort("reroll") : ""}`] : ["Приймаю", "Не цього разу"], "hall__acts--row");
-    if (i === "closed") return false;
-    if (i === 2) {
-      const nq = draw(q.rar); if (nq && G.use("reroll")) { q.st = "rerolled"; q.at = Date.now(); Q.list.push(nq); saveQ(); await h.say("Добре. Маю для тебе інше."); return offerScene(nq); }
+    const old = q.swap ? Q.list.find((x) => x.id === q.swap && x.st === "active") : null;            // заміна активної місії: стара лишається, доки не взяв нову
+    if (q.swap && !old) { q.st = "lapsed"; q.at = Date.now(); saveQ(); return h.isOpen(); }
+    const up = UPR[q.rar] && !q.stake && !q.replaces && !q.retry && G && G.can("questUp"), opts = [[old ? "Беру нову" : "Приймаю", "yes"], [old ? `Лишаю «${old.t}»` : "Не цього разу", "no"]];
+    if (rr) opts.push([`Перекинути · ${G.srcShort ? G.srcShort("reroll") : ""}`, "re"]);
+    if (up) opts.push([`На рідкість вищу · ${G.srcShort("questUp")}`, "up"]);
+    const ix = await h.choose(questCard(q), opts.map((x) => x[0]), old || opts.length > 3 ? "hall__acts--list" : "hall__acts--row");
+    if (ix === "closed") return false;
+    const what = opts[ix][1], i = what === "yes" ? 0 : 1;
+    if (what === "re" || what === "up") {
+      const nq = draw(what === "up" ? UPR[q.rar] : q.rar, null, null, true);
+      if (nq && G.use(what === "up" ? "questUp" : "reroll")) { q.st = "rerolled"; q.at = Date.now(); nq.rr = 1; if (old) nq.swap = old.id; Q.list.push(nq); saveQ(); await h.say(what === "up" ? "Хочеш складнішого? Є таке." : "Добре. Маю для тебе інше."); return offerScene(nq); }
+      await h.say("Іншої місії такої рідкості зараз нема. Заряд цілий."); return h.isOpen() ? offerScene(q) : false;
     }
+    if (old && i !== 0) { q.st = "rerolled"; q.at = Date.now(); saveQ(); await h.say("Добре. Летимо за старим планом."); render(); return h.isOpen(); }
+    if (old) { old.st = "rerolled"; old.end = today(); old.at = Date.now(); }
     if (i === 0) {
       const nxt = ((pool().find((p) => p.id === q.pid) || {}).tags || []).includes("return");          // «з наступних днів»: день зриву не рахується
-      q.st = "active"; q.from = nxt ? add(today(), 1) : today(); q.until = q.flash ? q.from : untilFor(q.scope, q.from, q.days); q.at = Date.now();
+      q.st = "active"; q.accAt = Date.now(); q.from = nxt ? add(today(), 1) : today(); q.until = q.flash ? q.from : untilFor(q.scope, q.from, q.days); q.at = Date.now();
       if (!q.retry && !q.replaces) { const b = chainBase(q); if (b > 0) q.skip0 = b; }
       if (q.retry) { q.from = q.from0 || q.from; q.until = add(today(), 1); }          // друга спроба: зроблене рахується з початку, ще 2 дні
       if (q.replaces) {                                                               // полегшене: замінює важчий квест, той самий строк
@@ -2181,7 +2224,7 @@
         ${q.type === "count" && q.target ? `<div class="gl-bar"><i style="width:${Math.round(pr * 100)}%"></i></div><span class="dy-num">${fmtN(q.cur || 0)} <em>/ ${fmtN(q.target)} ${esc(uShow(q.unit))}${q.app && q.appMax == null && q.st === "active" && (q.cur || 0) < q.target ? ` · ще ${fmtN(q.target - (q.cur || 0))}` : ""}${(() => { const w = isSessQ(q) && sessTally(q).wait; if (!w) return ""; const d = new Date(w.at); return ` · сесія ${esc(w.s || "")} зарахується о ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; })()}</em></span>` : ""}
         ${q.app && q.appMax != null && q.st === "active" && q.from <= today() ? `<span class="dy-q__app">сьогодні ${q.app === "reading" ? "читання" : `в ${esc(appName(q.app))}`}</span>${appBar(Math.floor(appMin(today(), q.app)), q.appMax, true)}` : ""}
         ${q.hold && q.st === "active" && q.from ? (() => { const n = diff(q.from, q.until) + 1, d = Math.min(n, Math.max(0, diff(q.from, today()) + 1)); return `<div class="gl-bar"><i style="width:${Math.round((d / n) * 100)}%"></i></div><span class="dy-num">день ${d} <em>з ${n} · зарахується сам</em></span>`; })() : ""}
-        <span class="dy-q__due">${q.st === "done" ? `<b class="dy-q__won">виконано${q.end ? " " + human(q.end) : ""}</b> · ${qRew(q)}` : due}${q.st === "active" ? ` · ${qRew(q)}` : ""}</span></div>
+        <span class="dy-q__due">${q.st === "done" ? `<b class="dy-q__won">виконано${q.end ? " " + human(q.end) : ""}</b> · ${qRew(q)}` : due}${q.st === "active" ? ` · ${qRew(q)}` : ""}</span>${gearDots(q)}</div>
       ${q.st === "done" ? `<span class="dy-q__seal" aria-label="виконано">✓</span>` : ""}
       ${q.st === "active" && !qAuto(q) && !q.hold ? (q.type === "count" ? `<button type="button" class="gs-plus" data-dqplus="${q.id}" aria-label="Додати">+</button>` : `<button type="button" class="dy-mark dy-mark--q" data-dqdone="${q.id}" aria-label="Виконано"></button>`) : ""}</li>`;
   }
@@ -3292,8 +3335,7 @@
       ${canBreath(q) ? `<button class="btn btn--gold" type="button" data-dqs="breath">${window.ORDO_GOLD.tkIc ? window.ORDO_GOLD.tkIc("breath", "gd-tk--btn") : ""}Друге дихання — ще 2 дні, 85% мети</button>` : ""}
       ${q.st === "active" && q.type === "count" ? `<div class="dy-f dy-f--row dy-f--cur"><label>Зараз</label><input class="dy-in dy-in--n" id="dqC" inputmode="decimal" value="${q.cur || 0}"><span class="dy-unit">/ ${fmtN(q.target)} ${esc(uShow(q.unit))}</span></div>` : ""}
       ${q.stake ? `<p class="dy-note dy-note--t">Маневр: застава ${fmtN(q.stake)} ${q.st === "active" ? "заморожена" : q.st === "done" ? "вернулась подвоєною" : "згоріла"}. Виконаєш — ${fmtN(q.stake * 3)} ${CRED(q.stake * 3)} разом; ні — застава згорає. Відмовитись — теж згорає.</p>` : ""}
-      ${q.st === "active" && !q.stake && q.until && q.type !== "budget" && !q.flash && !q.hold && window.ORDO_GOLD && window.ORDO_GOLD.can("extend") ? `<button class="btn btn--line" type="button" data-dqs="ext">${window.ORDO_GOLD.tkIc ? window.ORDO_GOLD.tkIc("extend", "gd-tk--btn") : ""}Відстрочка +1 день</button>` : ""}
-      ${q.st === "active" && !q.stake && q.until && q.type !== "budget" && !q.flash && !q.hold && window.ORDO_GOLD && window.ORDO_GOLD.srcLabel && window.ORDO_GOLD.srcLabel("extend") ? `<p class="dy-note">${esc(window.ORDO_GOLD.srcLabel("extend"))}</p>` : ""}
+      ${gearHTML(q)}
       ${q.st === "active" && q.hold ? `<p class="dy-note dy-note--t">Це протокол на строк: виконано — коли витримаєш до ${human(q.until)} включно. Корабель зарахує сам${q.from ? ` · день ${Math.min(diff(q.from, today()) + 1, diff(q.from, q.until) + 1)} з ${diff(q.from, q.until) + 1}` : ""}.</p>` : ""}
       ${q.st === "active" ? `<div class="dy-acts">${q.type === "count" ? `<button class="btn btn--gold" type="button" data-dqs="cur">Записати</button>` : q.hold ? "" : `<button class="btn btn--gold" type="button" data-dqs="done">Виконано</button>`}
         <button class="btn btn--ghost" type="button" data-dqs="drop">Відмовитись</button></div>` : ""}
@@ -3305,6 +3347,7 @@
       if (a === "close") { closeSheet(); el.onclick = null; return; }
       if (a === "done") { closeSheet(); el.onclick = null; qDone(q.id); return; }
       if (a === "cur") { const c = numIn(($("dqC") || {}).value); if (c != null) { q.cur = Math.max(0, c); q.at = Date.now(); if (q.target && q.cur >= q.target) { closeSheet(); el.onclick = null; qDone(q.id); return; } saveQ(); } closeSheet(); el.onclick = null; render(); return; }
+      if (a === "re" || a === "up") { closeSheet(); el.onclick = null; setTimeout(() => swapQuest(q, a === "up"), 420); return; }
       if (a === "ext") { const paid = q.type !== "budget" && !q.flash && !q.hold && window.ORDO_GOLD.use("extend", true); if (paid) { q.until = add(q.until, 1); q.at = Date.now(); saveQ(); fx("yes"); toast(`місія — до <b>${human(q.until)}</b> · ${paid}`); } closeSheet(); el.onclick = null; render(); return; }
       if (a === "breath") { if (canBreath(q) && window.ORDO_GOLD.use("breath")) { secondWind(q); fx("yes"); buzz("medium"); toast(`Друге дихання: <b>${esc(q.t)}</b> — до ${human(add(today(), 1))}`, "is-gift"); } closeSheet(); el.onclick = null; render(); return; }
       if (a === "drop" && q.stake && q.st === "active" && !confirm(`Маневр: застава ${fmtN(q.stake)} ${CRED(q.stake)} згорить. Відмовитись?`)) return;
@@ -3688,7 +3731,7 @@
   }
   function shown() { settle(); render(); setTimeout(scenes, 700); }
 
-  window.ORDO_DAY = { init, glance, liftDue: () => !!liftDue(), rarAt: (id, k) => { const t = S.tasks[id]; return t ? effRar(ver(t, k), k) : null; }, health: () => HL, hFix: (k, m) => hFixOf(k, m), arcs, cond: (c) => momentIf(c), writerState: () => writerState(), orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, renderMedals, holdOf, holdHTML, moveInfo: () => moveIdx(), upUsed: () => Q.clock.up === wkKey(today()), goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, spanDays, gateSets: () => (DROP && DROP.gates) || null, openJournal, periodSteps, periodHands, periodMind, pokerDays: () => (PK && PK.days) || {}, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, boardSig, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
+  window.ORDO_DAY = { init, glance, liftDue: () => !!liftDue(), rarAt: (id, k) => { const t = S.tasks[id]; return t ? effRar(ver(t, k), k) : null; }, health: () => HL, hFix: (k, m) => hFixOf(k, m), arcs, cond: (c) => momentIf(c), writerState: () => writerState(), orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, renderMedals, holdOf, holdHTML, moveInfo: () => moveIdx(), pagesOn, goalLaw, picker, smartQuests, letterRead, openLetter, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, spanDays, gateSets: () => (DROP && DROP.gates) || null, openJournal, periodSteps, periodHands, periodMind, pokerDays: () => (PK && PK.days) || {}, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, boardSig, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
     nextGym: (from) => nextMarked(from, (t) => isGym(t) && !CARDIO_RE.test(t.t || "")), nextCardio: (from) => nextMarked(from, (t) => CARDIO_RE.test(t.t || "")),
     rwAt: () => (X && X.rw && X.rw[RW_DAY]) || 0, rwAt2: () => (X && X.rw && X.rw[RW_DAY + ":2"]) || 0, purge, sleepMin: (k) => { const h = hDay(k) || {}; return h.sleepMin || (S.sleep[k] && S.sleep[k].min) || null; }, ranks: () => RANKS, openChron: (L) => { const c = chapterOf(L) || (D().CHRONICLE || [])[0]; if (c) openSheet("chron", c.n); }, trainDays, gymOpen, sessions, roughNight, nightKind: (k) => (S.night[k] || {}).kind || null, isFullDay: (k) => perfect(k),
     books: () => BK, bookStart: (t, pages, art) => { const nid = "b" + uid(); BK.list[nid] = { id: nid, t, pages: pages || null, from: 0, start: today(), mt: Date.now(), art: art || null }; BK.cur = nid; BK.curAt = Date.now(); saveBK(); render(); return nid; },

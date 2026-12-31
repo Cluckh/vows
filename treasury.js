@@ -230,7 +230,7 @@
     let clean = 0; for (let j = days.length - 1; j >= 0 && !bad.has(days[j]); j--) clean++;
     return { bal: R.bal, L, bi: R.bal / (L * 100), up, dn, upAt, downAt, toUp: upAt != null ? Math.max(0, upAt - R.bal) : null,
       st: upAt != null && R.bal >= upAt ? "up" : R.bal < downAt && dn ? "down" : "ok", stopC: L * 100 * br.stop, rules: br,
-      issues, days: days.length, playDays: days, clean, honest, peak: Math.max(R.bal, ...curve.filter((x) => x.k >= since).map((x) => x.v)), fixes: R.L.filter((x) => x.fix && x.d >= since).map((x) => Object.assign({ d: x.d, fix: x.fix }, depOf(x) ? { dep: depOf(x) } : x.q ? { q: 1 } : {})), deposit: { used: depUsed(today().slice(0, 7)), max: depMax() } };
+      issues, bad: [...bad], days: days.length, playDays: days, clean, honest, peak: Math.max(R.bal, ...curve.filter((x) => x.k >= since).map((x) => x.v)), fixes: R.L.filter((x) => x.fix && x.d >= since).map((x) => Object.assign({ d: x.d, fix: x.fix }, depOf(x) ? { dep: depOf(x) } : x.q ? { q: 1 } : {})), deposit: { used: depUsed(today().slice(0, 7)), max: depMax() } };
   }
   /* частка BTC у капіталі (облігації + готівка € + Binance + банкрол; у доларах за курсом монобанку). Готівка € — з 25.12.2026: він купує її замість облігацій */
   function capOf(o, d, b) {

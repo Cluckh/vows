@@ -205,10 +205,10 @@
       const clock = Object.assign({}, b.clock, a.clock); Object.keys(b.clock || {}).forEach((k) => { if (String(b.clock[k]) > String(clock[k] || "")) clock[k] = b.clock[k]; });
       const taken = new Set(Object.values(by).filter((q) => q.st !== "offer" && q.offerOn).map((q) => `${q.offerOn}|${q.rar}`));
       const offers = {}, list = Object.values(by).filter((q) => {
-        if (q.st !== "offer") return true;
+        if (q.st !== "offer" || q.swap || q.rr) return true;             // заміна місії (31.12.2026): того дня цієї рідкості вже є інша — так і має бути
         if (taken.has(`${q.offerOn}|${q.rar}`)) return false;           // того дня цієї рідкості вже є прийнятий чи відхилений квест
         const k = `${q.offerOn}|${q.rar}`; if (offers[k] && offers[k] < q.id) return false; offers[k] = q.id; return true;
-      }).filter((q) => q.st !== "offer" || offers[`${q.offerOn}|${q.rar}`] === q.id);
+      }).filter((q) => q.st !== "offer" || q.swap || q.rr || offers[`${q.offerOn}|${q.rar}`] === q.id);
       /* той самий квест, прийнятий на двох пристроях (різні id, один pid і день початку) — лишається прийнятий раніше; пропозиція квесту,
          на який уже відповіли деінде, згасає */
       const acts = {};
@@ -230,7 +230,7 @@
       const eqs = (b.eqAt || 0) > (a.eqAt || 0) ? { eq: b.eq, eqAt: b.eqAt } : { eq: a.eq || b.eq || [], eqAt: a.eqAt || b.eqAt };
       const uns = un("uns"); Object.keys(b.uns || {}).forEach((k) => { if (a.uns && a.uns[k] && a.uns[k].st === "ask" && b.uns[k].st !== "ask") uns[k] = b.uns[k]; });   // відповідь сильніша за «ще не питали»
       const seenE = ((b.seenE || {}).at || 0) > ((a.seenE || {}).at || 0) ? b.seenE : a.seenE || b.seenE;        // «+N кредитів» вже показано — новіший запис
-      const G2 = Object.assign({}, b, a, seenE ? { seenE } : {}, { out: go, inc: un("inc"), bon: un("bon"), proc: un("proc"), tk: un("tk"), use: un("use"), wk: un("wk"), uns, own, elix: Object.assign({}, b.elix, a.elix), v2: a.v2 || b.v2, starter: a.starter || b.starter,
+      const G2 = Object.assign({}, b, a, seenE ? { seenE } : {}, { out: go, inc: un("inc"), bon: un("bon"), proc: un("proc"), tk: un("tk"), use: un("use"), wk: un("wk"), uns, own, elix: Object.assign({}, b.elix, a.elix), eql: un("eql"), v2: a.v2 || b.v2, starter: a.starter || b.starter,
         lv: Math.max(a.lv || 0, b.lv || 0) || undefined, ri: Math.max(a.ri || 0, b.ri || 0) || undefined }, eqs);
       if (window.ORDO_GOLD && window.ORDO_GOLD.purge) window.ORDO_GOLD.purge(G2);      // тестові покупки 26.10 не воскресають з іншого пристрою
       out["ordo.gold"] = JSON.stringify(G2);

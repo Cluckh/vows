@@ -14,7 +14,8 @@ const esc = (x) => String(x == null ? "" : x).replace(/[&<>"]/g, (c) => ({ "&": 
 const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0) % 2147483646 + 1; };
 
 /* K: { scene, cam, C, B, L8, glow, hullMat, darkMat, wake, home, near, calm, view() → { left, bottom, w, h }, base() → { az, el, d, y }, fly() } */
-export function makeSky(K) {
+/* майстерня обʼєктів: спільна для вигляду іззовні (ship.js) і палуби (walk-out.js). K: { B, L8, glow, hullMat, darkMat, dpr } */
+export function makeObjects(K) {
   let seed = 1; const rnd = (a = 1, b) => { seed = (seed * 16807) % 2147483647; const x = seed / 2147483647; return b == null ? x * a : a + x * (b - a); };
   const { B, L8 } = K, add = (o) => Object.assign({ transparent: true, depthWrite: false, blending: T.AdditiveBlending }, o);
 
@@ -91,6 +92,10 @@ export function makeSky(K) {
     g.userData.tick = (t, dt) => mv.forEach((f) => f(t, dt)); g.userData.size = clamp(num(o.scale, 1), 0.2, 3); if (o.spin === 0) g.userData.still = true; return g;
   }
   const make = (obj, rar) => { const o = typeof obj === "string" ? { k: obj } : obj || {}, c = RARC[rar] || RARC.rare; seed = hash(JSON.stringify(o)); let g; try { g = o.parts ? parts(o, c) : (KINDS[o.k] || KINDS.asteroid)(c); } catch (e) { console.error(e); g = KINDS.asteroid(c); } const halo = spr(c, 7.5, 0.2); g.add(halo); g.userData.halo = halo; g.scale.setScalar((g.userData.size || 1) * (o.parts ? 1 : clamp(num(o.scale, 1), 0.3, 2.5))); return g; };
+  return { make, spr, rnd, add, rimMat, mesh, std, KINDS };
+}
+export function makeSky(K) {
+  const { make, spr, rnd, add, rimMat, mesh, std, KINDS } = makeObjects(K);
 
   /* ------------------------------------------------------------ місце, мітка --- */
   const el = (cls, tag = "div") => { const e = document.createElement(tag); e.className = cls; return e; };

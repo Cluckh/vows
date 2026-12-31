@@ -13,7 +13,7 @@
    ========================================================================== */
 import * as T from "./three.min.js";
 import { makeWorld, GROUND, LEGS, VIEW } from "./ship-world.js?v=3";
-import { makeSky } from "./ship-event.js?v=1";
+import { makeSky } from "./ship-event.js?v=2";
 import { makeSound } from "./ship-sound.js?v=1";
 
 const R = window.ORDO_RULES, $ = (id) => document.getElementById(id), V3 = (x, y, z) => new T.Vector3(x, y, z);

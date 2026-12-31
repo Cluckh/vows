@@ -3228,3 +3228,6 @@ body.walk-peek .wk-back{display:block}
 body.in-hall .wk-top{opacity:0}
 body.in-hall .wk-top .wk-b{pointer-events:none}
 @media (min-width:1100px){.wk-act button{font-size:15px;min-height:46px}.wk-back{bottom:28px}.hall--walk .hall__box{max-width:620px}}
+.wk-fade{position:absolute;inset:0;background:#02050a;opacity:0;pointer-events:none;transition:opacity .4s ease;z-index:2}
+.wk-fade.on{opacity:1}
+.walk.is-out .wk-b--who{visibility:hidden}

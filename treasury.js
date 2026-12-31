@@ -10,7 +10,7 @@
   const API = () => window.ORDO_API || {};
   const D = () => window.ORDO_DATA || {};
   const H = () => window.ORDO_HALL;
-  const lost = (id) => !!(window.ORDO_CREW && window.ORDO_CREW.lost && window.ORDO_CREW.lost(id)), alive = (id) => (lost(id) ? "chronicler" : id);      // 31.12.2026: пішов з історії (hall.js lostAt)
+  const lost = (id) => !!(window.ORDO_CREW && window.ORDO_CREW.lost && window.ORDO_CREW.lost(id)), alive = (id) => (lost(id) ? window.ORDO_CREW.alive(id) : id);      // 31.12.2026: пішов з історії (hall.js lostAt)
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const LS = {
@@ -263,7 +263,7 @@
       if (last && last.d >= add(today(), -13)) h += `<li class="fr-r is-bad"><span class="fr-r__n">порушення</span><b>${K[last.k] || last.k}</b><em>${new Date(last.d).toLocaleDateString("uk-UA", { day: "numeric", month: "long" })}${last.s ? `, сесія ${last.s}` : ""}${b.issues.length > 1 ? ` · з початку правил — ${b.issues.length}` : ""}</em></li>`;
       else if (b.clean) h += `<li class="fr-r is-ok"><span class="fr-r__n">дисципліна</span><b>${b.clean} ігр. ${API().daysWord ? API().daysWord(b.clean) : "днів"} без порушень</b></li>`; }
     h += `</ul>`;
-    const K = lost("treasury") ? D().CHRONICLER : (D().KEEPERS || {}).treasury, say = freeSay(X);
+    const K = lost("treasury") ? window.ORDO_CREW.face("treasury") : (D().KEEPERS || {}).treasury, say = freeSay(X);
     if (say && K) h += `<div class="md md--voice tr-voice fr-voice"><div class="md__fig"${K.art ? ` data-card="treasury"` : ""}>${K.art ? `<img class="md__img" src="${esc(K.art)}" alt="">` : ""}</div><div class="md__txt"><div class="md__who">${esc(K.name)}</div><p class="md__say">${esc(say)}</p></div></div>`;
     return h + `</div>`;
   }
@@ -513,7 +513,7 @@
     const cats = Object.entries(M.by || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
     const mx = cats.length ? cats[0][1] : 1;
     const c = comment(M, P, mk);
-    const K = lost(c.who) ? D().CHRONICLER : c.who === "supreme" ? (D().KEEPERS || {}).supreme : (D().KEEPERS || {})[c.who];
+    const K = lost(c.who) ? window.ORDO_CREW.face(c.who) : c.who === "supreme" ? (D().KEEPERS || {}).supreme : (D().KEEPERS || {})[c.who];
     let h = `<section class="st-sec tr"><div class="st-h">Гроші</div>${(() => { try { return nwHTML(); } catch (e) { return ""; } })()}
       <div class="tr-nav"><button type="button" data-tr="-1" ${idx <= 0 ? "disabled" : ""} aria-label="Попередній місяць">‹</button>
         <b>${MN[+mk.slice(5) - 1]} ${mk.slice(0, 4)}</b><button type="button" data-tr="1" ${idx >= ms.length - 1 ? "disabled" : ""} aria-label="Наступний місяць">›</button></div>

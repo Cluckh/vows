@@ -586,6 +586,7 @@ window.ORDO_START = function () {
   /* 4.12.2026: ставлення екіпажу — значок на портреті (ORDO_CREW у hall.js), холодні блякнуть */
   const relB = (id) => (window.ORDO_CREW && window.ORDO_CREW.badge ? window.ORDO_CREW.badge(id) : "");
   const lostOf = (id) => !!(window.ORDO_CREW && window.ORDO_CREW.lost && window.ORDO_CREW.lost(id));      // 31.12.2026: пішов з історії (hall.js lostAt)
+  const leadOf = (id) => (lostOf(id) ? window.ORDO_CREW.alive(id) : id);      // хто веде протокол зараз
   const relCls = (id) => { const r = window.ORDO_CREW && window.ORDO_CREW.rel ? window.ORDO_CREW.rel(id) : null; return r && (r.cls === "cold" || r.cls === "cool" || r.cls === "lost") ? ` is-${r.cls}` : ""; };
   window.addEventListener("ordo-crew", () => { clearTimeout(window.__crewT); window.__crewT = setTimeout(() => { try { renderBoard(); } catch (e) {} }, 300); });
   /* 7.12.2026: Командор має обличчя — портрет у ядрі атома (орбіти позаду й попереду), електрони кружляють; ставлення — значок, як в офіцерів.
@@ -632,7 +633,7 @@ window.ORDO_START = function () {
         `<span class="oath__icon"><svg><use href="#i-${v.icon}"></use></svg></span>` +
         `<span class="oath__body"><span class="oath__name">${v.name}</span><span class="oath__sub">${sub}</span></span>` +
         `<span class="oath__count"><span class="oath__num" data-n="${s}">${s}</span><span class="oath__unit">${daysWord(s)}</span></span>` +
-        (D.KEEPERS && D.KEEPERS[v.id] ? `<span class="oath__kp${nf(v.id) ? ` has-news rar-${nf(v.id).rar}` : ""}${relCls(v.id)}" data-kp="${v.id}" role="button" aria-label="Покликати офіцера: ${D.KEEPERS[v.id].name}">${D.KEEPERS[v.id].art ? `<img src="${D.KEEPERS[v.id].art}" alt="">` : `<svg><use href="#i-helm"></use></svg>`}${relB(v.id)}</span>` : "") +
+        (D.KEEPERS && D.KEEPERS[v.id] ? (() => { const lid = leadOf(v.id), K = lid === v.id ? D.KEEPERS[v.id] : window.ORDO_CREW.face(v.id); return `<span class="oath__kp${nf(v.id) ? ` has-news rar-${nf(v.id).rar}` : ""}${relCls(lid)}" data-kp="${v.id}" role="button" aria-label="Покликати офіцера: ${K.name}">${K.art ? `<img src="${K.art}" alt="">` : `<svg><use href="#i-helm"></use></svg>`}${relB(lid)}</span>`; })() : "") +
         `<span class="oath__ring" style="width:${prog}%"></span>`;
       btn.addEventListener("click", (e) => {
         const pill = e.target.closest && e.target.closest("[data-mark]");
@@ -748,7 +749,7 @@ window.ORDO_START = function () {
     }
   });
   function openSheet(id) {
-    { const kb = $("shKeeper"), K = D.KEEPERS && D.KEEPERS[id]; if (kb) { kb.hidden = !K; if (K) kb.innerHTML = `${K.art ? `<img class="sh-kp" src="${K.art}" alt="">` : ""}<span><em>${K.title || "офіцер протоколу"}</em><b>${K.name}</b></span>`; } }
+    { const kb = $("shKeeper"), K0 = D.KEEPERS && D.KEEPERS[id], K = K0 && lostOf(id) ? Object.assign({}, window.ORDO_CREW.face(id), { art: window.ORDO_CREW.face(id).art, title: "веде протокол" }) : K0; if (kb) { kb.hidden = !K; if (K) kb.innerHTML = `${K.art ? `<img class="sh-kp" src="${K.art}" alt="">` : ""}<span><em>${K.title || "офіцер протоколу"}</em><b>${K.name}</b></span>`; } }
     sheetVow = id; fillSheet();
     const has = !!(D.CODEX && D.CODEX[id]);
     const cx = $("shCodex"); if (cx) { cx.textContent = has ? D.CODEX[id] : ""; cx.scrollTop = 0; }
@@ -1004,7 +1005,7 @@ window.ORDO_START = function () {
     return medallion(C, "hood", t);
   }
   /* Рада екіпажу: хто з офіцерів говорить про ціль — офіцер протоколу, інтендант (місяць) чи Командор (рік) */
-  const pickR = (a) => a && a.length ? a[Math.floor(Math.random() * a.length)] : "";
+  const pickR = (a0) => { const a = window.ORDO_CREW && window.ORDO_CREW.clean ? window.ORDO_CREW.clean(a0) : a0; return a && a.length ? a[Math.floor(Math.random() * a.length)] : ""; };      // clean — без реплік, де згадано того, кого вже нема
   let senSay = null;                                   // свіжа похвала інтенданта після виконаної цілі
   function cheer(it) { const C = D.COUNCIL; if (C && C.cheer) senSay = { t: fill(pickR(C.cheer), { goal: it.t }), at: Date.now() }; }
   function witness(kind, it) {
@@ -1012,8 +1013,8 @@ window.ORDO_START = function () {
       const vs = vowsOf(it).filter((v) => D.KEEPERS && D.KEEPERS[v.id] && !lostOf(v.id));
       if (vs.length && vs.length < D.VOWS.length) { const v = pickR(vs); return { who: D.KEEPERS[v.id], fig: { icon: v.icon, look: D.KEEPERS[v.id].look }, keeper: true }; }
     }
-    if (kind === "y" && D.KEEPERS && D.KEEPERS.supreme) return { who: D.KEEPERS.supreme, fig: { supreme: true, look: D.KEEPERS.supreme.look } };
-    if (lostOf("seneschal") && D.CHRONICLER) return { who: D.CHRONICLER, fig: { head: "hood" } };
+    if (kind === "y" && D.KEEPERS && D.KEEPERS.supreme && !lostOf("supreme")) return { who: D.KEEPERS.supreme, fig: { supreme: true, look: D.KEEPERS.supreme.look } };
+    if (lostOf("seneschal")) return { who: window.ORDO_CREW.face("seneschal"), fig: { head: "hood" } };
     return { who: D.SENESCHAL, fig: { head: "plume", look: D.SENESCHAL && D.SENESCHAL.look } };
   }
   function voice(id, w, text) {
@@ -1032,16 +1033,17 @@ window.ORDO_START = function () {
   }
   function seneschal() {
     const S = D.SENESCHAL; if (!S) return "";
-    if (senSay && Date.now() - senSay.at < 10 * 60000) return medallion(S, { head: "plume", look: S.look }, senSay.t, "md--voice");
+    const W = witness("m", null);      // інтендант або той, хто веде облік замість нього
+    if (senSay && Date.now() - senSay.at < 10 * 60000) return medallion(W.who, W.fig, senSay.t, "md--voice");
     const M = monthKey(), P = G.m[M], left = daysIn(M) - new Date().getDate() + 1;            // ревю — зранку 1-го
     let t;
     if (P && P.res) { const n = new Date(); n.setDate(1); n.setMonth(n.getMonth() + 1); const PN = G.m[monthKey(n)];   // місяць уже підсумовано — інтендант дивиться в наступний
-      return medallion(S, { head: "plume", look: S.look }, PN && PN.items.length ? `${monthName(monthKey(n))[0].toUpperCase() + monthName(monthKey(n)).slice(1)}: ${PN.items.length} ${pluralUk(PN.items.length, ["ціль", "цілі", "цілей"])} у книзі. Облік почнеться першого.` : `${monthName(monthKey(n))[0].toUpperCase() + monthName(monthKey(n)).slice(1)} ще порожній. Поклич Командора — і я відкрию нову сторінку обліку.`); }
+      return medallion(W.who, W.fig, PN && PN.items.length ? `${monthName(monthKey(n))[0].toUpperCase() + monthName(monthKey(n)).slice(1)}: ${PN.items.length} ${pluralUk(PN.items.length, ["ціль", "цілі", "цілей"])} у книзі. Облік почнеться першого.` : `${monthName(monthKey(n))[0].toUpperCase() + monthName(monthKey(n)).slice(1)} ще порожній. Поклич Командора — і я відкрию нову сторінку обліку.`); }
     if (!P || !P.items.length) t = S.none;
     else if (P.items.every((it) => complete(it))) t = S.all;
     else if (left === 0 || earlyOK("m", M)) t = S.review;
     else t = fill(S.progress, { done: P.items.filter((it) => complete(it)).length, total: P.items.length, days: `${left} ${daysWord(left)}` });
-    return medallion(S, { head: "plume", look: S.look }, t);
+    return medallion(W.who, W.fig, t);
   }
 
   /* Трюм: кредити корабля, реліквії, крамниця — і книга банку */
@@ -2238,7 +2240,7 @@ window.ORDO_START = function () {
     if (legendary || !H || !D.KEEPERS) return { mode: "quote" };
     const r = Math.random();
     if (r < 0.30) return { mode: "quote" };
-    if (r < 0.36 && D.SUPREME_MORNING) return { mode: "supreme" };
+    if (r < 0.36 && D.SUPREME_MORNING && !lostOf("supreme")) return { mode: "supreme" };
     const since2 = keyOf(new Date(Date.now() - 2 * 86400000));
     const pool = D.VOWS.filter((v) => D.KEEPERS[v.id] && !lostOf(v.id)).map((v) => {
       const s = streak(v), nm = nextMilestone(s); let w = 1;

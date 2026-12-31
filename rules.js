@@ -258,9 +258,9 @@
   const VOW2CREW = { sobriety: "kofi", temperance: "kofi", gambling: "hiro", nicotine: "marta", purity: "marta", dignity: "viss", silence: "viss", treasury: "mateus" };
   const crewLevel = (n) => n >= 6 ? "близький" : n >= 2 ? "тепло" : n <= -6 ? "холодно" : n <= -2 ? "прохолодно" : "рівно";
   /* LOG — без видалених записів; talk — ordo.crew log { ключ: { d, who, v, why } }; name(id) — назва протоколу → { ap: { хто: бали }, ev: [{ d, who, v, why, br? }] } */
-  function crewSim(LOG, talk, today, name) {
+  function crewSim(LOG, talk, today, name, to) {
     const by = {}, ev = [];
-    (LOG || []).forEach((e) => { const w = e && e.k === "breach" && VOW2CREW[e.v]; if (!w || !e.d || e.d < CREW_FROM || e.d > today) return;
+    (LOG || []).forEach((e) => { const w0 = e && e.k === "breach" && VOW2CREW[e.v]; if (!w0 || !e.d || e.d < CREW_FROM || e.d > today) return; const w = to ? to(w0, e.d) : w0;      // to — хто веде протокол, якщо офіцера вже нема
       ((by[w] = by[w] || {})[e.d] = by[w][e.d] || new Set()).add(e.v); });
     Object.entries(talk || {}).forEach(([key, e]) => { if (e && e.who && +e.v) ev.push(Object.assign({}, e, { v: +e.v, o: 1, key })); });
     Object.entries(by).forEach(([w, days]) => { const ds = Object.keys(days).sort();

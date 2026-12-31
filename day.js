@@ -543,7 +543,7 @@
   const isNight = () => { const x = hmNow(); return x >= "00:30" && x < "04:30"; };
   const TOPICS = { work: "робота", money: "гроші", poker: "покер", health: "здоровʼя", people: "люди", future: "майбутнє", none: "без причини" };
   const TOPIC_ABOUT = { work: "роботу", money: "гроші", poker: "покер", health: "здоровʼя", people: "людей", future: "майбутнє" };
-  const lostOf = (id) => !!(window.ORDO_CREW && window.ORDO_CREW.lost && window.ORDO_CREW.lost(id)), alive = (id) => (lostOf(id) ? "chronicler" : id);      // 31.12.2026: пішов з історії (hall.js lostAt)
+  const lostOf = (id) => !!(window.ORDO_CREW && window.ORDO_CREW.lost && window.ORDO_CREW.lost(id)), alive = (id) => (lostOf(id) ? window.ORDO_CREW.alive(id) : id);      // 31.12.2026: пішов з історії (hall.js lostAt)
   const NIGHT_KEEPERS = () => ["supreme", "seneschal", "chronicler"].concat((D().VOWS || []).map((v) => v.id)).filter((id) => !lostOf(id));
   const NL = {
     open: ["Тихо, пілоте. Ніч — не час для маневрів, я тут на вахті.", "Не спиться? Я посиджу поруч. Говоримо пошепки.", "Ніч довга, але вона мине. Я тут."],
@@ -2199,7 +2199,7 @@
   function newsLines() {
     const d0 = dropDay(); if (!d0 || !DROP.lines || today() < d0 || today() > add(d0, 1)) return [];
     const out = []; Object.entries(DROP.lines).forEach(([g, ls]) => (Array.isArray(ls) ? ls : []).forEach((x) => {
-      const o = typeof x === "string" ? { t: x } : x, hm2 = hmNow2(); if (o && o.t && (!o.from || hm2 >= o.from) && (!o.to || hm2 <= o.to) && (!o.if || momentIf(o.if))) out.push({ g, t: o.t, rar: rarOk(o.rar), c: Array.isArray(o.c) ? o.c : null, nn: Array.isArray(o.n) ? o.n : null, reply: o.reply || "", key: `l:${d0}:${g}:${o.t.length}` }); }));
+      const o = typeof x === "string" ? { t: x } : x, hm2 = hmNow2(); if (o && o.t && (!o.from || hm2 >= o.from) && (!o.to || hm2 <= o.to) && (!o.if || momentIf(o.if))) out.push({ g: alive(g), t: o.t, rar: rarOk(o.rar), c: Array.isArray(o.c) ? o.c : null, nn: Array.isArray(o.n) ? o.n : null, reply: o.reply || "", key: `l:${d0}:${g}:${o.t.length}` }); }));
     return out.sort((a, b) => RANK[b.rar] - RANK[a.rar]);
   }
   let newsI = 0, newsOpen = false, nightOpen = false, dayMore = false;
@@ -2226,7 +2226,7 @@
     const raw = DROP && DROP.news && DROP.news[id]; if (!raw) return null;
     const hm2 = hmNow2(), d0 = dropDay() || today();
     const n = (Array.isArray(raw) ? raw : [raw]).find((x) => x && x.t && !(S.heard && S.heard[`${id}:${d0}:${x.t.length}`]) && (!x.from || hm2 >= x.from) && (!x.to || hm2 <= x.to) && (!x.if || momentIf(x.if))
-      && !Object.values(S.arch || {}).some((e) => e.who === id && e.n && e.n[0] && e.n[0].s === x.t)); if (!n) return null;
+      && !Object.values(S.arch || {}).some((e) => (e.who === id || e.who === alive(id)) && e.n && e.n[0] && e.n[0].s === x.t)); if (!n) return null;
     const until = n.until || add(d0, 3), key = `${id}:${d0}:${n.t.length}`;
     if (today() < d0 || today() > until) return null;
     /* з 21.11: вість — це розмова, а не анонс: t — перша репліка, n — продовження (вузли { s, c? } як у подіях) */
@@ -2373,7 +2373,7 @@
   const PLACE_NEWS = { goals: ["seneschal"], treasury: ["seneschal"], chronicle: ["chronicler"] };
   /* 17.12.2026 (власник: «світиться діалог, але не видно з ким»): на Протоколах вість Командора чи офіцера — теж тизер з портретом та ім'ям,
      тож крапка на вкладці горить лише разом із розмовою, яку видно й можна почати */
-  const boardNewsIds = () => ["supreme"].concat((D().VOWS || []).map((v) => v.id).filter((id) => (D().KEEPERS || {})[id] && !lostOf(id)));
+  const boardNewsIds = () => ["supreme"].concat((D().VOWS || []).map((v) => v.id).filter((id) => (D().KEEPERS || {})[id]));
   function teaserItem(place) {
     const m = momentsAt(place)[0];
     const nw = (place === "board" ? boardNewsIds() : PLACE_NEWS[place] || []).map((id) => [id, newsFor(id)]).filter(([, n]) => n).sort((a, b) => RANK[b[1].rar] - RANK[a[1].rar])[0];
@@ -2408,7 +2408,7 @@
     const [kind, id] = String(key).split(":");
     if (kind === "moment") return playMomentId(id);
     const n = newsFor(id), h = H(); if (!n || !h) return;
-    heard(id); refreshViews(); h.stage(id);
+    heard(id); refreshViews(); h.stage(alive(id));
     if ((await h.say(n.t)) !== "closed" && n.n.length) await h.runDialog({ n: n.n });
     if (h.isOpen()) h.close(); refreshViews();
   }

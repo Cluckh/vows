@@ -2565,7 +2565,7 @@ i.act{font-style:italic;color:var(--ash);font-family:var(--f-serif)}
 .oath__kp.is-cool img,.md__fig.is-cool img{filter:saturate(.6)}
 .oath__kp.is-cold img,.md__fig.is-cold img{filter:saturate(.15) brightness(.85) hue-rotate(10deg)}
 /* 31.12.2026: той, хто пішов з історії назавжди — портрет сірий, замість ставлення — тиха зоря */
-.oath__kp.is-lost img,.md__fig.is-lost img,.hall--lost .hall__fig img,.hall--lost .hall__ava,.kc--lost .kc__art img{filter:grayscale(1) brightness(.82) contrast(1.04)}
+.crest__btn.is-lost .crest__face img,.oath__kp.is-lost img,.md__fig.is-lost img,.hall--lost .hall__fig img,.hall--lost .hall__ava,.kc--lost .kc__art img{filter:grayscale(1) brightness(.82) contrast(1.04)}
 .hall--lost .hall__plate>span{color:var(--ash-2)}
 /* 4.12.2026: довгий текст у розмові не вилазить за рамку — прокрутка всередині; для довгих — менший портрет і шрифт */
 .hall__say{overflow-y:auto;max-height:34vh;max-height:34dvh;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}

@@ -474,7 +474,7 @@
     let L = [], del = []; try { L = JSON.parse(G("ordo.log") || "[]") || []; del = JSON.parse(G("ordo.logdel") || "[]") || []; } catch (e) {}
     const gone = new Set(Array.isArray(del) ? del : []), live = (Array.isArray(L) ? L : []).filter((e) => e && !gone.has([e.k, e.v, e.d, e.ts, e.gid || ""].join("|")));
     const NAME = {}; ((D().VOWS) || []).forEach((v) => { NAME[v.id] = v.name; });
-    const v = window.ORDO_RULES.crewSim(live, crewGet().log, crewDay(), (id) => NAME[id] || id);
+    const v = window.ORDO_RULES.crewSim(live, crewGet().log, crewDay(), (id) => NAME[id] || id, (w, d) => { const g = lostAt(w); return g && d >= g ? OFF2CREW[alive(w)] || w : w; });
     simMemo = { k: raw, v }; return v;
   }
   const breachMarks = () => sim().ev.filter((e) => e.br);
@@ -523,13 +523,17 @@
   const SHE = new Set(["sol", "marta", "kalli"]);          // 9.12.2026: картка офіцера казала «під його контролем» і Марті, і Командору
   const OFF2CREW = { supreme: "sol", sobriety: "kofi", temperance: "kofi", gambling: "hiro", nicotine: "marta", purity: "marta", dignity: "viss", silence: "viss", treasury: "mateus", seneschal: "mateus", chronicler: "kalli" };
   const REL_CLS = { "близький": "close", "тепло": "warm", "рівно": "even", "прохолодно": "cool", "холодно": "cold" };
-  /* 31.12.2026 (Андрій: «не обмежуй в цьому сенсі історію»): хтось з екіпажу може піти з історії назавжди — прапорець lost_<ключ> (ставить сцена, правила — STORY §12).
+  /* 31.12.2026 (Андрій: «не обмежуй в цьому сенсі історію»): хтось з екіпажу може піти з історії назавжди — прапорець lost_<ключ> (ставить сцена, STORY §12).
      Відтоді: портрет сірий, стосунки не рахуються, сам не озивається; його слова — лише «запис із журналу», а живі репліки замість нього каже Каллі (alive) */
-  const LOSTABLE = new Set(["kofi", "hiro", "marta", "viss", "mateus"]);
+  const LOSTABLE = new Set(["sol", "kofi", "hiro", "marta", "viss", "mateus", "kalli"]);
   const lostAt = (id) => { const w = OFF2CREW[id] || id; return LOSTABLE.has(w) ? crewGet().flags["lost_" + w] || null : null; };
-  const STEM = { kofi: "Кофі", hiro: "Хіро", marta: "Март[аиіуо]", viss: "Вісс", mateus: "Матеус" };
+  const STEM = { sol: "Командор|Сольвейг", kalli: "Каллі|КАЛЛІОП", kofi: "Кофі", hiro: "Хіро", marta: "Март[аиіуо]", viss: "Вісс", mateus: "Матеус" };
   const goneRe = () => { const L = [...LOSTABLE].filter(lostAt); return L.length ? new RegExp(L.map((w) => STEM[w]).join("|")) : null; };
-  const alive = (id) => (lostAt(id) ? "chronicler" : id);
+  /* хто веде протокол замість нього: кого назвала історія (прапорець heir_<кого нема>_<хто веде>), інакше — перший живий за списком. Стрік, вікна й історія протоколу не міняються */
+  const alive = (id) => { if (!lostAt(id)) return id; const w = OFF2CREW[id] || id, F = crewGet().flags, P0 = `heir_${w}_`;
+    const h = Object.keys(F).filter((f) => F[f] && f.startsWith(P0) && CREW_HALL[f.slice(P0.length)] && !lostAt(f.slice(P0.length))).sort((a, b) => (F[a] < F[b] ? 1 : -1))[0];
+    return h ? CREW_HALL[h.slice(P0.length)] : ["chronicler", "supreme", "nicotine", "gambling", "sobriety", "treasury", "dignity"].find((x) => !lostAt(x)) || "narrator"; };
+  const faceOf = (id) => { const a = alive(id); return a === "chronicler" ? D().CHRONICLER : a === "seneschal" ? D().SENESCHAL : (D().KEEPERS || {})[a]; };
   const relOf = (id) => { const w = OFF2CREW[id] || (CREW_N[id] ? id : null); if (!w) return null; if (lostAt(w)) return { w, lv: "назавжди в екіпажі", cls: "lost" }; const lv = crewLevel(crewAp(w)); return { w, lv, cls: REL_CLS[lv] }; };
   const relBadge = (id) => { const r = relOf(id); return r && r.cls === "lost" ? `<i class="rel rel--lost" title="Назавжди в екіпажі" aria-label="Назавжди в екіпажі"></i>` : r ? `<i class="rel rel--${r.cls}" title="Ставлення до тебе: ${r.lv}" aria-label="Ставлення: ${r.lv}"></i>` : ""; };
   function moodLead(id) {
@@ -540,7 +544,7 @@
   /* «холодно»: розділ життя не розповідає — одна репліка відмови; true — відмовив */
   async function coldRefuse(id) { const r = relOf(id), M = (D().MOOD || {})[r && r.w]; if (!r || r.cls !== "cold" || !M || !M.refuse || !M.refuse.length) return false;
     await say(fresh("mood.refuse." + r.w, M.refuse, 2).v); return true; }
-  window.ORDO_CREW = { rel: relOf, lost: lostAt, alive, badge: relBadge, get: crewGet, ap: crewAp, hist: crewHist, breaches: breachMarks, level: (w) => crewLevel(crewAp(w)), cond: crewCond, apply: crewApply, names: CREW_N, flag: (f) => !!crewGet().flags[f] };
+  window.ORDO_CREW = { clean: (a) => { const g = Array.isArray(a) && goneRe(); return g ? a.filter((x) => typeof x !== "string" || !g.test(x)) : a; }, rel: relOf, lost: lostAt, alive, face: faceOf, badge: relBadge, get: crewGet, ap: crewAp, hist: crewHist, breaches: breachMarks, level: (w) => crewLevel(crewAp(w)), cond: crewCond, apply: crewApply, names: CREW_N, flag: (f) => !!crewGet().flags[f] };
 
   async function runDialog(dlg, onPick, depth) {
     for (const node of dlg.n) {
@@ -708,16 +712,17 @@
   }
   /* офіцера вже нема: на виклик озивається Каллі — цифри протоколу, його історії як записи, старі розмови */
   async function lostKeeper(vowId, v, k, said) {
-    const L = D().LOST || {}, st = API().protoStats ? API().protoStats(v.id) : null, dw = (n) => (API().daysWord ? API().daysWord(n) : "днів");
-    let lead = said ? null : fresh("lost.lead", L.lead && L.lead.length ? L.lead : ["Тут Каллі. Протокол тепер веду я."], 2).v; stage("chronicler");
+    const me = alive(vowId), K0 = me !== "chronicler", L = D().LOST || {}, LL = K0 ? L.lead2 : L.lead, X = { title: `веде протокол «${v.name}»` }, st = API().protoStats ? API().protoStats(v.id) : null, dw = (n) => (API().daysWord ? API().daysWord(n) : "днів");
+    let lead = said ? null : fresh("lost.lead" + (K0 ? "2" : ""), LL && LL.length ? LL : ["Протокол тепер веду я."], 2).v; stage(me, X);
+    { const DY = window.ORDO_DAY, nw = DY && DY.newsFor ? DY.newsFor(vowId) : null; if (nw) { DY.heard(vowId); if ((await say(nw.t)) === "closed") return; if (nw.n && nw.n.length && !(await runDialog({ n: nw.n }))) return; lead = null; } }
     for (;;) {
-      const o = (st ? [["proto", "Як мій протокол?"]] : []).concat(k.tales && k.tales.length ? [["tale", "Увімкни запис"]] : [], hasArch(vowId) ? [["arch", "Наші розмови"]] : [], [["bye", "Дякую, Каллі"]]);
+      const o = (st ? [["proto", "Як мій протокол?"]] : []).concat(k.tales && k.tales.length ? [["tale", "Увімкни запис"]] : [], hasArch(vowId) ? [["arch", "Наші розмови"]] : [], [["bye", K0 ? "Дякую" : "Дякую, Каллі"]]);
       const i = await ask(lead || "Щось іще?", o.map((x) => x[1]), "hall__acts--list"); lead = null; if (i === "closed") return;
       const w = o[i][0]; if (w === "bye") { close(); return; }
       if (w === "proto") { if ((await say(`«${v.name}»: ${st.streak} ${dw(st.streak)}, рекорд ${st.best}.${st.next ? ` До віхи ${st.next} — ${st.left} ${dw(st.left)}.` : ""}`)) === "closed") return; continue; }
       if (w === "tale") { show({ id: vowId, icon: v.icon }); if (!(await runDialog(fresh("tale." + vowId, k.tales, 3).v))) return; }
       if (w === "arch" && !(await archiveMenu(vowId))) return;
-      stage("chronicler");
+      stage(me, X);
     }
   }
   /* 9.12.2026 (Каллі, ядро; побажання з доповіді 8.12): «Розбери мою гру» — Хіро розбирає сесії HM3 за 30 діб (Зум):
@@ -815,10 +820,10 @@
   }
   /* після зриву — офіцер проти каскаду */
   async function fall(vowId) {
-    const v = (D().VOWS || []).find((x) => x.id === vowId), k = (D().KEEPERS || {})[vowId]; if (!v || !k || !k.fall) return; const gone = lostAt(vowId), LF = (D().LOST || {}).fall;
-    if (gone) stage("chronicler"); else show({ id: vowId, icon: v.icon });
+    const v = (D().VOWS || []).find((x) => x.id === vowId), k = (D().KEEPERS || {})[vowId]; if (!v || !k || !k.fall) return; const gone = lostAt(vowId), LF = (D().LOST || {})[alive(vowId) === "chronicler" ? "fall" : "fall2"];
+    if (gone) stage(alive(vowId), { title: `веде протокол «${v.name}»` }); else show({ id: vowId, icon: v.icon });
     /* 9.12.2026: зрив б'є по стосунках з офіцером — тихий знак, як у розмовах */
-    const bm = breachMarks().find((e) => e.d === crewDay() && e.who === VOW2CREW[vowId] && e.v < 0); if (bm && !gone) setTimeout(() => { if (isOpen()) apSign([[bm.who, bm.v]]); }, 900);
+    const bm = breachMarks().find((e) => e.d === crewDay() && e.who === (gone ? OFF2CREW[alive(vowId)] : VOW2CREW[vowId]) && e.v < 0); if (bm) setTimeout(() => { if (isOpen()) apSign([[bm.who, bm.v]]); }, 900);
     const r = await say(gone ? fresh("lost.fall", LF && LF.length ? LF : ["Записала. Решта протоколів ціла."], 1).v : fresh("fall." + vowId, k.fall, 2).v); if (r === "closed") return;
     /* 24.12.2026: «герметизація» — решта дня має свою ціль і нагороду (rules.js holdOf) */
     const DY = window.ORDO_DAY, hd = DY && DY.holdOf ? DY.holdOf(crewDay()) : null, on = hd && hd.st === "on";
@@ -832,7 +837,7 @@
   /* Рада екіпажу: відкриття цілей і вердикт після ревю. Місяць веде інтендант, рік — Командор */
   const fillDeep = (x, o) => typeof x === "string" ? x.replace(/\{(\w+)\}/g, (_, k) => o[k] != null ? o[k] : "")
     : Array.isArray(x) ? x.map((y) => fillDeep(y, o)) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, fillDeep(v, o)])) : x;
-  const chair = (kind) => kind === "y" ? SUPREME : lostAt("mateus") ? stageWho("chronicler") : Object.assign({ id: "seneschal", head: "plume" }, D().SENESCHAL || {});
+  const chair = (kind) => kind === "y" ? (lostAt("sol") ? stageWho(alive("supreme")) : SUPREME) : lostAt("mateus") ? stageWho(alive("mateus")) : Object.assign({ id: "seneschal", head: "plume" }, D().SENESCHAL || {});
   async function scene(who, key, list, o) {
     if (!list || !list.length) return;
     show(who);
@@ -840,7 +845,7 @@
     if (dlg) await runDialog(fillDeep(dlg.v, o || {}));
     if (isOpen()) close();
   }
-  const lostCouncil = (kind, k) => (kind !== "y" && lostAt("mateus") && (D().LOST || {})[k]) || null;       // інтенданта нема — Раду місяця веде Каллі
+  const lostCouncil = (kind, k) => (lostAt(kind === "y" ? "sol" : "mateus") && (D().LOST || {})[k]) || null;       // голови Ради нема (місяць — інтендант, рік — Командор) — веде наступник
   function council(kind, o) { const C = D().COUNCIL || {}, L = lostCouncil(kind, "council"); if (L) return scene(chair(kind), "lost.council", L, o); return scene(chair(kind), "council." + kind, (C.open || {})[kind], o); }
   function verdict(kind, tier, o) { const C = D().COUNCIL || {}, L = lostCouncil(kind, "verdict"); if (L) return scene(chair(kind), "lost.verdict", L, o); return scene(chair(kind), "verdict." + kind + "." + tier, ((C.verdict || {})[kind] || {})[tier], o); }
 
@@ -885,7 +890,7 @@
     if (id === "seneschal") { stage(alive(id)); if (text && (await say(text)) === "closed") return; close(); return; }
     const K = D().KEEPERS || {}; if (!K[id]) return;
     const v = (D().VOWS || []).find((x) => x.id === id);
-    if (v && lostAt(id)) { stage("chronicler"); if (text && (await say(text)) === "closed") return; return lostKeeper(id, v, K[id], !!text); }
+    if (v && lostAt(id)) { stage(alive(id), { title: `веде протокол «${v.name}»` }); if (text && (await say(text)) === "closed") return; return lostKeeper(id, v, K[id], !!text); }
     show(v ? { id, icon: v.icon } : SUPREME);
     if (text && (await say(text)) === "closed") return;
     if (v) return callKeeper(id);

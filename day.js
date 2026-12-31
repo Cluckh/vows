@@ -543,7 +543,8 @@
   const isNight = () => { const x = hmNow(); return x >= "00:30" && x < "04:30"; };
   const TOPICS = { work: "робота", money: "гроші", poker: "покер", health: "здоровʼя", people: "люди", future: "майбутнє", none: "без причини" };
   const TOPIC_ABOUT = { work: "роботу", money: "гроші", poker: "покер", health: "здоровʼя", people: "людей", future: "майбутнє" };
-  const NIGHT_KEEPERS = () => ["supreme", "seneschal", "chronicler"].concat((D().VOWS || []).map((v) => v.id));
+  const lostOf = (id) => !!(window.ORDO_CREW && window.ORDO_CREW.lost && window.ORDO_CREW.lost(id)), alive = (id) => (lostOf(id) ? "chronicler" : id);      // 31.12.2026: пішов з історії (hall.js lostAt)
+  const NIGHT_KEEPERS = () => ["supreme", "seneschal", "chronicler"].concat((D().VOWS || []).map((v) => v.id)).filter((id) => !lostOf(id));
   const NL = {
     open: ["Тихо, пілоте. Ніч — не час для маневрів, я тут на вахті.", "Не спиться? Я посиджу поруч. Говоримо пошепки.", "Ніч довга, але вона мине. Я тут."],
     anx: ["Тривога вночі завжди більша, ніж є насправді. Віддай її мені до ранку — я збережу.", "Вночі думки кидають довгі тіні, як камінці на Місяці. Запиши — і я покладу це на ранок."],
@@ -1702,7 +1703,7 @@
   const GEAR = (type) => (window.ORDO_GOLD && window.ORDO_GOLD.gear ? window.ORDO_GOLD.gear(type) : 0);
   function draw(rar, tag, only) {
     if (!only && rar !== "myth" && GEAR("questUp") > 0 && Q.clock.up !== wkKey(today())) { Q.clock.up = wkKey(today()); rar = rar === "legend" ? "myth" : "legend"; }     // обладнання: раз на тиждень — квест на рідкість вищий
-    const seen = new Set(Q.list.filter((q) => q.st !== "void" || q.reset).map((q) => q.pid)), can = (p) => (only ? p.id === only : !p.offerOn && (!p.path || (!tag && pathFits(p) && !seen.has(p.id) && pathDue(PATH_GAP)))) && (p.type !== "budget" || (T() && T().ready() && (!p.limitPct || T().avgWeek(p.cats)))) && (!p.pledge || p.pledge === "all" || (() => { const x = ((LS.get("ordo.pledge", null) || {}).list || {})[p.pledge]; return !!(x && !x.broken); })()) && (!p.app || appTracked(p.app));
+    const seen = new Set(Q.list.filter((q) => q.st !== "void" || q.reset).map((q) => q.pid)), can = (p) => (only ? p.id === only : !p.offerOn && (!p.path || (!tag && pathFits(p) && !seen.has(p.id) && pathDue(PATH_GAP)))) && (p.type !== "budget" || (T() && T().ready() && (!p.limitPct || T().avgWeek(p.cats)))) && (!p.pledge || p.pledge === "all" || (() => { const x = ((LS.get("ordo.pledge", null) || {}).list || {})[p.pledge]; return !!(x && !x.broken); })()) && (!p.app || appTracked(p.app)) && (only || p.path || !lostOf(p.giver));
     let c = pool().filter((p) => (only || p.rar === rar) && can(p) && !seen.has(p.id) && (!tag || (p.tags || []).includes(tag)));
     const free = (p) => p.rar === rar && can(p) && !Q.list.some((q) => q.pid === p.id && (q.st === "active" || q.st === "offer"));
     if (!c.length && tag) c = pool().filter((p) => free(p) && (p.tags || []).includes(tag));      // тематичні можна повторювати
@@ -1718,7 +1719,7 @@
   function qFrom(p, pid) {
     p = adapted(p); const rar = p.rar;
     let qid = "q" + hashStr((pid || p.id) + "|" + today()).toString(36); for (let n = 2; Q.list.some((x) => x.id === qid); n++) qid = "q" + hashStr((pid || p.id) + "|" + today()).toString(36) + "-" + n;
-    return { id: qid, pid: pid || p.id, rar, giver: p.giver || "supreme", t: p.t, desc: p.desc || "", scope: p.scope || "day", days: p.days || 0,
+    return { id: qid, pid: pid || p.id, rar, giver: p.path ? p.giver || "supreme" : alive(p.giver || "supreme"), t: p.t, desc: p.desc || "", scope: p.scope || "day", days: p.days || 0,
       type: p.type === "count" || p.type === "budget" ? p.type : "do", target: p.target || null, unit: p.unit || "", xp: ECON.quest[rar] ? ECON.quest[rar][0] : p.xp || 0,
       lift: p.lift && p.lift.ex ? { ex: p.lift.ex, w: +p.lift.w || 0, r: +p.lift.r || 0 } : null, cats: p.cats || null, limitPct: p.limitPct || 0, limit: p.limit || 0, vow: p.vow || null, app: p.app || null, appMax: p.appMax != null ? p.appMax : null, sessMax: +p.sessMax || null, stopBB: +p.stopBB || null, pledge: p.pledge || null, bn: ["buy", "in", "hold"].includes(p.bn) ? p.bn : null, weight: p.weight || null,
       offer: p.offer || "", accept: p.accept || "", decline: p.decline || "", done: p.done || "",
@@ -1828,7 +1829,7 @@
         const tg = Math.ceil((t.target + gap / 2) / step) * step, unit = t.unit || "";
         const giver = /крок/i.test(unit) ? "sobriety" : /роздач/i.test(unit) ? "gambling" : /хв/i.test(unit) ? "silence" : "supreme";
         Q.clock.catch = t0;
-        Q.list.push({ id: "c" + t0 + t.id, pid: "catch:" + t.id + ":" + t0, rar: "rare", giver, t: `Надолужити: ${t.t}`, scope: "day", days: 1,
+        Q.list.push({ id: "c" + t0 + t.id, pid: "catch:" + t.id + ":" + t0, rar: "rare", giver: alive(giver), t: `Надолужити: ${t.t}`, scope: "day", days: 1,
           desc: `Учора ${fmtN(cur)} з ${fmtN(t.target)}. Сьогодні — ${fmtN(tg)} ${unit}: звична норма й половина вчорашнього недобору.`,
           type: "count", target: tg, unit, xp: ECON.quest.rare[0], cats: null, limitPct: 0, limit: 0, vow: null, app: t.app && t.src === "app" ? t.app.n : null, appMax: null, weight: null,
           offer: `Учора «${t.t}» не дотягнула, пілоте. Не страшно — але борг краще віддати, поки свіжий. Сьогодні трохи більше, ніж зазвичай.`,
@@ -2372,7 +2373,7 @@
   const PLACE_NEWS = { goals: ["seneschal"], treasury: ["seneschal"], chronicle: ["chronicler"] };
   /* 17.12.2026 (власник: «світиться діалог, але не видно з ким»): на Протоколах вість Командора чи офіцера — теж тизер з портретом та ім'ям,
      тож крапка на вкладці горить лише разом із розмовою, яку видно й можна почати */
-  const boardNewsIds = () => ["supreme"].concat((D().VOWS || []).map((v) => v.id).filter((id) => (D().KEEPERS || {})[id]));
+  const boardNewsIds = () => ["supreme"].concat((D().VOWS || []).map((v) => v.id).filter((id) => (D().KEEPERS || {})[id] && !lostOf(id)));
   function teaserItem(place) {
     const m = momentsAt(place)[0];
     const nw = (place === "board" ? boardNewsIds() : PLACE_NEWS[place] || []).map((id) => [id, newsFor(id)]).filter(([, n]) => n).sort((a, b) => RANK[b[1].rar] - RANK[a[1].rar])[0];
@@ -2496,7 +2497,7 @@
       : armAdvice(k) || gymAdvice(k);
     if (adv && adv.arm) {                         // зал — один рядок із кнопкою; деталі — в таблиці й Спортвідсіку
       h += `<button type="button" class="dy-gym1" data-dgymgo="${gymT.t.id}"><svg><use href="#i-swords"/></svg><span><b>${esc(adv.line)}</b>${adv.sub ? `<em>${esc(adv.sub)}</em>` : ""}</span><i>${k === today() ? "Почати ›" : "›"}</i></button>`;
-    } else if (adv) { const K = adv.giver === "supreme" ? (D().KEEPERS || {}).supreme : (D().KEEPERS || {})[adv.giver];
+    } else if (adv) { adv.giver = alive(adv.giver); const K = whoOf(adv.giver);
       h += `<div class="md md--voice dy-adv"><div class="md__fig"${K && K.art ? ` data-card="${adv.giver}"` : ""}>${K && K.art ? `<img class="md__img" src="${esc(K.art)}" alt="">` : ""}</div><div class="md__txt"><div class="md__who">${esc(K ? K.name : "")} · порада на зал</div><p class="md__say">${esc(adv.head)}</p>${adv.tips.length ? `<ul class="dy-tips">${adv.tips.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</div></div>`; }
     const segA = h; h = "";
     if (k === today() && TAB() === "day" && newsLines().length && !wordSeen()) { S.heard = S.heard || {}; S.heard["word:" + dropDay()] = today(); saveS(); }

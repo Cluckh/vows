@@ -10,6 +10,7 @@
   const API = () => window.ORDO_API || {};
   const D = () => window.ORDO_DATA || {};
   const H = () => window.ORDO_HALL;
+  const lost = (id) => !!(window.ORDO_CREW && window.ORDO_CREW.lost && window.ORDO_CREW.lost(id)), alive = (id) => (lost(id) ? "chronicler" : id);      // 31.12.2026: пішов з історії (hall.js lostAt)
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const LS = {
@@ -262,7 +263,7 @@
       if (last && last.d >= add(today(), -13)) h += `<li class="fr-r is-bad"><span class="fr-r__n">порушення</span><b>${K[last.k] || last.k}</b><em>${new Date(last.d).toLocaleDateString("uk-UA", { day: "numeric", month: "long" })}${last.s ? `, сесія ${last.s}` : ""}${b.issues.length > 1 ? ` · з початку правил — ${b.issues.length}` : ""}</em></li>`;
       else if (b.clean) h += `<li class="fr-r is-ok"><span class="fr-r__n">дисципліна</span><b>${b.clean} ігр. ${API().daysWord ? API().daysWord(b.clean) : "днів"} без порушень</b></li>`; }
     h += `</ul>`;
-    const K = (D().KEEPERS || {}).treasury, say = freeSay(X);
+    const K = lost("treasury") ? D().CHRONICLER : (D().KEEPERS || {}).treasury, say = freeSay(X);
     if (say && K) h += `<div class="md md--voice tr-voice fr-voice"><div class="md__fig"${K.art ? ` data-card="treasury"` : ""}>${K.art ? `<img class="md__img" src="${esc(K.art)}" alt="">` : ""}</div><div class="md__txt"><div class="md__who">${esc(K.name)}</div><p class="md__say">${esc(say)}</p></div></div>`;
     return h + `</div>`;
   }
@@ -512,7 +513,7 @@
     const cats = Object.entries(M.by || {}).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
     const mx = cats.length ? cats[0][1] : 1;
     const c = comment(M, P, mk);
-    const K = c.who === "supreme" ? (D().KEEPERS || {}).supreme : (D().KEEPERS || {})[c.who];
+    const K = lost(c.who) ? D().CHRONICLER : c.who === "supreme" ? (D().KEEPERS || {}).supreme : (D().KEEPERS || {})[c.who];
     let h = `<section class="st-sec tr"><div class="st-h">Гроші</div>${(() => { try { return nwHTML(); } catch (e) { return ""; } })()}
       <div class="tr-nav"><button type="button" data-tr="-1" ${idx <= 0 ? "disabled" : ""} aria-label="Попередній місяць">‹</button>
         <b>${MN[+mk.slice(5) - 1]} ${mk.slice(0, 4)}</b><button type="button" data-tr="1" ${idx >= ms.length - 1 ? "disabled" : ""} aria-label="Наступний місяць">›</button></div>
@@ -570,7 +571,7 @@
     const L = (((D().DAY || {}).bank || {}).watch || {})[t.w] || {};
     const d = new Date(t.t * 1000), day = keyOf(d);
     const o = { sum: money(t.a), what: t.d || "покупка", who: (whoKey(t) || "на картку без імені").replace(/[.\s]+$/, ""), when: `${d.getDate()} ${MG[d.getMonth()]}`, white: t.wb != null ? money(t.wb) : "—" };
-    h.stage(t.w);
+    h.stage(alive(t.w));
     if ((await h.say(fill((L.byK && L.byK[t.k]) || L.ask || "Пілоте, бачу в книзі трюму: {when} — {what}, {sum}. Розкажеш?", o))) === "closed") return false;
     /* Трюм: контекст, що робить відповідь чесною — вікно Помірності того ж дня, порожня біла */
     if (t.w === "treasury") {
@@ -605,7 +606,7 @@
     const L = ((D().DAY || {}).bank || {}).week || {};
     const o = { sum: money(s), cat: top ? B.cats[top[0]] : "", catsum: top ? money(top[1]) : "", prev: prev ? money(prev) : "", pct: prev ? Math.round(Math.abs(s - prev) / prev * 100) + "%" : "" };
     W.week = mon; saveW();
-    h.stage(BK().giver || "supreme");
+    h.stage(alive(BK().giver || "supreme"));
     if ((await h.say(fill(pick(L.open) || "Пілоте, тиждень у трюму закрито: {sum}.", o))) === "closed") return false;
     if (prev && (await h.say(fill(pick(s <= prev ? L.less : L.more) || "", o))) === "closed") return false;
     return true;
@@ -615,7 +616,7 @@
     const h = H(), A = API(), G = window.ORDO_GOLD; if (!h || !G) return false;
     const L = ((D().DAY || {}).bank || {}).vault || {}, d = new Date(u.at);
     const o = { sum: money(u.amt * 100), when: `${d.getDate()} ${MG[d.getMonth()]}` };
-    h.stage(L.giver || "treasury");
+    h.stage(alive(L.giver || "treasury"));
     if ((await h.say(fill(L.ask || "Пілоте, на білу картку прийшло {sum} — {when}. Це не виведене кредити корабля. Звідки воно?", o))) === "closed") return false;
     const opts = L.c || [{ t: "Кешаут з покеру", v: "poker", r: "Добре. Кешаут — чесна здобич. Записав у книгу." },
       { t: "Повернення, кешбек, випадкове", v: "ok", r: "Добре, записав. Випадкове — не збій." },
@@ -635,7 +636,7 @@
     const h = H(), A = API(), L = BK().honest || (BK().watch || {}).honest; if (!h || !L || !(D().VOWS || []).some((v) => v.id === "treasury")) return true;
     const t0 = today(), wd = (new Date().getDay() + 6) % 7, prev = add(ISO(t0), -7);
     if (wd > 2 || prev < "2026-11-23" || (W.honest || {})[prev] || (W.frLater || {}).honest === t0) return true;     // перший тиждень протоколу — з 23.11 (питання — 30.11–2.12)
-    h.stage("treasury");
+    h.stage(alive("treasury"));
     if ((await h.say(L.ask)) === "closed") return false;
     const i = await h.choose(L.q, L.c.map((x) => x.t), "hall__acts--list");
     if (i === "closed") return false;
@@ -684,7 +685,7 @@
       const f = document.querySelector("[data-rollfix]"); if (f) { f.scrollIntoView({ block: "center" }); f.v.focus({ preventScroll: true }); } }, 600); }
   async function rollFixScene() {
     const Q = RA(), a = rollList().pop(), h = H(); if (!Q || !a || !a.q || !h) return true;
-    h.stage("gambling");
+    h.stage(alive("gambling"));
     const i = await h.choose(fill(Q.fix.q, { sum: eur(a.fix) }), Q.fix.c.map((c) => c.t)); if (i === "closed") return false;
     const c = Q.fix.c[i], L = LS.get("ordo.roll", []) || [], x = L.find((y) => y && y.k === "anchor" && y.ts === a.ts);
     if (x) { delete x.q; x.why = c.dep ? "депозит" : "кешбек"; LS.set("ordo.roll", L); }
@@ -696,7 +697,7 @@
     const h = H(), A = API(), T = ((FR() || {}).hard || {})[x.k], Q = RA(); if (!h) return false;
     const a = rollList().pop();
     if (Q && (x.k === "down" || x.k === "early") && a && a.d < x.d && !(W.same >= x.d)) {
-      h.stage("gambling");
+      h.stage(alive("gambling"));
       const i = await h.choose(fill(Q.hard.q, Object.assign({ since: fmtD(a.d) }, x.o)), Q.hard.c.map((c) => c.t), "hall__acts--list"); if (i === "closed") return false;
       const v = Q.hard.c[i].v;
       if (v !== "same") {
@@ -709,14 +710,14 @@
     W.seen[x.id] = "auto"; saveW();
     const done = A.breachAuto ? A.breachAuto("gambling", "brm", x.d) : false;
     const dup = !done && ((FR() || {}).hardDup || {})[x.k];                                        // зрив того дня пілот уже поставив сам — Хіро не «записує» вдруге
-    h.stage("gambling");
+    h.stage(alive("gambling"));
     if ((await h.say(fill(dup || T || "Порушення BRM {d}: NL{L}. Записую зрив «Контролю ризику».", x.o))) === "closed") return false;
     if (done && window.ORDO_HALL && window.ORDO_HALL.fall) { h.close(); setTimeout(() => window.ORDO_HALL.fall("gambling"), 450); return false; }
     return true;
   }
   async function frAskScene(x) {
     const h = H(), A = API(), L = ((FR() || {}).ask || {})[x.k]; if (!h || !L) return true;
-    h.stage(L.who || "treasury");
+    h.stage(alive(L.who || "treasury"));
     if ((await h.say(fill(L.say, x.o))) === "closed") return false;
     const i = await h.choose(fill(L.q, x.o), L.c.map((c) => fill(c.t, x.o)), "hall__acts--list");
     if (i === "closed") return false;

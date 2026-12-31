@@ -276,7 +276,7 @@
   }
 
   /* ========================================================== ЕКРАН ===== */
-  const KEEPER = () => { const K = (D().KEEPERS || {}).sobriety || {}; return K; };
+  const KEEPER = () => { const C = window.ORDO_CREW; return (C && C.lost && C.lost("sobriety") ? D().CHRONICLER : (D().KEEPERS || {}).sobriety) || {}; };      // 31.12.2026: лікаря може вже не бути (hall.js lostAt)
   const exArt = () => art("scene:armory");
   function renderArmory() {
     const box = $("armoryBody"); if (!box) return;

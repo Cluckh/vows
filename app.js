@@ -585,7 +585,8 @@ window.ORDO_START = function () {
   }
   /* 4.12.2026: ставлення екіпажу — значок на портреті (ORDO_CREW у hall.js), холодні блякнуть */
   const relB = (id) => (window.ORDO_CREW && window.ORDO_CREW.badge ? window.ORDO_CREW.badge(id) : "");
-  const relCls = (id) => { const r = window.ORDO_CREW && window.ORDO_CREW.rel ? window.ORDO_CREW.rel(id) : null; return r && (r.cls === "cold" || r.cls === "cool") ? ` is-${r.cls}` : ""; };
+  const lostOf = (id) => !!(window.ORDO_CREW && window.ORDO_CREW.lost && window.ORDO_CREW.lost(id));      // 31.12.2026: пішов з історії (hall.js lostAt)
+  const relCls = (id) => { const r = window.ORDO_CREW && window.ORDO_CREW.rel ? window.ORDO_CREW.rel(id) : null; return r && (r.cls === "cold" || r.cls === "cool" || r.cls === "lost") ? ` is-${r.cls}` : ""; };
   window.addEventListener("ordo-crew", () => { clearTimeout(window.__crewT); window.__crewT = setTimeout(() => { try { renderBoard(); } catch (e) {} }, 300); });
   /* 7.12.2026: Командор має обличчя — портрет у ядрі атома (орбіти позаду й попереду), електрони кружляють; ставлення — значок, як в офіцерів.
      Без арту — давнє ядро-сяйво (портрет просто не вставляється) */
@@ -1008,10 +1009,11 @@ window.ORDO_START = function () {
   function cheer(it) { const C = D.COUNCIL; if (C && C.cheer) senSay = { t: fill(pickR(C.cheer), { goal: it.t }), at: Date.now() }; }
   function witness(kind, it) {
     if (it && tyOf(it) === "vows") {
-      const vs = vowsOf(it).filter((v) => D.KEEPERS && D.KEEPERS[v.id]);
+      const vs = vowsOf(it).filter((v) => D.KEEPERS && D.KEEPERS[v.id] && !lostOf(v.id));
       if (vs.length && vs.length < D.VOWS.length) { const v = pickR(vs); return { who: D.KEEPERS[v.id], fig: { icon: v.icon, look: D.KEEPERS[v.id].look }, keeper: true }; }
     }
     if (kind === "y" && D.KEEPERS && D.KEEPERS.supreme) return { who: D.KEEPERS.supreme, fig: { supreme: true, look: D.KEEPERS.supreme.look } };
+    if (lostOf("seneschal") && D.CHRONICLER) return { who: D.CHRONICLER, fig: { head: "hood" } };
     return { who: D.SENESCHAL, fig: { head: "plume", look: D.SENESCHAL && D.SENESCHAL.look } };
   }
   function voice(id, w, text) {
@@ -2238,7 +2240,7 @@ window.ORDO_START = function () {
     if (r < 0.30) return { mode: "quote" };
     if (r < 0.36 && D.SUPREME_MORNING) return { mode: "supreme" };
     const since2 = keyOf(new Date(Date.now() - 2 * 86400000));
-    const pool = D.VOWS.filter((v) => D.KEEPERS[v.id]).map((v) => {
+    const pool = D.VOWS.filter((v) => D.KEEPERS[v.id] && !lostOf(v.id)).map((v) => {
       const s = streak(v), nm = nextMilestone(s); let w = 1;
       if (nm && nm - s <= 7) w *= 4;
       if (LOG.some((e) => e.k === "breach" && e.v === v.id && e.d >= since2)) w *= 3;

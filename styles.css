@@ -2976,6 +2976,8 @@ i.act{font-style:italic;color:var(--ash);font-family:var(--f-serif)}
 @media (prefers-reduced-motion:reduce){.hud-hit{animation:none}}
 /* «Стала» у 3D: третя дія внизу Протоколів — на телефоні ряд дій на всю ширину (23.12.2026) */
 @media (max-width:520px){ .board__acts{flex:1 0 100%;justify-content:space-between} .board__end{margin:0 auto} }
+/* 31.12.2026: четверта дія «палуба» — на телефоні значок над словом, щоб ряд умістився */
+@media (max-width:520px){ .board__acts{gap:4px} .board__acts .replay{flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:6px;letter-spacing:.07em;text-align:center} .board__acts .replay svg{width:20px;height:20px} }
 /* тло йде за кораблем (23.12.2026): до старту — космодром, у польоті — етап маршруту (body[data-place], story.js mark) */
 body[data-place="p1"] .scene i{background-image:url(art/s/bg-p1.webp)}
 body[data-place="p2"] .scene i{background-image:url(art/s/bg-p2.webp)}
@@ -3162,3 +3164,67 @@ body[data-place="p4"] .scene i{background-image:url(art/s/bg-p4.webp)}
 @keyframes skyShip{0%,100%{transform:none}50%{transform:translateY(-2px)}}
 @keyframes skyGlow{0%,100%{opacity:.55}50%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.replay.is-sky svg,.replay.is-sky::before{animation:none}}
+
+/* ===== 31.12.2026: прогулянка «Сталою» в 3D (walk.js) ===== */
+.walk{position:fixed;inset:0;z-index:48;background:#02050a;opacity:0;pointer-events:none;transition:opacity .35s ease;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.walk.open{opacity:1;pointer-events:auto}
+.walk.is-away{opacity:0;pointer-events:none}
+.wk-c{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+body.in-walk{overflow:hidden}
+body.in-walk .tabs{visibility:hidden}
+.wk-top{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:10px;padding:max(12px,env(safe-area-inset-top)) 14px 26px;background:linear-gradient(180deg,rgba(2,5,10,.72),transparent);pointer-events:none;transition:opacity .3s ease}
+.wk-b{pointer-events:auto;min-width:44px;height:44px;border-radius:12px;border:1px solid rgba(120,190,220,.3);background:rgba(8,16,26,.72);color:#dcecf5;font:600 14px/1 var(--f-display);letter-spacing:.06em;display:inline-flex;align-items:center;justify-content:center;padding:0 14px}
+.wk-b[data-wk="exit"]{font-size:26px;padding:0 0 4px}
+.wk-b--who i{font-style:normal;margin-left:8px;min-width:20px;height:20px;border-radius:10px;display:grid;place-items:center;font-size:12px;font-weight:800;color:#0a0f16;background:var(--rk,#cfe3ee)}
+.wk-b--who i[hidden]{display:none}
+.wk-where{flex:1;min-width:0;text-align:center;text-shadow:0 1px 6px #000}
+.wk-where b{display:block;font:700 17px/1.2 var(--f-display);letter-spacing:.05em;color:#eef6fb}
+.wk-where span{display:block;font:500 12.5px/1.3 var(--f-display);color:#9fb9c8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk-marks{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.wk-m{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:3px;will-change:transform;transition:opacity .2s ease;--rk:#cfe3ee}
+.wk-m b{font:600 13px/1.2 var(--f-display);letter-spacing:.03em;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.9);white-space:nowrap;opacity:.95}
+.wk-m i{font:800 19px/26px var(--f-display);font-style:normal;width:26px;height:26px;border-radius:13px;text-align:center;color:#081018;background:var(--rk);box-shadow:0 0 16px var(--rk),0 0 0 2px rgba(3,8,14,.75);animation:wkBob 1.8s ease-in-out infinite}
+.wk-m.rar-rare,.wk-b i.rar-rare,.wk-list i.rar-rare{--rk:#e9c64a}
+.wk-m.rar-legend,.wk-b i.rar-legend,.wk-list i.rar-legend{--rk:#ff8a2b}
+.wk-m.rar-myth,.wk-b i.rar-myth,.wk-list i.rar-myth{--rk:#b07cff}
+.wk-m.rar-sing,.wk-b i.rar-sing,.wk-list i.rar-sing{--rk:#ff6aa8}
+.wk-m--dot::after{content:"";width:9px;height:9px;border-radius:50%;background:rgba(200,240,250,.92);box-shadow:0 0 0 3px rgba(80,210,230,.28),0 0 12px rgba(80,210,230,.9)}
+.wk-m--seat::after{width:6px;height:6px;opacity:.6}
+.wk-m--dot b{color:#dff5fb}
+@keyframes wkBob{50%{transform:translateY(-4px)}}
+.wk-act{position:absolute;left:0;right:0;bottom:max(22px,calc(env(safe-area-inset-bottom) + 10px));display:flex;justify-content:center;pointer-events:none}
+.wk-act button{pointer-events:auto;min-height:50px;max-width:calc(100vw - 40px);padding:0 24px;border-radius:14px;border:1px solid rgba(110,215,235,.55);background:linear-gradient(180deg,rgba(18,42,58,.94),rgba(8,20,32,.94));color:#eafaff;font:700 16px/1.2 var(--f-display);letter-spacing:.03em;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+.wk-act button:active{background:#1c4a60}
+.wk-card{position:absolute;left:50%;bottom:max(92px,calc(env(safe-area-inset-bottom) + 84px));transform:translateX(-50%);width:min(440px,calc(100vw - 32px));padding:16px 18px;border-radius:14px;border:1px solid rgba(110,215,235,.35);background:rgba(6,14,24,.94);box-shadow:0 14px 44px rgba(0,0,0,.6);cursor:pointer}
+.wk-card[hidden],.wk-list[hidden],.wk-hint[hidden]{display:none}
+.wk-card b{display:block;font:700 16px/1.3 var(--f-display);color:#bdf1fb;margin-bottom:6px}
+.wk-card p{margin:0;font:400 16.5px/1.5 var(--f-serif);color:#e6eff5}
+.wk-hint{position:absolute;left:50%;top:max(84px,calc(env(safe-area-inset-top) + 74px));transform:translateX(-50%);margin:0;width:min(420px,calc(100vw - 48px));text-align:center;font:500 14.5px/1.45 var(--f-display);color:#d5e8f1;padding:10px 14px;border-radius:12px;background:rgba(6,14,24,.78);pointer-events:none}
+.wk-list{position:absolute;inset:0;background:rgba(2,5,10,.55)}
+.wk-list__c{position:absolute;right:14px;top:max(68px,calc(env(safe-area-inset-top) + 58px));width:min(360px,calc(100vw - 28px));max-height:calc(100dvh - 150px);overflow:auto;touch-action:pan-y;padding:8px;border-radius:16px;border:1px solid rgba(110,190,220,.3);background:rgba(7,15,25,.96)}
+.wk-list__c>button{display:flex;width:100%;align-items:center;gap:12px;padding:8px;border-radius:11px;text-align:left;min-height:58px}
+.wk-list__c>button:active,.wk-list__c>button:hover{background:rgba(90,170,200,.14)}
+.wk-list__c img{width:44px;height:44px;border-radius:10px;object-fit:cover;object-position:50% 12%;background:#101c28}
+.wk-list__c span{flex:1;min-width:0}
+.wk-list__c b{display:block;font:700 15px/1.25 var(--f-display);color:#eaf4fa}
+.wk-list__c em{display:block;font:500 13px/1.3 var(--f-display);font-style:normal;color:#93adbc}
+.wk-list__c i{font:700 12px/1 var(--f-display);font-style:normal;padding:6px 9px;border-radius:9px;color:#0a0f16;background:var(--rk,#cfe3ee);white-space:nowrap}
+.wk-rooms{display:flex;flex-wrap:wrap;gap:6px;padding:10px 6px 4px;border-top:1px solid rgba(110,190,220,.18);margin-top:6px}
+.wk-rooms button{padding:0 13px;min-height:38px;border-radius:10px;border:1px solid rgba(110,190,220,.28);font:600 13.5px/1 var(--f-display);color:#cfe3ee}
+.wk-load{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#02050a;z-index:3}
+.walk.is-load .wk-load{display:flex}
+.wk-load b{font:700 20px/1.2 var(--f-display);letter-spacing:.06em;color:#dff2fa}
+.wk-load i{width:min(240px,60vw);height:3px;border-radius:2px;background:rgba(120,200,225,.16);overflow:hidden}
+.wk-load u{display:block;height:100%;width:0;background:#57e6f0;transition:width .4s ease}
+.wk-load span{font:500 13px/1 var(--f-display);color:#86a3b3}
+.wk-back{position:fixed;left:50%;bottom:max(86px,calc(env(safe-area-inset-bottom) + 78px));transform:translateX(-50%);z-index:49;display:none;min-height:46px;padding:0 22px;border-radius:14px;border:1px solid rgba(110,215,235,.6);background:rgba(8,22,34,.96);color:#eafaff;font:700 15px/1 var(--f-display);box-shadow:0 10px 34px rgba(0,0,0,.6)}
+body.walk-peek .wk-back{display:block}
+/* зала розмов над палубою: тло прозоре, замість портрета — сам співрозмовник; хто далеко — говорить портретом */
+.hall.hall--walk{background:linear-gradient(180deg,rgba(2,5,10,.35),transparent 24%,transparent 46%,rgba(2,5,10,.55) 74%,rgba(2,5,10,.85))}
+.hall--walk .hall__bg,.hall--walk .hall__rays{display:none}
+.hall--walk.hall--deck .hall__fig{visibility:hidden}
+.hall--walk .hall__box{background:linear-gradient(180deg,rgba(12,18,28,.9),rgba(8,12,20,.95))}
+.hall--walk .hall__plate{backdrop-filter:none;-webkit-backdrop-filter:none}
+body.in-hall .wk-top{opacity:0}
+body.in-hall .wk-top .wk-b{pointer-events:none}
+@media (min-width:1100px){.wk-act button{font-size:15px;min-height:46px}.wk-back{bottom:28px}.hall--walk .hall__box{max-width:620px}}

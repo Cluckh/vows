@@ -3,12 +3,12 @@
    тож нова версія приходить одразу після деплою; кеш — запасний для офлайну.
    Версію бампати при кожній зміні (+1 до номера нижче): так телефон дізнається
    про оновлення й тихо перезавантажить додаток. */
-const CACHE = "ordo-v437";
+const CACHE = "ordo-v438";
 const SLOW = 4000;
 let deaf = 0;                    // коли мережа востаннє промовчала: далі пів хвилини чекаємо недовго, інакше паузи складаються
 const ASSETS = [
   "./", "./index.html", "./styles.css", "./desk.css", "./rules.js", "./app.js", "./hall.js", "./day.js", "./treasury.js", "./gold.js", "./arm.js", "./boot.js", "./story.js", "./panel.js", "./trainer.js", "./sb.js", "./cloud.js", "./vault.json",
-  "./ship.html", "./ship.js", "./ship-world.js", "./ship-event.js", "./ship-sound.js", "./three.min.js",
+  "./ship.html", "./ship.js", "./ship-world.js", "./ship-event.js", "./ship-sound.js", "./three.min.js", "./walk.js", "./walk-crew.js", "./walk-rooms.js", "./walk-space.js",
   "./manifest.webmanifest", "./art/s/bg-day.webp", "./art/s/bg-night.webp", "./art/s/bg-p1.webp", "./art/s/bg-p2.webp", "./art/s/bg-p3.webp", "./art/s/bg-p4.webp",
   "./art/s/commander.webp", "./art/s/commander-full.webp", "./art/s/doctor.webp", "./art/s/navigator.webp", "./art/s/engineer.webp", "./art/s/alien.webp",
   "./art/s/quartermaster.webp", "./art/s/ai.webp", "./art/s/narrator.webp", "./art/s/letter.webp", "./art/s/hall-day.webp", "./art/s/hall-night.webp",
@@ -33,7 +33,7 @@ self.addEventListener("activate", (e) => {
     caches.keys()
       /* лише свої (ordo-…): кеші спільні на всю адресу cluckh.github.io, тут живе й покерний тренажер (24.12.2026) */
       /* арти (ordo-art) — не частина версії додатку: при оновленні не стираємо, інакше після кожного оновлення все качається заново */
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("ordo-") && k !== CACHE && k !== "ordo-call" && k !== "ordo-art").map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("ordo-") && k !== CACHE && k !== "ordo-call" && k !== "ordo-art" && k !== "ordo-deck").map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -43,6 +43,11 @@ self.addEventListener("fetch", (e) => {
   if (req.method !== "GET") return;
   /* чужі адреси (GitHub API зі сховищем) не чіпаємо й не кешуємо */
   if (new URL(req.url).origin !== self.location.origin) return;
+  /* палуба в 3D (31.12.2026): відсіки й фігури важкі й незмінні, версія — в адресі (?v=). Раз завантажене береться з пристрою, стара версія того ж файлу прибирається */
+  if (/\/walk\/[^/]+$/.test(new URL(req.url).pathname)) {
+    e.respondWith(caches.open("ordo-deck").then(async (c) => { const hit = await c.match(req.url); if (hit) return hit; const r = await fetch(req); if (r.ok) { const cp = r.clone(); e.waitUntil(c.delete(req.url, { ignoreSearch: true }).then(() => c.put(req.url, cp)).catch(() => {})); } return r; }).catch(() => fetch(req)));
+    return;
+  }
   /* свої файли — завжди свіжі з мережі (з перевіркою, без 10-хв кешу) */
   let came = false;
   const net = fetch(req.url, { cache: "no-cache", credentials: "same-origin" })

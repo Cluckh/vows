@@ -23,7 +23,7 @@ const v3 = (c) => `vec3(${c.map((x) => x.toFixed(4)).join(",")})`;
 const DEEP = { tint: [[0.03, 0.05, 0.095], [0.1, 0.05, 0.03]], g: 1, neb: 0 };
 const EARTH = { k: "earth", at: [0.14, 0.38, 0.9], au: 0.98 };
 const MOON = { k: "rock", c: [[0.16, 0.16, 0.17], [0.36, 0.35, 0.34]], cr: 1, au: 0.98 };      // база й темний бік — той самий Місяць: між ними корабель на орбіті, нічого не меншає
-const WHERE = {
+export const WHERE = {
   "": { body: EARTH }, "cosmodrome-snow": { body: EARTH }, landing: { body: EARTH },
   "lunar-base": { body: MOON }, "moon-far-side": { body: MOON },
   "mars-dunes": { body: { k: "rock", c: [[0.2, 0.065, 0.03], [0.46, 0.2, 0.095]], cr: 0.35, pole: 1, at: [0.55, 0.3, 0.2], au: 1.67 } },

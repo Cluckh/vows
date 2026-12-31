@@ -270,6 +270,7 @@
     if (!sc) { sc = document.createElement("div"); sc.className = "hall__scene"; sc.setAttribute("aria-hidden", "true"); hall.insertBefore(sc, hall.querySelector(".hall__rays")); }
     if (who.scene) { sc.style.backgroundImage = `url("${who.scene}")`; hall.classList.add("hall--scene"); } else { hall.classList.remove("hall--scene"); sc.style.backgroundImage = ""; } hall.classList.remove("hall--peek");
     if (who.glow) hall.dataset.glow = who.glow; else delete hall.dataset.glow;      // сяйво рідкості квесту
+    window.dispatchEvent(new CustomEvent("ordo:hall", { detail: { id: who.id, scene: !!who.scene } }));      // 31.12.2026: прогулянка в 3D показує того, хто говорить
     if (!hall.classList.contains("open")) {
       hall.classList.add("open"); document.body.classList.add("in-hall");
       const A = API(); if (A.FX) { A.FX.play(who.id === "supreme" ? "date" : "sign", true); A.FX.buzz("medium"); }
@@ -357,7 +358,7 @@
     hall.classList.remove("open"); document.body.classList.remove("in-hall");
     onTap = null; if (typing) typing();
     $("hallActs").innerHTML = ""; $("hallSay").textContent = "";
-    curFig = "";
+    curFig = ""; window.dispatchEvent(new Event("ordo:hall-end"));
     if (closeResolve) { const r = closeResolve; closeResolve = null; r("closed"); }
   }
   const isOpen = () => !!(hall && hall.classList.contains("open"));

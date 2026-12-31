@@ -916,6 +916,9 @@ window.ORDO_START = function () {
 
   /* ---- протокол ---- */
   const closeProto = () => { $("protoModal") && $("protoModal").classList.remove("open"); };
+  /* 31.12.2026: прогулянка «Сталою» в 3D — вантажиться лише тут, на вхід (walk.js) */
+  const deck = () => { FX.buzz("light"); const b = $("walkBtn"); if (b) b.disabled = true; import("./walk.js?v=1").then((m) => m.open()).catch((e) => { console.error(e); const t = document.createElement("div"); t.className = "vtoast"; t.setAttribute("role", "status"); t.innerHTML = `<svg><use href="#i-ship"/></svg><span>Палуба не відкрилась. Спробуй ще раз.</span>`; document.body.appendChild(t); requestAnimationFrame(() => t.classList.add("show")); setTimeout(() => t.remove(), 4200); }).finally(() => { if (b) b.disabled = false; }); };
+  on("walkBtn", "click", deck); if (/[?&#]deck\b/.test(location.search + location.hash)) setTimeout(deck, 1200);      // з ship.html — одразу на палубу
   on("shipBtn", "click", () => { if (window.ORDO_STORY) window.ORDO_STORY.mark(); if (window.ORDO_DAY && window.ORDO_DAY.skyMark) window.ORDO_DAY.skyMark(); location.href = "ship.html"; });      // «Стала» у 3D (23.12.2026)
   on("protoBtn", "click", () => {
     const t = $("protoText"); if (t) { t.textContent = (D.CODEX && D.CODEX.protocol) || ""; t.scrollTop = 0; }

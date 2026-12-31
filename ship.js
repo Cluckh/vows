@@ -288,7 +288,7 @@ function wire() {
   $("way").addEventListener("click", (e) => { const b = e.target.closest("[data-w]"); if (b) { unex(); turn(b.dataset.w); } }); $("tag").addEventListener("click", (e) => { unex(); turn(e.currentTarget.dataset.w); });
   $("snd").addEventListener("click", () => { snd.toggle(); sndUI(); }); $("go").addEventListener("click", () => { $("go").hidden = true; launch(); });
   $("again").addEventListener("click", () => launch()); $("skip").addEventListener("click", () => finish());
-  document.querySelector(".back").addEventListener("click", (e) => { if (document.referrer.startsWith(location.origin) && history.length > 1) { e.preventDefault(); history.back(); } });
+  document.querySelector(".back").addEventListener("click", (e) => { const G = window.ORDO_GATE, b = document.referrer.startsWith(location.origin) && history.length > 1; if (!G && !b) return; e.preventDefault(); const go = () => { if (b) history.back(); else location.href = "./"; }; if (!G) return go(); if (G.busy) return; G.leave("app"); G.shut({ title: "Стала", line: "З поверненням" }).then(go); });
   if (navigator.serviceWorker) navigator.serviceWorker.addEventListener("message", (e) => { if (e.data && e.data.type === "ordo-call") location.href = "./"; });          // тап по вісті, поки відкрито корабель
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (L) finish(); if (!S.demo && $("hit").getAttribute("aria-pressed") !== "true" && $("best").getAttribute("aria-pressed") !== "true" && base) { load.then((V) => { S = state(V); put(); apply(S); }); } wake(); } });
 }
@@ -325,20 +325,20 @@ function draw(dt) {
 }
 
 /* ---------------------------------------------------------------- старт --- */
-const load = vows();
+const load = vows(), gate = (f, line) => { if (window.ORDO_GATE) window.ORDO_GATE.set(f, line); return new Promise((ok) => setTimeout(ok, 34)); };          // дати шлюзу намалювати крок
 (async () => {
-  try { ren = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: "low-power" }); } catch (e) { $("msg").textContent = "Цей пристрій не показує 3D у браузері."; return; }
+  try { ren = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: "low-power" }); } catch (e) { $("msg").textContent = "Цей пристрій не показує 3D у браузері."; if (window.ORDO_GATE) window.ORDO_GATE.open("Не вийшло"); return; }
   ren.setPixelRatio(Math.min(devicePixelRatio || 1, innerWidth >= 900 ? 1.5 : 2)); ren.toneMapping = T.ACESFilmicToneMapping; ren.toneMappingExposure = 1.12; ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFShadowMap;
   scene = new T.Scene(); cam = new T.PerspectiveCamera(32, 1, 0.5, 900);
-  const [V, html] = await Promise.all([load, fetch("index.html").then((r) => r.text()).catch(() => "")]); icons.src = new DOMParser().parseFromString(html, "text/html");
+  const [V, html] = await Promise.all([load, fetch("index.html").then((r) => r.text()).catch(() => "")]); icons.src = new DOMParser().parseFromString(html, "text/html"); await gate(.4, "Складаю відсіки");
   /* відбиття: темний космос, сонце, синя планета знизу */
   const es = new T.Scene(), eb = (c, k, x, y, z, w, h) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); es.add(m); };
   es.add(new T.Mesh(new T.SphereGeometry(50, 16, 12), new T.MeshBasicMaterial({ color: 0x05080f, side: T.BackSide }))); eb(0xfff2dd, 16, -14, 22, 18, 9, 9); eb(0x6fa4e0, 0.85, 0, -24, -4, 60, 30); eb(0x9cc4ff, 1.6, 26, 6, -20, 12, 26); eb(0xffffff, 1.1, -26, 4, 4, 3, 30);
   const pm = new T.PMREMGenerator(ren); scene.environment = pm.fromScene(es, 0.03).texture;
   const sun = new T.DirectionalLight(0xffecd2, 4.2); sun.position.copy(LIGHT); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 15, bottom: -15, near: 1, far: 60 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; scene.add(sun);
   const hemi = new T.HemisphereLight(0x2a3444, 0x44688f, 0.6); scene.add(hemi); const rim = new T.DirectionalLight(0x7db4f0, 1.1); rim.position.set(6, -9, -10); scene.add(rim);
-  buildShip(); world = makeWorld({ ren, scene, ship, sun, hemi, rim, glow, hullMat, darkMat, B, L8, rnd, calm }); S = state(V); put(); frame();
-  sky = makeSky({ scene, cam, C, B, L8, glow, hullMat, darkMat, near, wake, home, dpr: ren.getPixelRatio(), pick: () => { sel = -1; list(); }, base: () => base, fly: () => P.st === "fly" && !L && !hold && !S.demo, look: () => !!look, view: () => ({ w: innerWidth, h: innerHeight, left: innerWidth >= 900 ? 340 : 0, bottom: innerWidth >= 900 ? 0 : BOT }) }); sky.sync(); C.az = C.taz - 0.7; C.el = C.tel + 0.25; C.d = C.td * 1.5; $("pan").hidden = false; apply(S); wire(); draw(0.016); ren.shadowMap.autoUpdate = false; ren.shadowMap.needsUpdate = true; if (P.st === "fly" && P.idx === 1 && !LS("ordo.k.ship.flown", 0)) first(); else snd.wake(); document.body.classList.add("is-ready"); wake();
+  buildShip(); await gate(.72, "Запалюю зорі"); world = makeWorld({ ren, scene, ship, sun, hemi, rim, glow, hullMat, darkMat, B, L8, rnd, calm }); S = state(V); put(); frame();
+  sky = makeSky({ scene, cam, C, B, L8, glow, hullMat, darkMat, near, wake, home, dpr: ren.getPixelRatio(), pick: () => { sel = -1; list(); }, base: () => base, fly: () => P.st === "fly" && !L && !hold && !S.demo, look: () => !!look, view: () => ({ w: innerWidth, h: innerHeight, left: innerWidth >= 900 ? 340 : 0, bottom: innerWidth >= 900 ? 0 : BOT }) }); sky.sync(); C.az = C.taz - 0.7; C.el = C.tel + 0.25; C.d = C.td * 1.5; $("pan").hidden = false; apply(S); wire(); draw(0.016); ren.shadowMap.autoUpdate = false; ren.shadowMap.needsUpdate = true; document.body.classList.add("is-ready"); draw(0.016); await gate(1); if (window.ORDO_GATE) { const op = window.ORDO_GATE.open("Ось вона"); await new Promise((ok) => setTimeout(ok, 330)); void op; } if (P.st === "fly" && P.idx === 1 && !LS("ordo.k.ship.flown", 0)) first(); else snd.wake(); wake();
   $("snd").innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${((icons.src && icons.src.getElementById("i-lyre")) || { innerHTML: "" }).innerHTML}</svg>`; $("snd").hidden = false; sndUI();
   window.SHIP = { sky, snd, turn, leg, C, launch, L: () => L, draw, focus, home, apply, state: () => shown, ren, stop: () => { cancelAnimationFrame(raf); raf = 1; } };          // для перевірок і знімків
-})().catch((e) => { $("msg").textContent = "Корабель не зібрався: " + e.message; console.error(e); });
+})().catch((e) => { if (window.ORDO_GATE) window.ORDO_GATE.open("Не вийшло"); $("msg").textContent = "Корабель не зібрався: " + e.message; console.error(e); });

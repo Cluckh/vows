@@ -3211,12 +3211,6 @@ body.in-walk .tabs{visibility:hidden}
 .wk-list__c i{font:700 12px/1 var(--f-display);font-style:normal;padding:6px 9px;border-radius:9px;color:#0a0f16;background:var(--rk,#cfe3ee);white-space:nowrap}
 .wk-rooms{display:flex;flex-wrap:wrap;gap:6px;padding:10px 6px 4px;border-top:1px solid rgba(110,190,220,.18);margin-top:6px}
 .wk-rooms button{padding:0 13px;min-height:38px;border-radius:10px;border:1px solid rgba(110,190,220,.28);font:600 13.5px/1 var(--f-display);color:#cfe3ee}
-.wk-load{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#02050a;z-index:3}
-.walk.is-load .wk-load{display:flex}
-.wk-load b{font:700 20px/1.2 var(--f-display);letter-spacing:.06em;color:#dff2fa}
-.wk-load i{width:min(240px,60vw);height:3px;border-radius:2px;background:rgba(120,200,225,.16);overflow:hidden}
-.wk-load u{display:block;height:100%;width:0;background:#57e6f0;transition:width .4s ease}
-.wk-load span{font:500 13px/1 var(--f-display);color:#86a3b3}
 .wk-back{position:fixed;left:50%;bottom:max(86px,calc(env(safe-area-inset-bottom) + 78px));transform:translateX(-50%);z-index:49;display:none;min-height:46px;padding:0 22px;border-radius:14px;border:1px solid rgba(110,215,235,.6);background:rgba(8,22,34,.96);color:#eafaff;font:700 15px/1 var(--f-display);box-shadow:0 10px 34px rgba(0,0,0,.6)}
 body.walk-peek .wk-back{display:block}
 /* зала розмов над палубою: тло прозоре, замість портрета — сам співрозмовник; хто далеко — говорить портретом */
@@ -3228,6 +3222,4 @@ body.walk-peek .wk-back{display:block}
 body.in-hall .wk-top{opacity:0}
 body.in-hall .wk-top .wk-b{pointer-events:none}
 @media (min-width:1100px){.wk-act button{font-size:15px;min-height:46px}.wk-back{bottom:28px}.hall--walk .hall__box{max-width:620px}}
-.wk-fade{position:absolute;inset:0;background:#02050a;opacity:0;pointer-events:none;transition:opacity .4s ease;z-index:2}
-.wk-fade.on{opacity:1}
 .walk.is-out .wk-b--who{visibility:hidden}

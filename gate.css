@@ -1,0 +1,36 @@
+/* шлюз: перехід у 3D (gate.js) */
+.gt{position:fixed;inset:0;z-index:9000;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;font-family:"Exo 2",system-ui,sans-serif}
+.gt[hidden]{display:none}
+.gt__h{position:absolute;inset:0;background:#0d1620 url(walk/gate.webp?v=1) 50% 50%/var(--m) var(--m) no-repeat;transition:transform .92s cubic-bezier(.68,0,.16,1);will-change:transform;backface-visibility:hidden}
+.gt__h--a{transform:translate3d(calc(var(--go)*-1),0,0)}
+.gt__h--b{transform:translate3d(var(--go),0,0)}
+.gt.shut .gt__h{transform:none;transition:transform .42s cubic-bezier(.55,.04,.86,.5)}
+.gt.still .gt__h{transition:none}
+.gt__c{position:absolute;left:50%;top:50%;width:var(--d);height:var(--d);transform:translate(-50%,-50%);display:grid;place-items:center;opacity:0;transition:opacity .22s ease}
+.gt.shut .gt__c{opacity:1;transition:opacity .3s ease .34s}
+.gt.still .gt__c{transition:none}
+.gt__c svg{position:absolute;inset:0;width:100%;height:100%;fill:none;overflow:visible}
+.gt__v{stroke:rgba(7,13,19,.88);stroke-width:2.4}
+.gt__p{stroke:#7ff0ff;stroke-width:1.7;stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;transform:rotate(-90deg);transform-origin:50% 50%;filter:drop-shadow(0 0 2.4px rgba(87,230,240,.95));transition:stroke-dashoffset .16s linear}
+.gt__r{animation:gtr 9s linear infinite;stroke:rgba(127,214,235,.55);stroke-width:.7;will-change:transform}
+.gt__r circle{stroke:rgba(127,214,235,.3);stroke-width:1.6}
+.gt__t{position:relative;width:72%;text-align:center;color:#eaf8ff}
+.gt__t b{display:block;font-weight:700;font-size:clamp(20px,calc(var(--d)*.105),34px);line-height:1.12;letter-spacing:.02em;text-wrap:balance}
+.gt__t span{display:block;margin-top:.5em;font-weight:500;font-size:clamp(14px,calc(var(--d)*.058),18px);line-height:1.3;color:#a9cbd9;font-variant-numeric:tabular-nums;text-wrap:balance}
+.gt__n{position:absolute;left:50%;top:var(--n);transform:translateX(-50%);width:min(340px,calc(100vw - 40px));margin:0;padding:11px 16px;border-radius:12px;background:rgba(4,9,14,.88);font-weight:500;font-size:15px;line-height:1.4;text-align:center;color:#d5e8f0;opacity:0;transition:opacity .25s ease}
+.gt__n.on{opacity:1}
+.gt__x{position:absolute;left:50%;bottom:max(26px,calc(env(safe-area-inset-bottom) + 18px));transform:translateX(-50%);min-height:46px;padding:0 22px;border-radius:12px;border:1px solid rgba(110,215,235,.5);background:rgba(6,16,26,.94);color:#dff4fb;font:600 15px/1 "Exo 2",system-ui,sans-serif;cursor:pointer}
+.gt__x[hidden]{display:none}
+/* замок клацнув: коло спалахує, з-за шва бʼє світло, обабіч виходить пара */
+.gt.ready .gt__p{stroke:#e6fdff;stroke-width:2.2}
+.gt.ready .gt__t{transform:scale(1.03);transition:transform .25s ease}
+.gt__l,.gt__s{position:absolute;pointer-events:none;opacity:0}
+.gt__l{left:50%;top:-10%;width:70vw;height:120%;margin-left:-35vw;background:linear-gradient(90deg,transparent,rgba(120,220,240,.22) 30%,rgba(226,250,255,.8) 50%,rgba(120,220,240,.22) 70%,transparent);transform:scaleX(.02)}
+.gt.wide .gt__l{animation:gtl .95s ease-out}
+.gt__s{left:50%;width:90vmin;height:90vmin;margin:-45vmin;background:radial-gradient(closest-side,rgba(205,232,242,.5),rgba(180,214,228,.16) 55%,transparent)}
+.gt__s--a{top:6%}.gt__s--b{top:94%}
+.gt.wide .gt__s{animation:gts 1s ease-out}
+@keyframes gtr{to{transform:rotate(360deg)}}
+@keyframes gtl{0%{opacity:0;transform:scaleX(.015)}18%{opacity:1;transform:scaleX(.05)}100%{opacity:0;transform:scaleX(1.3)}}
+@keyframes gts{0%{opacity:0;transform:scale(.25)}25%{opacity:.8}100%{opacity:0;transform:scale(1.25)}}
+@media (prefers-reduced-motion:reduce){.gt__h,.gt.shut .gt__h{transform:none;opacity:0;transition:opacity .22s ease}.gt.shut .gt__h{opacity:1}.gt__r,.gt.wide .gt__l,.gt.wide .gt__s{animation:none}}

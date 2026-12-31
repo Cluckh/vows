@@ -1,11 +1,13 @@
 <!DOCTYPE html>
-<html lang="uk">
+<html lang="uk" data-gate="ship">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#02040a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="preload" as="image" href="walk/gate.webp?v=1">
+<link rel="stylesheet" href="gate.css?v=1">
 <title>«Стала» · корабель</title>
 <style>
 @font-face{font-family:'Exo 2';font-weight:500 800;font-display:swap;src:url(fonts/Exo2-cyrillic.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
@@ -117,9 +119,11 @@ em{font-style:normal}
 </style>
 </head>
 <body>
+<script src="gate.js?v=1"></script>
+<script>ORDO_GATE.shut({ title: "«Стала»", line: "Виводжу на екран", cancel: () => { location.href = "./"; }, tips: ["Веди пальцем, щоб облетіти корабель довкола.", "Торкнись відсіку, щоб побачити його протокол."] }, true); ORDO_GATE.set(.12);</script>
 <canvas id="c" aria-label="Корабель «Стала»: вісім відсіків — вісім протоколів"></canvas>
 <a class="back" href="./">‹ Стала</a>
-<div class="msg" id="msg">Вивожу корабель на екран…</div>
+<div class="msg" id="msg"></div>
 <div class="count" id="count" aria-live="polite"></div>
 <button type="button" class="snd" id="snd" aria-label="Музика" aria-pressed="true" hidden></button>
 <button type="button" class="go" id="go" hidden>Почати старт</button>
@@ -133,6 +137,6 @@ em{font-style:normal}
   <div class="acts"><p>Приклад, як виглядав би корабель:</p><button type="button" id="hit" aria-pressed="false">після зриву</button><button type="button" id="best" aria-pressed="false">за рік без зривів</button><button type="button" id="again" hidden>старт ще раз</button></div>
 </div>
 <script src="rules.js?v=5"></script>
-<script type="module" src="ship.js?v=10"></script>
+<script type="module" src="ship.js?v=11"></script>
 </body>
 </html>

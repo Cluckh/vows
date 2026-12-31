@@ -6,7 +6,7 @@
 <title>Стала</title>
 <meta name="theme-color" content="#0a0b11">
 <meta name="robots" content="noindex,nofollow">
-<meta name="ordo-build" content="429" data-at="2026-12-31">
+<meta name="ordo-build" content="431" data-at="2026-12-31">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -17,7 +17,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="s2-favicon-16.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/Exo2-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=176">
+<link rel="stylesheet" href="styles.css?v=179">
 <link rel="stylesheet" href="desk.css?v=17" media="(min-width:1100px)">
 </head>
 <body>
@@ -149,6 +149,7 @@
 
   
     <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.9" fill="currentColor"/><ellipse cx="12" cy="12" rx="9.6" ry="3.5"/><ellipse cx="12" cy="12" rx="9.6" ry="3.5" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9.6" ry="3.5" transform="rotate(-60 12 12)"/></symbol>
+    <symbol id="i-porthole" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.6"/><path d="M12 3v3.4M12 17.6V21M3 12h3.4M17.6 12H21M9.6 13.8c1-2.6 2.6-3.9 4.6-4.3"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
       <path d="M19.5 14.8A8 8 0 1 1 9.2 4.5a6.3 6.3 0 0 0 10.3 10.3Z"/>
     </symbol>
@@ -447,6 +448,7 @@
   <div class="sheet__row"><label>Наступна віха</label><span id="shNext">—</span></div>
   <div class="sheet__row"><label for="shDate">Початок стріку</label><input type="date" id="shDate"></div>
   <button class="btn btn--line" id="shMark" type="button">Використати вікно</button>
+  <button class="btn btn--line" id="shPlus" type="button" hidden>Додати запасний ілюмінатор</button>
   <button class="btn btn--reset" id="shReset" type="button">Зрив — обнулити стрік</button>
   <button class="btn btn--line" id="shKeeper" type="button" hidden>Покликати офіцера</button>
   <button class="btn btn--ghost" id="shClose" type="button">Закрити</button>
@@ -478,6 +480,7 @@
       <div class="mk-count__label">Скільки сьогодні</div>
       <div class="mk-count__row" id="mkCountRow"></div>
     </div>
+    <button class="btn btn--gold" id="mkPlus" type="button" hidden>Спершу додати запасний ілюмінатор</button>
     <button class="btn btn--gold" id="mkYes" type="button">Відмітити</button>
     <button class="btn btn--ghost" id="mkNo" type="button">Скасувати</button>
   </div>
@@ -500,17 +503,17 @@
 </div>
 
 <script src="sb.js?v=1"></script>
-<script src="cloud.js?v=22"></script>
-<script src="rules.js?v=9"></script>
-<script src="app.js?v=158"></script>
+<script src="cloud.js?v=23"></script>
+<script src="rules.js?v=10"></script>
+<script src="app.js?v=160"></script>
 <script src="hall.js?v=57"></script>
-<script src="day.js?v=216"></script>
-<script src="treasury.js?v=47"></script>
-<script src="gold.js?v=93"></script>
+<script src="day.js?v=219"></script>
+<script src="treasury.js?v=48"></script>
+<script src="gold.js?v=96"></script>
 <script src="arm.js?v=30"></script>
 <script src="story.js?v=17"></script>
 <script src="panel.js?v=3"></script>
 <script src="trainer.js?v=1"></script>
-<script src="boot.js?v=68"></script>
+<script src="boot.js?v=69"></script>
 </body>
 </html>

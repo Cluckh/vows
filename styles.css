@@ -3102,3 +3102,10 @@ body[data-place="p4"] .scene i{background-image:url(art/s/bg-p4.webp)}
 .rl-pair{opacity:.65}.rl-pair.is-on{opacity:1;color:#8fd0ff}
 .gd-rl{appearance:none;background:none;border:0;padding:0;width:48px;height:48px;flex:none;border-radius:12px;box-shadow:0 0 0 1.5px var(--rc);cursor:pointer}
 .gd-sheet .rl-lore{margin-bottom:14px}.gd-sheet .btn+.btn--gold{margin-top:10px}
+/* запасний ілюмінатор (31.12.2026): жетон у Трюмі, який можна торкнути, і додане вікно на табло — у подвійному кільці */
+.gd-win{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:7px 14px 7px 9px;border-radius:14px;border:2px solid #7fe3ae;background:none;color:var(--ash);font-family:var(--f-serif);font-size:15px;text-align:left;cursor:pointer}
+.gd-win.is-cd{border:2px dashed #8fa3bd}.gd-win.is-cd .gd-tk{opacity:.45;filter:grayscale(.7)}
+.gd-win .rl-cdt{display:block;font-style:normal}
+.gd-tk--win{color:#9fe6ff}
+.wd--plus{box-shadow:0 0 0 1.5px var(--ink,#070b16),0 0 0 2.8px #9fe6ff}
+.ml-plus{margin-top:10px}

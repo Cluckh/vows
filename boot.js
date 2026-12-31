@@ -754,7 +754,7 @@
   async function sealObj(obj) { const raw = LS.get(K.content, null); if (!raw) return null; const box = await seal(unb64(raw), JSON.stringify(obj)); return { v: 1, alg: "AES-256-GCM", iv: box.iv, ct: box.ct }; }
   async function unsealObj(box) { const raw = LS.get(K.content, null); if (!raw || !box || !box.ct) return null; return JSON.parse(await open(unb64(raw), box)); }
   /* сцени (події, моменти, квести) чекають, поки синхронізація не скаже, що вже бачено на іншому пристрої */
-  window.ORDO_VAULT = { callKey, callShown, fresh, hold: () => reloadPending, backupNow, syncNow, open: openVault, pushDiag: () => setTimeout(() => pushRefresh(), 1500), readSealed, seal: sealObj, unseal: unsealObj };
+  window.ORDO_VAULT = { callKey, callShown, fresh, hold: () => reloadPending, backupNow, syncNow, open: openVault, pushDiag: () => setTimeout(() => pushRefresh(), 1500), readSealed, seal: sealObj, unseal: unsealObj, _merge: mergeData };
 
   /* пристрій ще жодного разу не входив у базу (новий чи очищений браузер) — не стартуємо порожній корабель (вітальний сценарій «Цілі на рік»
      поверх справжніх даних); спершу вхід у базу, після нього — перезапуск. «Без бази» — лише свідомо, дрібним посиланням */

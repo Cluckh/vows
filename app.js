@@ -481,9 +481,13 @@ window.ORDO_START = function () {
   }
   const monthEvents = (v, mk, k) => LOG.filter((e) => e.v === v.id && e.k === k && e.d.slice(0, 7) === mk);
   /* скільки вікна знімає запис: відмітка — ціле або частка f; k: "part" (жовта зона їжі, з 22.12.2026) — частка, день при цьому чистий */
-  const { r2, winOf, overWin, MEAL_FROM, mealCost } = R, winN = (x) => String(r2(x)).replace(".", ",");
+  const { r2, winOf, MEAL_FROM, mealCost } = R, winN = (x) => String(r2(x)).replace(".", ",");
   /* вікна місяця: відмітки; якщо місяць позначено «вичерпано» — усі використані */
   const windowsUsed = (v, mk) => R.windowsUsed(LOG, LS.get("ordo.spent", {}), v, mk || monthKey());
+  /* скільки вікон у місяці: базові + запасний ілюмінатор, якщо його додано сюди (rules.js limitOf) */
+  const limitOf = (v, mk) => R.limitOf(LOG, v, mk || monthKey());
+  const plusIn = (mk) => R.plusIn(LOG, mk || monthKey());
+  function addWindow(id) { const v = vowById(id); if (!v || !v.window || plusIn()) return false; logPush({ k: "plus", v: v.id, d: todayKey() }); renderBoard(); return true; }
   const oversIn = (v, mk) => monthEvents(v, mk || monthKey(), "breach").filter((e) => e.why !== "manual").length;
   /* вірні дні протоколу за останні 30 (з початку обліку): зрив обнуляє стрік, але не їх */
   function faith30(v) {
@@ -512,10 +516,10 @@ window.ORDO_START = function () {
   /* що станеться з вікнами, якщо віддати доповідь дня d з оцінкою n (для підказки й самого запису) */
   function mealPlan(d, n) {
     const v = vowById("temperance"); if (!v || !v.window) return null;
-    const L = v.window.limit, mk = d.slice(0, 7), ex = LOG.find((e) => e.v === v.id && e.d === d && (e.k === "mark" || e.k === "breach" || e.k === "part"));
+    const mk = d.slice(0, 7), L = limitOf(v, mk), ex = LOG.find((e) => e.v === v.id && e.d === d && (e.k === "mark" || e.k === "breach" || e.k === "part"));
     const own = ex && ex.src === "meal" && ex.k !== "breach" ? ex : null, used = own ? r2(windowsUsed(v, mk) - winOf(own)) : windowsUsed(v, mk), f = mealCost(n);
-    const st = d < MEAL_FROM ? "early" : ex && !own ? ex.k : !f ? "free" : overWin(v, used, f) ? "over" : "take";
-    return { st, f, limit: L, used, left: Math.max(0, r2(L - used)), after: Math.max(0, r2(L - used - (st === "take" ? f : 0))), mk, own, from: MEAL_FROM };
+    const st = d < MEAL_FROM ? "early" : ex && !own ? ex.k : !f ? "free" : R.overWin(LOG, v, mk, used, f) ? "over" : "take";
+    return { st, f, limit: L, plus: L - v.window.limit, used, left: Math.max(0, r2(L - used)), after: Math.max(0, r2(L - used - (st === "take" ? f : 0))), mk, own, from: MEAL_FROM };
   }
   /* доповідь віддано: списати частку; передумав — свій запис того дня перераховується, чужі (відмітка з Протоколів, зрив) лишаються */
   function mealVow(d, n) {
@@ -575,14 +579,15 @@ window.ORDO_START = function () {
 
   /* ================================================================ ТАБЛО === */
   function winPill(v) {
-    const L = v.window.limit, used = Math.min(L, windowsUsed(v)), over = oversIn(v);
-    return winDots(L, L - used) + '<span class="wd wd--over"></span>'.repeat(over);
+    const L = limitOf(v), used = Math.min(L, windowsUsed(v)), over = oversIn(v);
+    return winDots(L, L - used, 0, L - v.window.limit) + '<span class="wd wd--over"></span>'.repeat(over);
   }
-  /* кружечки: повні, один почато (--f — скільки лишилось), порожні; take — частка, що зараз зніметься (підказка в доповіді) */
-  function winDots(L, left, take) {
+  /* кружечки: повні, один почато (--f — скільки лишилось), порожні; take — частка, що зараз зніметься (підказка в доповіді); plus — скільки останніх додано ілюмінатором */
+  function winDots(L, left, take, plus) {
     const keep = r2(left - (take || 0)); let h = "";
     for (let i = 0; i < L; i++) { const a = Math.max(0, Math.min(1, r2(keep - i))), b = Math.max(0, Math.min(1, r2(left - i)));
-      h += b <= 0 ? '<span class="wd"></span>' : a >= 1 ? '<span class="wd wd--on"></span>' : `<span class="wd wd--part" style="--f:${a};--g:${b}"></span>`; }
+      const x = plus && i >= L - plus ? " wd--plus" : "";
+      h += b <= 0 ? `<span class="wd${x}"></span>` : a >= 1 ? `<span class="wd wd--on${x}"></span>` : `<span class="wd wd--part${x}" style="--f:${a};--g:${b}"></span>`; }
     return h;
   }
   /* 4.12.2026: ставлення екіпажу — значок на портреті (ORDO_CREW у hall.js), холодні блякнуть */
@@ -686,7 +691,8 @@ window.ORDO_START = function () {
     const wr = $("shWinRow"), w = $("shWin"), mb = $("shMark");
     if (wr) wr.hidden = !v.window;
     if (mb) mb.hidden = !v.window;
-    if (v.window && w) { const u = windowsUsed(v), o = oversIn(v); w.textContent = `${winN(u)} з ${v.window.limit}` + (o ? ` · зривів ${o}` : ""); }
+    const pb = $("shPlus"); if (pb) pb.hidden = !(v.window && winReady());
+    if (v.window && w) { const u = windowsUsed(v), o = oversIn(v); w.textContent = `${winN(u)} з ${limitOf(v)}` + (limitOf(v) > v.window.limit ? " · одне запасне" : "") + (o ? ` · зривів ${o}` : ""); }
     const di = $("shDate"); if (di) { di.value = STARTS[v.id]; di.max = todayKey(); }
     renderExiles(v);
   }
@@ -777,6 +783,7 @@ window.ORDO_START = function () {
     FX.play("fold", true); FX.buzz("light");
   });
   on("shMark", "click", () => { const id = sheetVow; closeSheet(); setTimeout(() => openMark(id), 320); });
+  on("shPlus", "click", () => { closeSheet(); setTimeout(() => window.ORDO_GOLD.openWin(), 320); });
 
   /* ---- ручний зрив ---- */
   const closeConfirm = () => { $("confirm") && $("confirm").classList.remove("open"); };
@@ -839,23 +846,26 @@ window.ORDO_START = function () {
   const todayPart = (v) => R.logOn(LOG, v, "part", todayKey());
   const usedToday = (v) => R.usedToday(LOG, LS.get("ordo.spent", {}), v, todayKey());
   const markPlan = (v, n) => R.markPlan(LOG, LS.get("ordo.spent", {}), v, todayKey(), n);
+  /* запасний ілюмінатор лежить у Трюмі й цього місяця ще не додавав вікна (gold.js) */
+  const winReady = () => !!(window.ORDO_GOLD && window.ORDO_GOLD.winReady && window.ORDO_GOLD.winReady());
   function renderMark() {
     const v = vowById(markVow); if (!v) return;
-    const W = v.window, used = usedToday(v), ex = todayMark(v), plan = markPlan(v, markN);
+    const W = v.window, lim = limitOf(v), used = usedToday(v), ex = todayMark(v), plan = markPlan(v, markN);
     const t = $("mkText"), yes = $("mkYes");
     let txt;
     if (plan === "breach-count") txt = `Понад ${W.perDay} за день — це зрив. Стрік почнеться з нуля.`;
     else if (plan === "update") txt = `Сьогодні вже відмічено: <b>${ex.n}</b>. Онови кількість за день — вікно не витрачається вдруге.`;
     else if (plan === "breach-gap") { const k = sinceMark(v); txt = `Попередня відмітка — ${k} ${daysWord(k)} тому. Не частіше разу на ${W.gap === 7 ? "тиждень" : W.gap + " днів"}: ця відмітка — зрив, стрік з нуля.`; }
     else if (plan === "same") txt = `Сьогодні вікно вже використано — день заморожено. Вдруге воно не витрачається.`;
-    else if (plan === "breach-limit" && used < W.limit) txt = `Цілого вікна вже нема: лишилось <b>${winN(W.limit - used)}</b>. Ця відмітка — зрив, стрік з нуля.${v.id === "temperance" ? " Якщо день був не зовсім поганий — постав оцінку в доповіді, вона зніме лише частку." : ""}`;
-    else if (plan === "breach-limit") txt = `Вікна у ${MONTHS_LOC[new Date().getMonth()]} вичерпано (${W.limit} з ${W.limit}). Ця відмітка — зрив, стрік з нуля.`;
-    else if (W.multi && ex) txt = `Сьогодні вже є вікно. Використати ще одне? Лишиться <b>${winN(W.limit - used - 1)} з ${W.limit}</b>. День уже заморожено, стрік не згорає.`;
+    else if (plan === "breach-limit" && used < lim) txt = `Цілого вікна вже нема: лишилось <b>${winN(lim - used)}</b>. Ця відмітка — зрив, стрік з нуля.${v.id === "temperance" ? " Якщо день був не зовсім поганий — постав оцінку в доповіді, вона зніме лише частку." : ""}`;
+    else if (plan === "breach-limit") txt = `Вікна у ${MONTHS_LOC[new Date().getMonth()]} вичерпано (${lim} з ${lim}). Ця відмітка — зрив, стрік з нуля.`;
+    else if (W.multi && ex) txt = `Сьогодні вже є вікно. Використати ще одне? Лишиться <b>${winN(lim - used - 1)} з ${lim}</b>. День уже заморожено, стрік не згорає.`;
     else { const nx = (() => { if (!W.gap) return ""; const d = new Date(); d.setDate(d.getDate() + W.gap); return ` Наступне — не раніше <b>${fmtShort(d)}</b>: частіше ніж раз на ${W.gap === 7 ? "тиждень" : W.gap + " днів"} — уже зрив.`; })();
-      txt = `Використати вікно? Лишиться <b>${winN(W.limit - used - 1)} з ${W.limit}</b>. День заморожується — стрік не згорає.${nx}`; }
+      txt = `Використати вікно? Лишиться <b>${winN(lim - used - 1)} з ${lim}</b>. День заморожується — стрік не згорає.${nx}`; }
     if (t) t.innerHTML = txt;
     const bad = plan.startsWith("breach");
     if (yes) { yes.textContent = bad ? "Відмітити — зрив" : plan === "update" ? "Оновити" : plan === "same" ? "Зрозуміло" : "Відмітити"; yes.className = bad ? "btn btn--reset" : "btn btn--gold"; }
+    const pl = $("mkPlus"); if (pl) pl.hidden = !(plan === "breach-limit" && winReady());
     const row = $("mkCountRow");
     if (row) row.querySelectorAll("button").forEach((b) => b.classList.toggle("is-on", +b.dataset.n === markN));
   }
@@ -882,6 +892,7 @@ window.ORDO_START = function () {
   const closeMark = () => { $("markModal") && $("markModal").classList.remove("open"); if (!($("sheet") && $("sheet").classList.contains("open"))) $("scrim") && $("scrim").classList.remove("open"); };
   on("mkCountRow", "click", (e) => { const b = e.target.closest("button"); if (!b) return; markN = +b.dataset.n; FX.buzz("light"); renderMark(); });
   on("mkNo", "click", closeMark);
+  on("mkPlus", "click", () => { if (!markVow || !winReady() || !window.ORDO_GOLD.useWin(markVow)) return; FX.play("mark", true); FX.buzz("medium"); renderMark(); });
   on("markModal", "click", (e) => { if (e.target && e.target.id === "markModal") closeMark(); });
   on("mkYes", "click", () => {
     const v = vowById(markVow); if (!v) return;
@@ -897,7 +908,7 @@ window.ORDO_START = function () {
     if (bad && window.ORDO_HALL) setTimeout(() => window.ORDO_HALL.fall(v.id), 1500);
     if (!reduce) {
       const row = document.querySelector(`.oath[data-id="${v.id}"] .win`);
-      if (row) { const kids = row.children, el = bad ? kids[kids.length - 1] : kids[Math.max(0, Math.floor(v.window.limit - windowsUsed(v) + 0.001))]; if (el) el.classList.add(bad ? "wd--new" : "wd--spent"); }
+      if (row) { const kids = row.children, el = bad ? kids[kids.length - 1] : kids[Math.max(0, Math.floor(limitOf(v) - windowsUsed(v) + 0.001))]; if (el) el.classList.add(bad ? "wd--new" : "wd--spent"); }
     }
   });
 
@@ -987,6 +998,7 @@ window.ORDO_START = function () {
         if (e.k === "part" || (e.k === "mark" && e.f != null)) { what = `${e.v === "temperance" ? "їжа: " : ""}−${winN(e.f)} ${e.f === 1 ? "вікно" : "вікна"}`; cls = "w"; }
         else if (e.k === "mark") { what = `вікно ${e.w && e.w % 1 ? "" : e.w || ""}${e.n ? ` · ${e.n}` : ""}`; cls = "w"; }
         else if (e.k === "breach") { what = ({ manual: "зрив", limit: "зрив: понад ліміт", count: `зрив: ${e.n || ""} за день`, brm: "зрив: порушено BRM", deposit: "зрив: депозит понад правило", gap: "зрив: частіше, ніж можна", "exile-contact": "зрив: контакт із Заглушеним" }[e.why] || "зрив") + (e.prev ? ` · було ${e.prev}` : ""); cls = "b"; }
+        else if (e.k === "plus") { what = "+1 вікно · запасний ілюмінатор"; cls = "g"; }
         else if (e.k === "edit") { what = `старт → ${fmtKey(e.to)}`; cls = "e"; }
       }
       return `<li class="ev-${cls}"><span class="lg-d">${fmtKey(e.d)}</span><span class="lg-v">${esc(nm)}</span><span class="lg-w">${what}</span></li>`;
@@ -1077,9 +1089,11 @@ window.ORDO_START = function () {
       ["Переноси", "Два ручні переноси на тиждень — без наслідків; далі доба, з якої переніс, не буде ідеальною. Галочка «причина не від мене» — перенос не рахується."],
       ["Тривожний протокол", "Червона кнопка на «Добі»: навантаження справ удвічі менше, нагороди дня — половина, доки не виконаєш місію відновлення. Повна доба одразу після — Перезапуск, кредити ×1,5."],
       ["Вікна (Фільтр, Раціон)", "4 на місяць: доба заморожена — стрік не росте й не згорає. П'яте — зрив. Фільтр — коли завгодно, хоч усі чотири за добу: кожна відмітка знімає одне вікно. Раціон з 1 січня 2027 рахує відмітка їжі в доповіді: «по голоду» й «дрібниця» — нічого; «зайве» — 0,3 вікна, «переїв» — 0,5, доба лишається чистою; «повний перебір» — ціле вікно, доба заморожена."],
+      ["Запасний ілюмінатор", "Ще одне вікно Раціону або Фільтра, сам обираєш куди. Крамниця інтенданта — 500 кредитів; зрідка випадає за місію (рідкісна 1 %, легендарна 6 %, міфічна 15 %). Додати можна один на місяць на обидва протоколи; невикористане вікно згорає з кінцем місяця. Уже записаний зрив не скасовує."],
       ["Місії", "Пропонують офіцери (уранці, за подіями) і Каллі вночі. Рідкісні, легендарні, міфічні, сингулярні. Виконана — кредити, інколи жетон, контейнер чи обладнання."],
       ["Маневр", "Ризикова місія із заставою кредитів: виконав — застава вертається подвоєною; ні — згорає."],
-      ["Обладнання", "5 слотів: шолом, скафандр, гаджет, модуль корабля, талісман. Випадає з місій і контейнерів; дає бонуси — більше кредитів, шанс квантового стрибка, перекидання місій тощо. Стріків протоколів не захищає жодне."],
+      ["Обладнання", "5 слотів: шолом, скафандр, гаджет, модуль корабля, талісман. Вдягнене дає бонуси сам: більше кредитів, шанс квантового стрибка тощо. Разові дії — перекинути місію, взяти на рідкість вищу, додати добу — працюють прямо з Колекції, вдягати не треба: кнопки на самій місії. Активну місію можна замінити до середини її строку, стара лишається, доки не візьмеш нову."],
+      ["Обладнання під акцент", "Покер, кроки, спортвідсік, читання. Набір доби — те, що на тобі опівдні; кредити приходять наступного дня. Два предмети одного акценту разом — ×1,5. Є в крамниці Інтенданта, зрідка випадає з місій і контейнерів."],
       ["Контейнери й жетони", "Контейнер — до 2 на тиждень (рівень, тиждень, дар офіцера, місія): кредити, жетони, обладнання. Жетони: перекидання місії, відстрочка (+1 доба), друге дихання (провалена місія — ще спроба)."],
       ["Рідкість", "Звичайна · рідкісна · легендарна · міфічна · сингулярна (до 5 на рік, лише про цілий рік; одна сингулярна ціль року)."],
       ["Сюжетні місії", "Кожен етап має свої п'ять місій: їх складає Каллі за тим, як іде політ, а рахуються вони від першої доби етапу до останньої (у «Курсі»). Виконав потрібну кількість — «Стала» летить далі; ні — етап затягується ще на місяць, з місячною нормою. Серії рахуються найдовші за етап: обірвалась — починай нову, спроб скільки завгодно."]
@@ -1120,7 +1134,7 @@ window.ORDO_START = function () {
       const mBr = LOG.filter((e) => e.k === "breach" && e.v === v.id && e.d.slice(0, 7) === mk).length;
       let cells = "", faithN = 0;
       for (let i = 1; i <= N; i++) { const st = dayState(v, `${mk}-${pad(i)}`); if (st === "c" || st === "w") faithN++; cells += `<i class="c-${st}${isCur && i === new Date().getDate() ? " c-now" : ""}"></i>`; }
-      const winTxt = v.window ? `вікна ${winN(windowsUsed(v, mk))}/${v.window.limit} · ` : "";
+      const winTxt = v.window ? `вікна ${winN(windowsUsed(v, mk))}/${limitOf(v, mk)} · ` : "";
       h += `<div class="st-vow">
         <div class="st-vow__head"><svg><use href="#i-${v.icon}"/></svg><span class="st-vow__name">${v.name}</span>
           <span class="st-vow__nums"><b>${s}</b> <em>рекорд ${b}</em></span></div>
@@ -2746,7 +2760,7 @@ window.ORDO_START = function () {
   });
   /* 30.11.2026: живі цифри протоколу — для «мій протокол» в офіцера */
   const protoStats = (id) => { const v = vowById(id); if (!v) return null; const s = streak(v), nm = nextMilestone(s), f = faith30(v);
-    return { streak: s, best: bestOf(v), next: nm, left: nm ? nm - s : 0, clean30: f.n, all30: f.all, fell30: f.fell, breaks: oversIn(v), win: v.window ? { used: windowsUsed(v), limit: v.window.limit } : null }; };
+    return { streak: s, best: bestOf(v), next: nm, left: nm ? nm - s : 0, clean30: f.n, all30: f.all, fell30: f.fell, breaks: oversIn(v), win: v.window ? { used: windowsUsed(v), limit: limitOf(v) } : null }; };
   /* 23.12.2026: зведення для ряду показників і меню вкладок (panel.js) — лише читання */
   const glance = () => { const t = todayKey(), M = monthKey(new Date()), Y = t.slice(0, 4);
     const st = (kind, key) => { const P = peek(kind, key), I = P ? P.items : []; return { all: I.length, done: I.filter((it) => P.res ? P.res[it.id] : complete(it)).length }; };
@@ -2757,7 +2771,7 @@ window.ORDO_START = function () {
     openVow: (id) => { if (vowById(id)) openSheet(id); },
     /* 11.12.2026: жорсткі порушення BRM — зрив без питання (treasury.js frScenes); того дня вже є зрив — нічого не додає */
     breachAuto: (id, why, d) => { const v = vowById(id); if (!v || LOG.some((e) => e.k === "breach" && e.v === id && e.d === d)) return false; breach(v, why, undefined, d); renderBoard(); return true; }, openMark: (id) => openMark(id), mealVow, mealPlan, winDots, winN,
-    winInfo: (v) => (v && v.window ? { used: windowsUsed(v), limit: v.window.limit } : null), renderBoard,
+    winInfo: (v) => (v && v.window ? { used: windowsUsed(v), limit: limitOf(v) } : null), addWindow, plusIn, renderBoard,
     goalsSync: () => { settleAll(); updateGoalsDot(); if (TAB === "goals") renderGoals(); } };
   if (window.ORDO_TREASURY) { window.ORDO_TREASURY.load(); document.addEventListener("visibilitychange", () => { if (!document.hidden) window.ORDO_TREASURY.load(); }); }
   if (window.ORDO_DAY) window.ORDO_DAY.init();

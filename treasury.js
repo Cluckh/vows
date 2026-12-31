@@ -138,6 +138,11 @@
     const L = R.L.map((A) => { const d = keyOf(new Date(A.ts)), end = upTo(d); return { d, after: A.v + wonSince(A.ts).c - ks.reduce((a, x) => a + (x > d ? +P[x].net || 0 : 0), 0) - end, back: A.v - before(A.ts) - upTo(add(d, -1)) }; });
     return (k) => { const e = add(k, -1), s = upTo(e); let i = 0; L.forEach((x, j) => { if (x.d <= e) i = j; }); return Math.max(...L.slice(i, i + 2).map((x) => s + (e >= x.d ? x.after : x.back))); };
   }
+  /* депозити (31.12.2026, Андрій: «обмежимо 50 баксів в місяць максимум депозит»): ліміт на календарний місяць — у вмісті freedom.deposit.max ($); без нього будь-який депозит — зрив.
+     Сума — точки звірки: x.dep (центи депозиту), у давніших — уся поправка з «депозит»; x.on — день депозиту, якщо звірено пізніше */
+  const depMax = () => Math.round((+((BK().freedom || {}).deposit || {}).max || 0) * 100);
+  const depOf = (x) => x.dep != null ? +x.dep : x.why === "депозит" ? Math.max(0, +x.fix || 0) : 0;
+  const depUsed = (m) => rollList().filter((x) => (x.on || x.d || "").slice(0, 7) === m).reduce((a, x) => a + depOf(x), 0);
   function sparkSVG(pts) {
     if (pts.length < 2) return "";
     const W0 = 300, H0 = 56, vs = pts.map((p) => p.v), lo = Math.min(...vs), hi = Math.max(...vs), sp = Math.max(1, hi - lo);
@@ -160,7 +165,7 @@
       <div class="tr-row"><span><b>${nBI.toLocaleString("uk-UA", { maximumFractionDigits: 1 })}</b> БІ</span><span>від звірки <b class="${R.w.c >= 0 ? "pk-up" : "pk-down"}">${eur(R.w.c, 1)}</b>${R.w.hands ? ` · ${R.w.hands.toLocaleString("uk-UA")} ${window.ORDO_RULES.pl(R.w.hands, ["роздача", "роздачі", "роздач"])}` : ""}</span><span>за тиждень <b class="${wk >= 0 ? "pk-up" : "pk-down"}">${eur(wk, 1)}</b></span></div>
       ${sparkSVG(curve)}
       ${tip ? `<p class="tr-roll__tip">${tip}</p>` : ""}
-      <p class="tr-at">звірка ${new Date(R.A.ts).toLocaleString("uk-UA", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}: ${eur(R.A.v)}${lastFix ? ` · остання поправка ${eur(lastFix.fix, 1)}` : ""} · рахується з HM3 приблизно, звіряти — коли захочеш</p>
+      <p class="tr-at">звірка ${new Date(R.A.ts).toLocaleString("uk-UA", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}: ${eur(R.A.v)}${lastFix ? ` · остання поправка ${eur(lastFix.fix, 1)}` : ""}${depUsed(today().slice(0, 7)) && depMax() ? ` · депозити за місяць ${eur(depUsed(today().slice(0, 7)))} з ${eur(depMax())}` : ""} · рахується з HM3 приблизно, звіряти — коли захочеш</p>
       ${form}</div>`;
   }
   /* ------------------------------------------------------ фінансова свобода */
@@ -225,7 +230,7 @@
     let clean = 0; for (let j = days.length - 1; j >= 0 && !bad.has(days[j]); j--) clean++;
     return { bal: R.bal, L, bi: R.bal / (L * 100), up, dn, upAt, downAt, toUp: upAt != null ? Math.max(0, upAt - R.bal) : null,
       st: upAt != null && R.bal >= upAt ? "up" : R.bal < downAt && dn ? "down" : "ok", stopC: L * 100 * br.stop, rules: br,
-      issues, days: days.length, playDays: days, clean, honest, peak: Math.max(R.bal, ...curve.filter((x) => x.k >= since).map((x) => x.v)), fixes: R.L.filter((x) => x.fix && x.d >= since).map((x) => ({ d: x.d, fix: x.fix })) };
+      issues, days: days.length, playDays: days, clean, honest, peak: Math.max(R.bal, ...curve.filter((x) => x.k >= since).map((x) => x.v)), fixes: R.L.filter((x) => x.fix && x.d >= since).map((x) => Object.assign({ d: x.d, fix: x.fix }, depOf(x) ? { dep: depOf(x) } : x.q ? { q: 1 } : {})), deposit: { used: depUsed(today().slice(0, 7)), max: depMax() } };
   }
   /* частка BTC у капіталі (облігації + готівка € + Binance + банкрол; у доларах за курсом монобанку). Готівка € — з 25.12.2026: він купує її замість облігацій */
   function capOf(o, d, b) {
@@ -441,7 +446,7 @@
     if (!isFinite(v) || v < 0) { f.v.value = ""; f.v.placeholder = "число, напр. 108,78"; return; }
     const R = rollNow(), now = Date.now(), L = LS.get("ordo.roll", []) || [];
     const x = { k: "anchor", v, ts: now, d: today(), fix: R ? v - R.bal : 0 }, w = W.roll;
-    if (w && w.dep) x.why = "депозит"; else if (RA() && !w && x.fix >= 500) x.q = 1;                       // про депозит уже сказав Хіро — вдруге не питаємо
+    if (w && w.dep) { x.on = w.d; if (x.fix > 0) x.q = 2; } else if (RA() && !w && x.fix >= 500) x.q = 1;      // 2 — що це депозит, уже сказано: Хіро лише звіряє з місячним лімітом
     if (w) { delete W.roll; saveW(); }
     L.push(x); LS.set("ordo.roll", L);
     const A = API(); if (A.renderTreasury) A.renderTreasury(); if (A.FX) A.FX.buzz("light");
@@ -674,9 +679,10 @@
     const wait = (x) => W.roll && (x.k === "down" || x.k === "early");                            // чекаю на новий баланс — за старим не судимо
     return { hard: hard.filter((x) => !W.seen[x.id] && !wait(x)), ask: ask.filter((x) => !W.seen[x.id] || W.seen[x.id] === "later") };
   }
-  /* ПИТАННЯ ПРО ДЕПОЗИТ (27.12.2026; HM3 депозитів не бачить — старий баланс дав хибний зрив BRM). Правило Андрія: депозит — зрив, гра за новим балансом — ні.
+  /* ПИТАННЯ ПРО ДЕПОЗИТ (27.12.2026; HM3 депозитів не бачить — старий баланс дав хибний зрив BRM). Правило Андрія: депозит понад місячний ліміт — зрив, гра за новим балансом — ні.
      1) зрив за ліміт (down / early), а баланс після того дня не звіряли — Хіро спершу питає; «депозит» чи «інший баланс» → форма «звірити», до неї ці порушення мовчать (W.roll);
-     2) «звірити» дало на $5+ більше, ніж пораховано, — депозит чи кешбек (незакрите питання лишається в точці, q: 1, і повернеться з наступними сценами).
+     2) «звірити» дало на $5+ більше, ніж пораховано, — депозит чи кешбек (незакрите питання лишається в точці, q: 1, і повернеться з наступними сценами);
+     3) 31.12.2026: депозит — зрив, лише коли разом за місяць понад ліміт (depMax). Різниця більша за залишок ліміту — питаємо, бо в ній буває й кешбек.
      Вимкнути: прибрати блок rollAsk з DAY.bank.freedom (content/quests-v4.js) і зробити seal — усе як до 27.12 */
   const RA = () => (FR() || {}).rollAsk || null;
   const depBreach = (d) => { const A = API(); return A.breachAuto ? A.breachAuto("gambling", "deposit", d) : false; };
@@ -686,11 +692,20 @@
   async function rollFixScene() {
     const Q = RA(), a = rollList().pop(), h = H(); if (!Q || !a || !a.q || !h) return true;
     h.stage(alive("gambling"));
-    const i = await h.choose(fill(Q.fix.q, { sum: eur(a.fix) }), Q.fix.c.map((c) => c.t)); if (i === "closed") return false;
-    const c = Q.fix.c[i], L = LS.get("ordo.roll", []) || [], x = L.find((y) => y && y.k === "anchor" && y.ts === a.ts);
-    if (x) { delete x.q; x.why = c.dep ? "депозит" : "кешбек"; LS.set("ordo.roll", L); }
-    if (c.dep) depBreach(a.d);
-    return (await h.say(c.r)) !== "closed";
+    let c = Q.fix.c.find((y) => y.dep);
+    if (a.q !== 2) { const i = await h.choose(fill(Q.fix.q, { sum: eur(a.fix) }), Q.fix.c.map((y) => y.t)); if (i === "closed") return false; c = Q.fix.c[i]; }
+    const day = a.on || a.d, max = depMax(), left = Math.max(0, max - depUsed(day.slice(0, 7))), T = Q.dep || {};
+    let dep = a.fix, bad = !max;
+    if (c.dep && max && T.over && a.fix > left) {                                                            // більше, ніж лишалось: у різниці може бути кешбек — межу називає пілот
+      const j = left ? await h.choose(fill(T.over.q, { sum: eur(a.fix), left: eur(left) }), [T.over.in, T.over.out].map((y) => fill(y, { left: eur(left) }))) : 1;
+      if (j === "closed") return false;
+      if (j === 0) dep = left; else bad = true;
+    }
+    const L = LS.get("ordo.roll", []) || [], x = L.find((y) => y && y.k === "anchor" && y.ts === a.ts);
+    if (x) { delete x.q; x.why = c.dep ? "депозит" : "кешбек"; if (c.dep) x.dep = dep; LS.set("ordo.roll", L); }
+    if (c.dep && bad) depBreach(day);
+    const A = API(); if (A.renderTreasury) A.renderTreasury();
+    return (await h.say(c.dep ? fill((bad ? T.bad : T.ok) || c.r, { used: eur(depUsed(day.slice(0, 7))), max: eur(max) }) : c.r)) !== "closed";
   }
   /* жорсткі — без питання: зрив «Контролю ризику» тим днем (якщо того дня зриву ще нема), Хіро пояснює */
   async function frHardScene(x) {
@@ -702,8 +717,7 @@
       const v = Q.hard.c[i].v;
       if (v !== "same") {
         W.roll = { d: x.d, dep: v === "dep" ? 1 : 0 }; if (v === "dep") W.seen[x.id] = "dep"; saveW();
-        if (v === "dep") depBreach(x.d);
-        await h.say(Q.hard.c[i].r); toRoll(); return false;
+        await h.say(fill(Q.hard.c[i].r, { max: eur(depMax()) })); toRoll(); return false;
       }
       W.same = today();                                                                             // баланс підтверджено — про інші дні до сьогодні вдруге не питаємо
     }

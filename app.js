@@ -983,7 +983,7 @@ window.ORDO_START = function () {
         const v = vowById(e.v); nm = v ? v.name : e.v;
         if (e.k === "part" || (e.k === "mark" && e.f != null)) { what = `їжа: −${winN(e.f)} ${e.f === 1 ? "вікно" : "вікна"}`; cls = "w"; }
         else if (e.k === "mark") { what = `вікно ${e.w && e.w % 1 ? "" : e.w || ""}${e.n ? ` · ${e.n}` : ""}`; cls = "w"; }
-        else if (e.k === "breach") { what = ({ manual: "зрив", limit: "зрив: понад ліміт", count: `зрив: ${e.n || ""} за день`, brm: "зрив: порушено BRM", deposit: "зрив: депозит на рум", gap: "зрив: частіше, ніж можна", "exile-contact": "зрив: контакт із Заглушеним" }[e.why] || "зрив") + (e.prev ? ` · було ${e.prev}` : ""); cls = "b"; }
+        else if (e.k === "breach") { what = ({ manual: "зрив", limit: "зрив: понад ліміт", count: `зрив: ${e.n || ""} за день`, brm: "зрив: порушено BRM", deposit: "зрив: депозит понад правило", gap: "зрив: частіше, ніж можна", "exile-contact": "зрив: контакт із Заглушеним" }[e.why] || "зрив") + (e.prev ? ` · було ${e.prev}` : ""); cls = "b"; }
         else if (e.k === "edit") { what = `старт → ${fmtKey(e.to)}`; cls = "e"; }
       }
       return `<li class="ev-${cls}"><span class="lg-d">${fmtKey(e.d)}</span><span class="lg-v">${esc(nm)}</span><span class="lg-w">${what}</span></li>`;

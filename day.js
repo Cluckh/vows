@@ -2411,6 +2411,76 @@
     const list = at === "open" ? momentsAt("ritual").filter(() => new Date().getHours() < 12 && S.sleep[today()]).concat(momentsAt("open")) : momentsAt(at);
     return list.length ? playMoment(list[0]) : true;
   }
+  /* ПОДІЇ НАВКОЛО КОРАБЛЯ (31.12.2026, Андрій: «щоб був стимул заходити в 3d модель… бачу корабель помаранчевим, захожу — пілоте, ми помітили щось… можу дію виконати або прийняти квест…
+     не часто, але щоб були»). Подія — як момент писаря, плюс obj (що видно в 3D, ship-event.js) і call (перша репліка): запас — D().SHIPEV (content/ship-events.js), Каллі — moments з at: "ship".
+     Варіант c: quest {…} — місія (у стелю QCAP), fx — що станеться з обʼєктом, reward — нагорода. Подія лежить у S.sky[id] = { d, until, m } (спільне для пристроїв), побачена — у S.mom.
+     3D-сторінка даних не пише: бере ordo.k.shipev, вибір кладе в ordo.k.shipact, а застосунок застосовує (skyTake). Пропущена подія просто відлітає. */
+  const SKY_GAP = 7, SKY_ODDS = 0.14, SKY_MAX = 21, SKY_LIFE = 3, SKY_FROM = "2026-12-29";      // своя (не від Каллі): тиша ≥ 7 діб після попередньої, далі ~14 % на добу, найпізніше на 21-шу; висить 4 доби
+  const skyFly = () => { const Y = window.ORDO_STORY; try { return !!(Y && Y.place && Y.place().st === "fly"); } catch (e) { return false; } };
+  const skyWalk = (n, f, key) => (n || []).forEach((x, i) => (x.c || []).forEach((c, j) => { const k = `${key ? key + "." : ""}${i}.${j}`; f(c, k, x); if (Array.isArray(c.n)) skyWalk(c.n, f, k); }));
+  const skyQuests = (m) => { const o = []; skyWalk(m.n, (c) => { if (c.quest) o.push(c.quest); }); return o; };
+  const skyWait = () => !!(window.ORDO_VAULT && window.ORDO_VAULT.hold && window.ORDO_VAULT.hold());      // дані ще їдуть з бази — нічого не вирішуємо
+  const skyRar = (r) => (r === "common" || !RAR[r] ? "rare" : r);
+  function skyNow() {
+    const t0 = today(); if (!S.sky || !skyFly()) return null;
+    return Object.entries(S.sky).filter(([id, x]) => x && x.m && x.d <= t0 && t0 <= x.until && !(S.mom && S.mom[id])).map(([id, x]) => Object.assign({}, x.m, { id, rar: skyRar(x.m.rar), until: x.until }))
+      .sort((a, b) => RANK[b.rar] - RANK[a.rar])[0] || null;
+  }
+  function skyTick() {
+    if (skyWait() || !skyFly()) { skyMark(); return; } const t0 = today(); S.sky = S.sky || {}; let ch = false;
+    const put = (m, until) => { S.sky[m.id] = { d: t0, until, m: JSON.parse(JSON.stringify(m)) }; ch = true; };
+    Object.entries(S.sky).forEach(([id, x]) => { if (x && x.m && (x.until < t0 || (S.mom && S.mom[id]))) { delete x.m; ch = true; } });          // відлетіла чи вже зустріли — лишається тільки слід
+    momentsAt("ship").forEach((m) => { if (m.obj && !S.sky[m.id]) put(m, m.until || add(t0, SKY_LIFE)); });                                      // від Каллі: копія в даних, тож не зникне з наступною видачею
+    if (!skyNow() && !isNight()) {
+      const last = Object.values(S.sky).reduce((a, x) => (x && x.d > a ? x.d : a), SKY_FROM), gap = diff(last, t0), st = stNow() || 1, CR = window.ORDO_CREW;
+      if (gap >= SKY_GAP && (gap >= SKY_MAX || roll("sky" + t0) < SKY_ODDS)) {
+        const ok = (D().SHIPEV || []).filter((m) => !S.sky[m.id] && !(S.mom && S.mom[m.id]) && (!m.stage || m.stage.includes(st)) && !lostOf(m.who) && !(CR && CR.clean && !CR.clean([JSON.stringify(m)]).length) && momentIf(m.if) && skyQuests(m).every((q) => room(q.rar || m.rar)));
+        const W = { rare: 0.6, legend: 0.3, myth: 0.1 }, sum = ok.reduce((a, m) => a + W[m.rar], 0); let x = roll("skyp" + t0) * sum; const m = ok.find((y) => (x -= W[y.rar]) < 0);
+        if (m) put(m, add(t0, SKY_LIFE));
+      }
+    }
+    if (ch) saveS(); skyMark();
+  }
+  /* те, що побачить 3D-сторінка: лише доступні зараз варіанти; місія — вже порахована під його рівень */
+  function skyMark() {
+    const e = skyNow(), CR = window.ORDO_CREW, can = (o) => !o || !CR || CR.cond(o), face = (id) => { const w = whoOf(id) || {}; return { name: w.name || "", art: w.art || "" }; };
+    const nodes = (n, key) => (n || []).map((x, i) => (can(x.if) ? { s: x.s, c: (x.c || []).map((c, j) => (can(c.if) ? { k: `${key}${i}.${j}`, t: c.t, r: c.r || "", fx: c.fx || "", n: nodes(c.n, `${key}${i}.${j}.`), q: c.quest ? skyCard(c.quest, e) : null } : null)).filter(Boolean) } : null)).filter(Boolean);
+    const q = Q.list.filter((x) => x.st === "active" && x.ship).pop();
+    const v = { ev: e ? { id: e.id, rar: e.rar, title: e.title || "", call: e.call || "", obj: e.obj, who: face(alive(e.who || "supreme")), n: nodes(e.n, "") } : null,
+      job: q ? { id: q.id, rar: q.rar, t: q.t, obj: q.ship, line: `${q.type === "count" && q.target ? `${fmtN(q.cur || 0)} з ${fmtN(q.target)} ${uShow(q.unit)} · ` : ""}до ${human(q.until)}` } : null };
+    LS.set("ordo.k.shipev", v);
+    const b = $("shipBtn"); if (b) { b.className = "replay" + (e ? ` is-sky rar-${e.rar}` : ""); if (e) b.setAttribute("aria-label", "Корабель: екіпаж щось помітив"); else b.removeAttribute("aria-label"); }
+    return e;
+  }
+  const skyQ = (c, e) => qFrom(Object.assign({ rar: e.rar, giver: e.who || "supreme", scope: "day" }, c), "ship:" + e.id);
+  function skyCard(c, e) {
+    const q = skyQ(c, e), n = Q.list.filter((x) => x.st === "active" || x.st === "offer").length, u = untilFor(q.scope, today(), q.days);
+    return { t: q.t, desc: q.desc, rar: q.rar, kind: `${RAR[q.rar].n.slice(0, -2)}а місія`, due: u === today() ? "до кінця дня" : `до ${human(u)} включно`, rew: `+${fmtN(qGold(q))} ${CRED(qGold(q))} · +${fmtN(q.xp)} досвіду`,
+      lock: room(q.rar) ? "" : n >= QCAP.all ? `У роботі вже ${n} місій, більше екіпаж не потягне. Закрий одну й повертайся.` : "Місія такої ваги в тебе вже є. Закрий її й повертайся." };
+  }
+  /* вибір, зроблений у 3D: наслідки — тими самими шляхами, що й у моменту в залі */
+  async function skyTake() {
+    const a = LS.get("ordo.k.shipact", null); if (!a || skyWait()) return;
+    const drop = () => { try { localStorage.removeItem("ordo.k.shipact"); } catch (e) {} }, x = S.sky && S.sky[a.id], m = x && x.m;
+    if (!m || (S.mom && S.mom[a.id])) { drop(); return; }
+    if (skyTake.on) return; skyTake.on = true;
+    try {
+      if (!(await claimOk("m:" + a.id))) { S.mom = S.mom || {}; S.mom[a.id] = S.mom[a.id] || today(); saveS(); drop(); skyTick(); return; }      // встиг інший пристрій
+      const ks = a.ks || [], CR = window.ORDO_CREW, ev = Object.assign({}, m, { id: a.id, rar: skyRar(m.rar) }), before = totalXP(); let got = null, rew = !!m.reward;
+      S.mom = S.mom || {}; S.mom[a.id] = today();
+      archive("m:" + a.id, { who: archWho(m.who || "supreme"), rar: ev.rar, title: m.title || "За бортом", n: (m.call ? [{ s: m.call }] : []).concat(m.n), mid: a.id });
+      const pk = picker("m:" + a.id, m.n);
+      skyWalk(m.n, (c, k, node) => { if (!ks.includes(k)) return; if (pk) pk.on(c.t); if (CR) CR.apply(c, node.c); if (c.reward) rew = true;
+        if (c.quest && !got && !Q.list.some((q) => q.pid === "ship:" + a.id && q.st !== "void")) { const q = got = skyQ(c.quest, ev); q.st = "active"; q.accAt = q.at = Date.now(); q.from = today(); q.until = untilFor(q.scope, q.from, q.days); q.ship = c.keep || m.obj; Q.list.push(q); } });
+      if (pk) pk.end(true);
+      if (got) saveQ(); delete S.sky[a.id].m; saveS(); drop();
+      if (rew && !X.e["mo:" + a.id]) { const [xp, gold] = MO_REW[ev.rar]; X.e["mo:" + a.id] = { d: today(), xp, gold, src: "moment", why: m.title || "За бортом" }; saveX(); after(before); toast(`За бортом: <b>+${xp}</b> досвіду · <b>+${gold}</b> ${CRED(gold)}`, "is-gift"); }
+      else if (got) { after(before); toast(`Місію взято: <b>${esc(got.t)}</b>`, "is-gift"); }
+      if (m.gift && window.ORDO_GOLD) window.ORDO_GOLD.gift(m.gift, a.id);
+      skyMark(); refreshViews();
+    } finally { skyTake.on = false; }
+  }
+  const skyWake = () => { skyTake().then(skyTick).catch((e) => console.error(e)); };
   /* тизер: «легендарна історія від брата Кофі» — торкнись, і почнеться. Місця: board (Протоколи), day, goals, treasury, chronicle (Журнал).
      Інтендант і Каллі не мають кнопки виклику — їхнє «є що сказати» теж приходить тизером у їхніх вкладках */
   const PLACE_NEWS = { goals: ["seneschal"], treasury: ["seneschal"], chronicle: ["chronicler"] };
@@ -2441,7 +2511,7 @@
     const map = { board: "board", day: "day", stats: "chronicle", goals: "goals", treasury: "treasury" };
     Object.entries(map).forEach(([tab, place]) => {
       const b = document.querySelector(`.tab[data-tab="${tab}"]`); if (!b) return;
-      let x = teaserItem(place);
+      let x = teaserItem(place); if (tab === "board") { const e = skyNow(); if (e && (!x || RANK[e.rar] > RANK[x.rar])) x = { rar: e.rar }; }      // подія за бортом: світиться й вкладка, і сама кнопка «корабель»
       if (!x && tab === "day") { const L = newsLines(); if (L.length && !wordSeen()) x = { rar: L[0].rar }; }
       let d = b.querySelector(".tab__news"); if (!x) { if (d) d.remove(); return; }
       if (!d) { d = document.createElement("i"); b.appendChild(d); } d.className = `tab__news rar-${x.rar}`;
@@ -3610,6 +3680,7 @@
       bank: T && T.ready() ? { week: T.spentIn("*", since(7), t0), prevWeek: T.spentIn("*", since(14), since(8)), courier7: T.spentIn(["courier"], since(7), t0), verdicts: LS.get("ordo.bank", {}).seen || {} } : null,
       books: { now: curBook() ? { t: curBook().t, page: bookPage(curBook().id), pages: curBook().pages } : null, done: Object.values(BK.list).filter((b) => b.end).map((b) => ({ t: b.t, end: b.end })), pages14: days14.map((k) => ({ d: k, p: pagesOn(k) })).filter((x) => x.p) },
       seenEvents: Object.keys(S.ev || {}),
+      ship: (() => { const e = skyNow(), L = Object.entries(S.sky || {}).sort((x, y) => (x[1].d < y[1].d ? -1 : 1)), l = L[L.length - 1]; return { now: e ? { id: e.id, title: e.title, rar: e.rar, until: e.until } : null, last: l ? { id: l[0], d: l[1].d, ago: diff(l[1].d, t0) } : null, met: L.filter(([id]) => S.mom && S.mom[id]).map(([id]) => id), missed: L.filter(([id, x]) => !(S.mom && S.mom[id]) && x.until < t0).map(([id]) => id), shelf: (D().SHIPEV || []).filter((m) => !(S.sky || {})[m.id]).length }; })(),      // події за бортом (3D)
       picks: Object.entries(S.pick || {}).filter(([, p]) => p && p.d >= since(21)).sort((a, b) => (a[1].d < b[1].d ? -1 : a[1].d > b[1].d ? 1 : 0)).map(([k, p]) => ({ k, d: p.d, c: p.c || [], end: p.end ? 1 : 0 })),
       seenMoments: Object.keys(S.mom || {}), heardNews: Object.keys(S.heard || {}).map((k) => k.split(":")[0] + ":" + k.split(":")[1])
     };
@@ -3710,12 +3781,12 @@
     setInterval(() => {
       if (turn()) { caught(() => { carryOver(); applyHealth(); settle(); render(); }); return; }
       /* сесія стає «завершеною» через 20 хв після кінця — без нових даних з HM3; не чекаємо перевідкриття */
-      if (!document.hidden) teaserDots();                              // вість чи сцена з часом (from/to) — крапка й портрет загоряються без перезапуску
+      if (!document.hidden) { skyWake(); teaserDots(); }              // вість чи сцена з часом (from/to) — крапка й портрет загоряються без перезапуску
       if (!document.hidden && Q.list.some((q) => isSessQ(q) && (() => { const t = sessTally(q); return t.bust || t.n !== (q.cur || 0); })())) { settle(); render(); }
     }, 60000);
     setInterval(() => { if (!document.hidden) loadHealth(); }, 90e3);                 // поки корабель відкритий — кроки й хвилини з телефона підтягуються самі
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) { turn(); caught(() => { carryOver(); confessStatus(); stamp(); loadHealth(); afterPhoneSync(); loadPoker(); loadDrop(); settle(); render(); setTimeout(scenes, 1500); }); } else writerSync(); });
-    setTimeout(scenes, 2500);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) { turn(); caught(() => { carryOver(); confessStatus(); stamp(); loadHealth(); afterPhoneSync(); loadPoker(); loadDrop(); settle(); render(); skyWake(); setTimeout(scenes, 1500); }); } else writerSync(); });
+    setTimeout(scenes, 2500); [300, 3500, 9000].forEach((ms) => setTimeout(() => { skyWake(); teaserDots(); }, ms)); window.addEventListener("pageshow", (e) => { if (e.persisted) skyWake(); });      // повернувся з 3D — вибір застосовуємо одразу
   }
   /* перше відкриття дня = підйом; до 8:00 — питаємо, як спав (після ритуалу, коли нічого не відкрито) */
   function stamp() {
@@ -3733,7 +3804,7 @@
   }
   function shown() { settle(); render(); setTimeout(scenes, 700); }
 
-  window.ORDO_DAY = { init, glance, liftDue: () => !!liftDue(), rarAt: (id, k) => { const t = S.tasks[id]; return t ? effRar(ver(t, k), k) : null; }, health: () => HL, hFix: (k, m) => hFixOf(k, m), arcs, cond: (c) => momentIf(c), writerState: () => writerState(), orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, renderMedals, holdOf, holdHTML, moveInfo: () => moveIdx(), pagesOn, goalLaw, picker, smartQuests, letterRead, openLetter, ltAt: (id) => (S.lt && S.lt[id]) || 0, ltMark: (id) => { S.lt = S.lt || {}; if (S.lt[id]) return; S.lt[id] = Date.now(); saveS(); render(); }, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, spanDays, gateSets: () => (DROP && DROP.gates) || null, openJournal, periodSteps, periodHands, periodMind, pokerDays: () => (PK && PK.days) || {}, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, boardSig, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
+  window.ORDO_DAY = { init, glance, skyMark, skyTick, liftDue: () => !!liftDue(), rarAt: (id, k) => { const t = S.tasks[id]; return t ? effRar(ver(t, k), k) : null; }, health: () => HL, hFix: (k, m) => hFixOf(k, m), arcs, cond: (c) => momentIf(c), writerState: () => writerState(), orderArchiveHTML, letterSeen: (id) => !!ltRead(id), perfect, renderMedals, holdOf, holdHTML, moveInfo: () => moveIdx(), pagesOn, goalLaw, picker, smartQuests, letterRead, openLetter, ltAt: (id) => (S.lt && S.lt[id]) || 0, ltMark: (id) => { S.lt = S.lt || {}; if (S.lt[id]) return; S.lt[id] = Date.now(); saveS(); render(); }, layOnHands, lohConfirm, cardioOpen, cardioLog: () => Object.keys(GYM.cd || {}).sort().slice(-14).map((k) => ({ k, n: GYM.cd[k].n, iv: GYM.cd[k].iv })), lohOn: () => !!(S.loh && S.loh[today()]), shown, render, gloryHTML, trigger, scenes, levelOf: () => levelOf(totalXP()), emblem, valor, valorMax: VALOR_MAX, offerQuest: (id) => { const q = Q.list.find((x) => x.id === id && x.st === "offer"); return q ? offerScene(q) : null; }, isNight, faithCount, journalCount, spanDays, gateSets: () => (DROP && DROP.gates) || null, openJournal, periodSteps, periodHands, periodMind, pokerDays: () => (PK && PK.days) || {}, periodPages, booksFor, bookNow: () => { const b = curBook(); return b ? { t: b.t, page: bookPage(b.id), pages: b.pages || 0 } : null; }, newsFor, heard, teaserHTML, boardSig, playMomentId, playTeaser, teaserDots, archiveFor, replayArchive, linkables, linkCount, weightOn, bankSync: () => { applyBank(); render(); }, xpSync: () => after(totalXP()),
     nextGym: (from) => nextMarked(from, (t) => isGym(t) && !CARDIO_RE.test(t.t || "")), nextCardio: (from) => nextMarked(from, (t) => CARDIO_RE.test(t.t || "")),
     rwAt: () => (X && X.rw && X.rw[RW_DAY]) || 0, rwAt2: () => (X && X.rw && X.rw[RW_DAY + ":2"]) || 0, purge, sleepMin: (k) => { const h = hDay(k) || {}; return h.sleepMin || (S.sleep[k] && S.sleep[k].min) || null; }, ranks: () => RANKS, openChron: (L) => { const c = chapterOf(L) || (D().CHRONICLE || [])[0]; if (c) openSheet("chron", c.n); }, trainDays, gymOpen, sessions, roughNight, nightKind: (k) => (S.night[k] || {}).kind || null, isFullDay: (k) => perfect(k),
     books: () => BK, bookStart: (t, pages, art) => { const nid = "b" + uid(); BK.list[nid] = { id: nid, t, pages: pages || null, from: 0, start: today(), mt: Date.now(), art: art || null }; BK.cur = nid; BK.curAt = Date.now(); saveBK(); render(); return nid; },

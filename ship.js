@@ -13,6 +13,7 @@
    ========================================================================== */
 import * as T from "./three.min.js";
 import { makeWorld, GROUND, LEGS, VIEW } from "./ship-world.js?v=3";
+import { makeSky } from "./ship-event.js?v=1";
 import { makeSound } from "./ship-sound.js?v=1";
 
 const R = window.ORDO_RULES, $ = (id) => document.getElementById(id), V3 = (x, y, z) => new T.Vector3(x, y, z);
@@ -170,7 +171,7 @@ function crackTex(s) { const o = seed; seed = 991 + s * 77; const c = tex(canvas
 }), true); seed = o; return c; }
 
 /* ---------------------------------------------------------------- стан → вигляд --- */
-let S, shown, P = { st: "pad" }, world, power = 0, sel = -1, icons = {};
+let S, shown, P = { st: "pad" }, sky = null, world, power = 0, sel = -1, icons = {};
 const WARM = new T.Color(1.5, 1.12, 0.68), COOL = new T.Color(0.62, 1.12, 1.5), OFF = new T.Color(0.012, 0.016, 0.026), ICE = new T.Color(0.9, 1.25, 1.5);
 function iconTex(id, color) {                                                // знак протоколу — той самий SVG, що в застосунку
   const key = id + color; if (icons[key]) return icons[key];
@@ -211,7 +212,7 @@ const dist = (x, u) => (u === "км" ? NF(Math.floor(x)) + " км" : u === "ао
 const lag = (mln) => { const s = mln / 0.299792458; return s < 60 ? `${NF(Math.max(0.1, s), 1)} с` : s < 5400 ? `${Math.round(s / 60)} хв` : `${NF(s / 3600, 1)} год`; };
 let look = "", wayAt = 0;
 function way() {
-  const w = $("way"), g = leg(), K = g.K; wayAt = performance.now(); w.hidden = P.st !== "fly" || !P.nt || !P.ad; if (w.hidden) return;
+  const w = $("way"), g = leg(), K = g.K; wayAt = performance.now(); if (sky) sky.see(); w.hidden = P.st !== "fly" || !P.nt || !P.ad; if (w.hidden) return;
   if (!w.firstChild) w.innerHTML = `<button type="button" data-w="from"><span></span><small></small></button><i class="ln"></i><button type="button" data-w="to"><span></span><small></small></button><p><span></span> <em></em></p>`;
   const [a, ln, b, p] = w.children, put = (el, x) => { if (el.textContent !== x) el.textContent = x; }, pc = Math.floor(g.f * 100);
   put(a.children[0], P.t); put(b.children[0], P.nt); put(a.children[1], K.d ? dist(K.d * g.f, K.u) : "позаду"); put(b.children[1], K.d ? dist(K.d * (1 - g.f), K.u) : `${pc} % шляху`);
@@ -223,7 +224,7 @@ function way() {
 /* підпис біля тіла в небі: маленьку ціль інакше не відрізнити від зорі */
 const TG = V3();
 function tag() {
-  const el = $("tag"), g = world.leg(), hide = P.st !== "fly" || L || sel >= 0 || !P.nt || !P.ad; let best = null;
+  const el = $("tag"), g = world.leg(), hide = P.st !== "fly" || L || (sky && sky.busy()) || sel >= 0 || !P.nt || !P.ad; let best = null;
   if (!hide) for (const [k, o] of g.earth ? [["earth", g.earth]] : [["to", g.to], ["from", g.from]]) { if (!o || !o.visible) continue; const D = o.position.distanceTo(cam.position); TG.copy(o.position).project(cam); if (TG.z > 1) continue; const x = (TG.x + 1) / 2 * innerWidth, y = (1 - TG.y) / 2 * innerHeight, r = o.r / D / Math.tan(cam.fov * Math.PI / 360) * innerHeight / 2 * cam.zoom;
     if (k === "earth") { const a = o.position.clone().sub(cam.position).normalize(), b = g.to.position.clone().sub(cam.position), m = Math.asin(Math.min(1, g.to.r / b.length())); if (a.angleTo(b) < m) continue; }          // зайшла за Місяць
     if (r > 90 || x < (innerWidth >= 900 ? 380 : 8) || x > innerWidth - 12 || y - r < 62 || y > innerHeight - (innerWidth >= 900 ? 30 : BOT)) continue; best = { k, x, y, r, o }; break; }
@@ -233,7 +234,7 @@ function tag() {
 }
 /* подивитися вперед чи назад: камера стає так, щоб тіло було поруч із кораблем, а не за ним; далеке — наближаємо */
 function turn(k) {
-  const g = world.leg()[k]; if (!g || look === k || !g.position.lengthSq()) { home(); return; } sel = -1; look = C.k = k; const d = g.position.clone().normalize(), px = g.r / g.position.length() / Math.tan(cam.fov * Math.PI / 360) * innerHeight / 2, back = k === "from" && px < 400;
+  const g = world.leg()[k]; if (!g || look === k || !g.position.lengthSq()) { home(); return; } if (sky && sky.cancel()) return; sel = -1; look = C.k = k; const d = g.position.clone().normalize(), px = g.r / g.position.length() / Math.tan(cam.fov * Math.PI / 360) * innerHeight / 2, back = k === "from" && px < 400;
   C.z = g.k === "mark" || g.sun ? 1 : clamp(Math.min(innerWidth, innerHeight) * 0.2 / px, 1, 9); C.vaz = 0; const far = C.z > 1.4, o = far ? 0.5 : wide ? 0.17 : 0.1;
   Object.assign(C, back ? { taz: near(Math.atan2(-d.x, -d.z) + o), tel: clamp(Math.asin(-d.y) + (far ? 0.3 : wide ? 0.05 : 0), -1.1, 1.25), td: base.d } : { taz: near(base.az), tel: base.el, td: base.d }); C.tp.copy(base.p); list(); way(); wake();
 }
@@ -242,6 +243,7 @@ function list() {
   const w = $("who"), m = shown.mods[sel], ok = shown.mods.filter((x) => !x.lost).length; w.className = "who" + (m && m.lost ? " is-lost" : "");
   const H = m ? { b: m.name, t: say(m) } : where(ok), ex = ["hit", "best"].find((x) => $(x).getAttribute("aria-pressed") === "true"); w.classList.toggle("is-ex", !!ex);
   if (ex) { H.b = ex === "hit" ? "Приклад: зрив" : "Приклад: цілий рік"; H.t = ex === "hit" ? `Так виглядав би корабель, якби сьогодні зірвався протокол «${m ? m.name : ""}». Це лише показ, твої дані не змінились.` : "Так виглядав би корабель, якби всі протоколи трималися рік. Це лише показ, твої дані не змінились."; }
+  if (sky) sky.sel(sel, !!ex);
   w.innerHTML = `<b>${H.b}</b><strong>${m ? m.days : shown.power}<small>${m ? dn(m.days) : "Імпульс"}</small></strong><span>${H.t}</span>`;
 }
 
@@ -253,11 +255,11 @@ function frame() {
   const pad = P.st !== "fly"; ship.rotation.z = pad ? Math.PI / 2 : wide ? 0.2 : 0.86; ship.updateMatrixWorld(); world.set(Object.assign({}, P, { f: leg().f }), wide); rad.visible = !pad;
   mods.forEach((o, i) => o.signs.forEach((m) => { m.rotation.z = m.userData.z + (pad ? (i % 2 ? 1 : -1) * m.userData.s * Math.PI / 2 : 0); })); ren.shadowMap.needsUpdate = true;
   const t = Math.tan(cam.fov * Math.PI / 360), q = wide ? VIEW.wide : VIEW.tall, W = pad ? 14.6 : wide ? 18.5 : 14.6, H = pad ? 26.5 : wide ? 11 : 19, d = Math.max(H / 2 / t / ((h - bottom) / h), W / 2 / t / cam.aspect / ((w - left) / w));
-  base = { az: pad ? -0.3 : q.az, el: pad ? 0 : q.el, y: pad ? 0.7 : 0, d }; base.p = V3(0, base.y, 0); if (!pad && !wide) base.p.set(1.7 * Math.cos(q.az), 1.7, -1.7 * Math.sin(q.az)); if (sel < 0) home(); else focus(sel); way(); wake();
+  base = { az: pad ? -0.3 : q.az, el: pad ? 0 : q.el, y: pad ? 0.7 : 0, d }; base.p = V3(0, base.y, 0); if (!pad && !wide) base.p.set(1.7 * Math.cos(q.az), 1.7, -1.7 * Math.sin(q.az)); if (sky && sky.busy()) sky.frame(); else { if (sel < 0) home(); else focus(sel); if (sky) sky.frame(); } way(); wake();
 }
-const home = () => { sel = -1; look = ""; Object.assign(C, { taz: near(base.az), tel: base.el, td: base.d }); C.tp.copy(base.p); if (shown) list(); if (shown) way(); wake(); };
+const home = () => { if (sky && sky.cancel()) return; sel = -1; look = ""; Object.assign(C, { taz: near(base.az), tel: base.el, td: base.d }); C.tp.copy(base.p); if (shown) list(); if (shown) way(); wake(); };
 const near = (a) => C.az + Math.atan2(Math.sin(a - C.az), Math.cos(a - C.az));
-function focus(i) { sel = i; look = ""; const p = mods[i].g.getWorldPosition(V3()); C.tp.copy(p); const up = slot(i).y > 0; C.td = P.st === "fly" ? base.d * 0.46 : 19; C.taz = near(P.st === "fly" ? 0.32 : up ? -0.42 : 0.42); C.tel = P.st === "fly" ? (up ? 0.26 : -0.2) : 0.1; list(); way(); wake(); }
+function focus(i) { if (sky && sky.cancel()) return; sel = i; look = ""; const p = mods[i].g.getWorldPosition(V3()); C.tp.copy(p); const up = slot(i).y > 0; C.td = P.st === "fly" ? base.d * 0.46 : 19; C.taz = near(P.st === "fly" ? 0.32 : up ? -0.42 : 0.42); C.tel = P.st === "fly" ? (up ? 0.26 : -0.2) : 0.1; list(); way(); wake(); }
 function place(dt) {
   const k = 1 - Math.exp(-dt * 4.2); if (Math.abs(C.vaz) > 1e-4) { C.taz += C.vaz * dt; C.vaz *= Math.exp(-dt * 2.6); }
   C.az = mix(C.az, C.taz, k); C.el = mix(C.el, C.tel, k); C.d = mix(C.d, C.td, k); C.p.lerp(C.tp, k); const sway = calm || drag ? 0 : Math.sin(clock * 0.13) * 0.09, a = C.az + sway;
@@ -274,7 +276,7 @@ function wire() {
   cv.addEventListener("pointermove", (e) => { if (!pts.has(e.pointerId)) return; const o = pts.get(e.pointerId), gap = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
     if (pts.size === 2) { const g0 = gap(); pts.set(e.pointerId, [e.clientX, e.clientY]); C.td = clamp(C.td * g0 / Math.max(20, gap()), 6, base.d * 1.6); drag.m = 99; }
     else { const dx = e.clientX - o[0], dy = e.clientY - o[1], n = performance.now(), s = 0.0062; pts.set(e.pointerId, [e.clientX, e.clientY]); C.taz -= dx * s; C.tel = clamp(C.tel + dy * s * 0.8, -1.2, 1.3); C.vaz = -dx * s / Math.max(0.008, (n - drag.t) / 1000) * 0.35; drag.t = n; drag.m += Math.abs(dx) + Math.abs(dy); if (look && drag.m > 8) { look = ""; way(); } } wake(); });
-  const up = (e) => { if (!pts.delete(e.pointerId)) return; if (e.type === "pointerup" && drag && drag.m < 8) { const r = new T.Raycaster(); cam.updateMatrixWorld(); r.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam); const h = r.intersectObjects(mods.map((m) => m.hit), false)[0]; unex(); if (h) focus(h.object.userData.i); else home(); } if (performance.now() - (drag ? drag.t : 0) > 90) C.vaz = 0; if (!pts.size) drag = null; };
+  const up = (e) => { if (!pts.delete(e.pointerId)) return; if (e.type === "pointerup" && drag && drag.m < 8) { const r = new T.Raycaster(); cam.updateMatrixWorld(); r.setFromCamera(new T.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), cam); const h = r.intersectObjects(mods.map((m) => m.hit), false)[0]; if (sky && (sky.busy() || sky.tap(r))) { /* подія за бортом (ship-event.js) */ } else { unex(); if (h) focus(h.object.userData.i); else home(); } } if (performance.now() - (drag ? drag.t : 0) > 90) C.vaz = 0; if (!pts.size) drag = null; };
   cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
   cv.addEventListener("webglcontextrestored", () => location.reload());          // iPhone міг забрати памʼять, поки застосунок був згорнутий: запечені небо й планету треба намалювати знову
   cv.addEventListener("wheel", (e) => { e.preventDefault(); C.td = clamp(C.td * Math.exp(e.deltaY * 0.0012), 6, base.d * 1.6); wake(); }, { passive: false });
@@ -299,14 +301,14 @@ function loop(t) { raf = 0; if (document.hidden) return; const idle = L ? 0 : t 
 let L = null, padP = null; const snd = makeSound(LS);
 const sndUI = () => { $("snd").setAttribute("aria-pressed", String(snd.on)); $("snd").setAttribute("aria-label", snd.on ? "Вимкнути музику" : "Увімкнути музику"); };
 /* перший старт сам: якщо пристрій не дає звуку без дотику (iPhone), корабель чекає на столі кнопки «Почати старт» — щоб відлік і музика йшли разом */
-async function first() { if (calm) return; snd.prep(); if (!snd.on || await snd.wake()) return launch(); hold = P; P = { st: "pad" }; $("pan").hidden = true; $("go").hidden = false; frame(); }
+async function first() { if (calm) return; snd.prep(); if (!snd.on || await snd.wake()) return launch(); hold = P; P = { st: "pad" }; if (sky) sky.show(false); $("pan").hidden = true; $("go").hidden = false; frame(); }
 let hold = null;
-function launch() { if (L || calm) return; if (hold) { P = hold; hold = null; } const go = P; padP = go; sel = -1; P = { st: "pad" }; L = { t: 0, h: 0, on: 0, go }; $("pan").hidden = true; $("skip").hidden = false; frame(); Object.assign(C, { az: -0.62, taz: 0.2, el: -0.02, tel: 0.02, d: base.d * 0.92, td: base.d * 1.02 }); C.p.set(0, base.y - 2, 0); snd.launch(); wake(); }
+function launch() { if (L || calm) return; if (hold) { P = hold; hold = null; } const go = P; padP = go; sel = -1; P = { st: "pad" }; L = { t: 0, h: 0, on: 0, go }; if (sky) sky.show(false); $("pan").hidden = true; $("skip").hidden = false; frame(); Object.assign(C, { az: -0.62, taz: 0.2, el: -0.02, tel: 0.02, d: base.d * 0.92, td: base.d * 1.02 }); C.p.set(0, base.y - 2, 0); snd.launch(); wake(); }
 function fly1(dt) { L.t += dt; const u = Math.max(0, L.t - 4.2); snd.engine(L.on * Math.exp(-L.h * 0.021)); L.on = clamp((L.t - 1.8) / 1.5); L.h = 0.4 * u * u + 0.09 * u * u * u; ship.position.y = L.h; C.tp.y = base.y + L.h * clamp(u / 3.2); C.p.y = C.tp.y; C.taz = 0.2 + u * 0.05;
   const n = L.t < 3.9 ? 3 - Math.floor(L.t / 1.3) : 0, c = $("count"); if (c.dataset.n !== String(n)) { if (n) snd.tick(n); c.dataset.n = n; c.textContent = n || (u > 0 && u < 2 ? "Поїхали" : ""); c.className = "count"; void c.offsetWidth; c.className = "count in"; } if (u > 2) c.textContent = "";
   document.body.classList.toggle("is-fade", u > 6.6); if (u > 7.7) finish(); }
-function finish() { if (!L) return; snd.space(); P = L.go; L = null; ship.position.y = 0; $("count").textContent = ""; $("skip").hidden = true; $("pan").hidden = false; try { localStorage.setItem("ordo.k.ship.flown", "1"); } catch (e) {} frame(); C.d = C.td * 1.7; C.az = C.taz - 0.6; C.el = C.tel; C.p.copy(C.tp); document.body.classList.remove("is-fade"); }
-function put() { P = LS("ordo.k.ship", null) || { st: "pad" }; if (S.demo) P = { st: "pad" }; if (hold) { hold = P; P = { st: "pad" }; } $("again").hidden = !(P.st === "fly" && P.idx === 1) || calm; if (base) frame(); }
+function finish() { if (!L) return; snd.space(); P = L.go; L = null; ship.position.y = 0; $("count").textContent = ""; $("skip").hidden = true; $("pan").hidden = false; try { localStorage.setItem("ordo.k.ship.flown", "1"); } catch (e) {} frame(); C.d = C.td * 1.7; C.az = C.taz - 0.6; C.el = C.tel; C.p.copy(C.tp); document.body.classList.remove("is-fade"); if (sky) { sky.show(true); sky.sync(); } }
+function put() { P = LS("ordo.k.ship", null) || { st: "pad" }; if (S.demo) P = { st: "pad" }; if (hold) { hold = P; P = { st: "pad" }; } if (sky) sky.sync(); $("again").hidden = !(P.st === "fly" && P.idx === 1) || calm; if (base) frame(); }
 function draw(dt) {
   clock += dt; const t = clock; power = mix(power, shown.power / 80, 1 - Math.exp(-dt * 1.6)); if (L) fly1(dt); place(dt); world.tick(t, dt, power, L); const thrust = L ? L.on * 1.15 : P.st === "fly" ? power : 0, cold = P.st !== "fly" && !L;
   engines.forEach((e, i) => { const p = thrust, f = 0.94 + 0.06 * Math.sin(t * 23 + i * 2); e.jet.visible = e.halo.visible = !cold; e.disc.material.color.setRGB(0.1 + p * 1.5, 0.3 + p * 1.7, 0.62 + p * 1.7).multiplyScalar(cold ? 0.03 : f); e.jet.scale.set(0.7 + p * 6.6 * f, 1, 1); e.jet.material.uniforms.t.value = t; e.jet.material.uniforms.p.value = 0.12 + p; e.halo.scale.setScalar(2.1 + p * 4.6); e.halo.material.opacity = (0.3 + p * 0.6) * f; });
@@ -319,7 +321,7 @@ function draw(dt) {
     any = true; q.l -= dt * q.k; if (P.st !== "fly") q.v.x -= 5 * dt; q.p.addScaledVector(q.v, dt); pa.setXYZ(j, q.p.x, q.p.y, q.p.z); aa.setX(j, Math.max(0, q.l)); }); if (any || sparks.was) { pa.needsUpdate = aa.needsUpdate = true; } sparks.was = any;
   if (rocks.count) { rocks.q.forEach(([i, j], n) => { const d = rocks.d[(i * 9 + j) % 72], { x, y } = slot(i), k = 1 + 0.12 * Math.sin(t * 0.2 + d.r); P3.set(x, y, 0).addScaledVector(d.v, k); QT.setFromEuler(EU.set(d.r + t * d.w, t * d.w * 0.7, d.r)); rocks.setMatrixAt(n, M4.compose(P3, QT, d.s)); }); rocks.instanceMatrix.needsUpdate = true; }
   if (performance.now() - wayAt > 1000 && !L) { way(); if (P.st === "fly" && P.ad) { const f = leg().f; if (Math.abs(f - (world.f || 0)) > 2e-5) { world.f = f; world.move(f); } } }
-  cam.updateMatrixWorld(); tag(); ren.render(scene, cam);
+  cam.updateMatrixWorld(); if (sky && !L) sky.tick(t, dt); tag(); ren.render(scene, cam);
 }
 
 /* ---------------------------------------------------------------- старт --- */
@@ -335,7 +337,8 @@ const load = vows();
   const pm = new T.PMREMGenerator(ren); scene.environment = pm.fromScene(es, 0.03).texture;
   const sun = new T.DirectionalLight(0xffecd2, 4.2); sun.position.copy(LIGHT); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 15, bottom: -15, near: 1, far: 60 }); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.03; scene.add(sun);
   const hemi = new T.HemisphereLight(0x2a3444, 0x44688f, 0.6); scene.add(hemi); const rim = new T.DirectionalLight(0x7db4f0, 1.1); rim.position.set(6, -9, -10); scene.add(rim);
-  buildShip(); world = makeWorld({ ren, scene, ship, sun, hemi, rim, glow, hullMat, darkMat, B, L8, rnd, calm }); S = state(V); put(); frame(); C.az = C.taz - 0.7; C.el = C.tel + 0.25; C.d = C.td * 1.5; $("pan").hidden = false; apply(S); wire(); draw(0.016); ren.shadowMap.autoUpdate = false; ren.shadowMap.needsUpdate = true; if (P.st === "fly" && P.idx === 1 && !LS("ordo.k.ship.flown", 0)) first(); else snd.wake(); document.body.classList.add("is-ready"); wake();
+  buildShip(); world = makeWorld({ ren, scene, ship, sun, hemi, rim, glow, hullMat, darkMat, B, L8, rnd, calm }); S = state(V); put(); frame();
+  sky = makeSky({ scene, cam, C, B, L8, glow, hullMat, darkMat, near, wake, home, dpr: ren.getPixelRatio(), pick: () => { sel = -1; list(); }, base: () => base, fly: () => P.st === "fly" && !L && !hold && !S.demo, look: () => !!look, view: () => ({ w: innerWidth, h: innerHeight, left: innerWidth >= 900 ? 340 : 0, bottom: innerWidth >= 900 ? 0 : BOT }) }); sky.sync(); C.az = C.taz - 0.7; C.el = C.tel + 0.25; C.d = C.td * 1.5; $("pan").hidden = false; apply(S); wire(); draw(0.016); ren.shadowMap.autoUpdate = false; ren.shadowMap.needsUpdate = true; if (P.st === "fly" && P.idx === 1 && !LS("ordo.k.ship.flown", 0)) first(); else snd.wake(); document.body.classList.add("is-ready"); wake();
   $("snd").innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${((icons.src && icons.src.getElementById("i-lyre")) || { innerHTML: "" }).innerHTML}</svg>`; $("snd").hidden = false; sndUI();
-  window.SHIP = { snd, turn, leg, C, launch, L: () => L, draw, focus, home, apply, state: () => shown, ren, stop: () => { cancelAnimationFrame(raf); raf = 1; } };          // для перевірок і знімків
+  window.SHIP = { sky, snd, turn, leg, C, launch, L: () => L, draw, focus, home, apply, state: () => shown, ren, stop: () => { cancelAnimationFrame(raf); raf = 1; } };          // для перевірок і знімків
 })().catch((e) => { $("msg").textContent = "Корабель не зібрався: " + e.message; console.error(e); });

@@ -3154,3 +3154,11 @@ body[data-place="p4"] .scene i{background-image:url(art/s/bg-p4.webp)}
 .erl-sign{display:block;text-align:right;font-family:Georgia,"Times New Roman",serif;font-size:17.5px}
 @media (min-width:700px){.erl-paper{padding:46px 52px}}
 @media (prefers-reduced-motion:reduce){.erl-view,.erl-wax,.erl-env__flap{transition:none}}
+
+/* 31.12.2026: за бортом щось є — «корабель» світиться кольором рідкості події (day.js skyMark) */
+.replay.is-sky{position:relative;margin:0 6px;isolation:isolate;color:var(--rc);text-shadow:0 0 12px color-mix(in srgb,var(--rc) 65%,transparent)}
+.replay.is-sky svg{overflow:visible;filter:drop-shadow(0 0 5px var(--rc)) drop-shadow(0 0 12px var(--rc));animation:skyShip 2.4s ease-in-out infinite}
+.replay.is-sky::before{content:"";position:absolute;z-index:-1;inset:-9px -12px;border-radius:12px;background:color-mix(in srgb,var(--rc) 13%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rc) 55%,transparent),0 0 20px color-mix(in srgb,var(--rc) 26%,transparent);pointer-events:none;animation:skyGlow 2.4s ease-in-out infinite}
+@keyframes skyShip{0%,100%{transform:none}50%{transform:translateY(-2px)}}
+@keyframes skyGlow{0%,100%{opacity:.55}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.replay.is-sky svg,.replay.is-sky::before{animation:none}}

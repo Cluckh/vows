@@ -300,6 +300,9 @@
       if (/(^|[^а-яіїєґ])зал(ів|и|у)?([^а-яіїєґ]|$)|тренуван/i.test(s)) return "gym";
       if (/книж|книг/i.test(s) && !/сторін/i.test(s)) return "books";
       if (/(^|[^а-яіїєґ])ігор|(^|[^а-яіїєґ])ігри|пройти \d+ ігр/i.test(s)) return "games";
+      if (/фільм|кінострі/i.test(s)) return "films";
+      if (/серіал/i.test(s)) return "series";
+      if (/вистав(?!к)|театр/i.test(s)) return "shows";
       if (/сторін/i.test(s)) return "pages";
     }
     return /крок/i.test(s) ? "steps" : /роздач/i.test(s) ? "poker" : /медит|calm/i.test(s) ? "mind" : ty === "measure" && /ваг/i.test(s) ? "weight" : ty === "measure" && /net\s*-?worth|нет\s*-?ворс|чист\S* капітал/i.test(s) ? "worth" : "";

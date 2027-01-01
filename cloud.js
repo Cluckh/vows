@@ -62,7 +62,7 @@
     "ordo.goals": { y: "period", m: "period", gone: 1 },
     "ordo.exiles": { list: 1 },
     "ordo.books": { list: 1, log: 2 },
-    "ordo.lib": { games: 1, books: 1 },
+    "ordo.lib": { games: 1, books: 1, watch: 1 },
     "ordo.arm": { ex: 1 },
     "ordo.gym": { log: 1, w: 1, cd: 1 },
     "ordo.bank": { seen: 1 },
@@ -132,7 +132,7 @@
 
   /* ----------------------------------------------------- шифрування текстів (гібрид) */
   const SENS = [[/^ordo\.day\/journal\/[^/]+$/, ["text"]], [/^ordo\.day\/night\/[^/]+$/, ["text", "topic", "dealt"]], [/^ordo\.exiles\/list\/[^/]+$/, ["n"]],
-    [/^ordo\.lib\/(games|books)\/[^/]+$/, ["cm"]], [/^ordo\.books\/list\/[^/]+$/, ["cm"]]];
+    [/^ordo\.lib\/(games|books|watch)\/[^/]+$/, ["cm"]], [/^ordo\.books\/list\/[^/]+$/, ["cm"]]];
   let ckey = null;
   const b64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
   const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));

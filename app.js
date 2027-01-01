@@ -342,7 +342,7 @@ window.ORDO_START = function () {
   /* «ЧОМУ?» (з 23.11.2026, власник: «щоб в історії було видно, чому я відмовився») — перед видаленням чи відмовою (ціль, справа, квест, гра, книжка)
      коротке віконце з коментарем; запис { k: "gone", what, t, why } лягає в журнал (синхронізується) і видно в Журналі → «Записи».
      ORDO_WHY({ what, t, title, ok }) → true (зроблено, записано) | false (скасовано) */
-  const GONE_N = { goal: "Ціль", task: "Справа", quest: "Місія", game: "Гра", book: "Книжка", pledge: "Присяга" };
+  const GONE_N = { goal: "Ціль", task: "Справа", quest: "Місія", game: "Гра", book: "Книжка", watch: "Перегляд", pledge: "Присяга" };
   function askWhy(o) {
     return new Promise((res) => {
       let m = document.getElementById("whyModal");
@@ -997,7 +997,7 @@ window.ORDO_START = function () {
         what = e.st === "held" ? "хвиля минула — встояв" : `покликав${st ? " · " + st.t.toLowerCase() : ""}`; cls = "c"; }
       else if (e.k === "goal") { nm = e.kind === "y" ? "Ціль року" : "Ціль місяця"; what = esc(e.t.length > 34 ? e.t.slice(0, 33) + "…" : e.t); cls = "g"; }
       else if (e.k === "pledge") { nm = e.st === "broken" ? "Присягу зламано" : "Присяга"; what = esc(e.t || ""); cls = e.st === "broken" ? "b" : "g"; }
-      else if (e.k === "gone") { nm = `${GONE_N[e.what] || "Запис"} · ${e.what === "quest" || e.what === "game" || e.what === "book" ? "відпущено" : "видалено"}`; what = `${esc(e.t || "")}${e.why ? `<i class="lg-why">«${esc(e.why)}»</i>` : ""}`; cls = "x"; }
+      else if (e.k === "gone") { nm = `${GONE_N[e.what] || "Запис"} · ${e.what === "quest" || e.what === "game" || e.what === "book" || e.what === "watch" ? "відпущено" : "видалено"}`; what = `${esc(e.t || "")}${e.why ? `<i class="lg-why">«${esc(e.why)}»</i>` : ""}`; cls = "x"; }
       else {
         const v = vowById(e.v); nm = v ? v.name : e.v;
         if (e.k === "part" || (e.k === "mark" && e.f != null)) { what = `${e.v === "temperance" ? "їжа: " : ""}−${winN(e.f)} ${e.f === 1 ? "вікно" : "вікна"}`; cls = "w"; }
@@ -1069,7 +1069,7 @@ window.ORDO_START = function () {
   /* Трюм: кредити корабля, реліквії, крамниця — і книга банку */
   /* Бібліотека корабля — вхід з Журналу: прочитане й пройдене */
   const libLink = () => { const R = window.ORDO_ARM; if (!R || !R.counts) return ""; const c = R.counts();
-    return `<button type="button" class="lb-open" data-lib><svg><use href="#i-books"/></svg><span><b>Бібліотека</b><em>книжок прочитано ${c.books} · ігор пройдено ${c.games}</em></span><i>›</i></button>`; };
+    return `<button type="button" class="lb-open" data-lib><svg><use href="#i-books"/></svg><span><b>Бібліотека</b><em>книжок ${c.books} · ігор ${c.games} · переглянуто ${c.watched || 0}</em></span><i>›</i></button>`; };
   const tzHTML = (place) => (window.ORDO_DAY && window.ORDO_DAY.teaserHTML ? window.ORDO_DAY.teaserHTML(place) : "");
   /* 17.12.2026: Трюм перемальовується від банку, Binance, кроків, синку — під пальцями це ховало поле разом із клавіатурою й набраним числом.
      Поки в Трюмі фокус у полі вводу — перемальовування чекає, доки поле не відпустять */
@@ -1421,7 +1421,7 @@ window.ORDO_START = function () {
   }
   /* звідки місячна чи річна ціль бере число: вручну, з привʼязаних денних цілей, зі «Здоровʼя» (кроки, медитації, вага) чи з HM3.
      Старі цілі без поля src — за назвою */
-  const SRCG = { count: { "": "вручну", link: "денні цілі", steps: "кроки", poker: "роздачі", mind: "медитації", faith: "доби на курсі", allvows: "дні всіх протоколів", journal: "доповіді", pages: "сторінки", gym: "зали", cardio: "кардіо", books: "дочитані книжки", games: "пройдені ігри" },
+  const SRCG = { count: { "": "вручну", link: "денні цілі", steps: "кроки", poker: "роздачі", mind: "медитації", faith: "доби на курсі", allvows: "дні всіх протоколів", journal: "доповіді", pages: "сторінки", gym: "зали", cardio: "кардіо", books: "дочитані книжки", games: "пройдені ігри", films: "переглянуті фільми", series: "серіали", shows: "вистави" },
                  measure: { "": "вручну", steps: "кроки (середнє)", poker: "роздачі (середнє)", weight: "вага", worth: "чистий капітал", jar: "скарбничка" } };
   const { goalSrc } = R;
   const periodOf = (key) => key.length === 4 ? [`${key}-01-01`, `${key}-12-31`] : [`${key}-01`, `${key}-${pad(daysIn(key))}`];
@@ -1435,7 +1435,7 @@ window.ORDO_START = function () {
     if (src === "allvows") return t === "count" && DY.faithCount ? DY.faithCount(it.from && it.from > a ? it.from : a, b) : null;
     if (src === "journal") return t === "count" && DY.journalCount ? DY.journalCount(a, b) : null;
     if (src === "pages") return t === "count" && DY.periodPages ? DY.periodPages(a, b) : null;
-    if (src === "gym" || src === "cardio" || src === "books" || src === "games") { const R = window.ORDO_ARM; return t === "count" && R && R.count ? R.count(src, a, b) : null; }
+    if (["gym", "cardio", "books", "games", "films", "series", "shows"].includes(src)) { const R = window.ORDO_ARM; return t === "count" && R && R.count ? R.count(src, a, b) : null; }
     if (src === "weight") return t === "measure" ? DY.weightOn(b < todayKey() ? b : todayKey(), it.wmode || "avg7") : null;
     /* 31.12.2026, Андрій: «привʼяжи нетворс до значення загальної суми моїх грошей» — та сама сума, що «чистий капітал» угорі Трюму (€). Минулий період — останній знімок у ньому */
     if (src === "worth") { const T = window.ORDO_TREASURY; return t === "measure" && T && T.worthAt ? T.worthAt(b) : null; }

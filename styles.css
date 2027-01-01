@@ -1894,7 +1894,32 @@ button.dy-sum{display:block;width:100%;background:none;border:0;color:inherit;cu
 .lb-big{display:flex;justify-content:center;margin:4px 0 8px}
 .lb-big img{width:220px;height:220px;object-fit:cover;-webkit-mask-image:radial-gradient(circle,#000 56%,transparent 71%);mask-image:radial-gradient(circle,#000 56%,transparent 71%)}
 .lb-big:empty{display:none}
-.lb-add{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin:4px 0 12px}
+.lb-add{display:grid;gap:8px;margin:14px 0 12px}
+.lb-add__k{display:flex;flex-wrap:wrap}.lb-add__k button{min-height:36px}
+/* 1.01.2027: «Екран і сцена» і підсумок року */
+.lb-statue--sm{width:46px;height:46px;flex:none}.lb-statue--sm svg{width:22px;height:28px}
+.lb-year{margin:10px 0 4px;padding:8px 12px 12px;border:1px solid var(--edge);border-radius:14px;background:rgba(77,163,255,.04)}
+.lb-year__h{display:flex;align-items:center;justify-content:center;gap:10px}
+.lb-year__h b{font-family:var(--f-display);font-size:18px;letter-spacing:.12em;color:var(--bone)}
+.lb-year__h button{width:44px;height:40px;font-size:22px;color:var(--gold-2)}.lb-year__h button:disabled{opacity:.2}
+.lb-year__g{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.lb-year__g button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:62px;padding:7px 4px;border-radius:10px;border:1px solid transparent}
+.lb-year__g button.is-on{border-color:var(--gold);background:rgba(77,163,255,.08)}
+.lb-year__g b{font-family:var(--f-display);font-size:24px;line-height:1.1;color:var(--gold-2)}.lb-year__g .is-0 b{color:var(--ash);opacity:.6}
+.lb-year__g span{font-size:12.5px;color:var(--bone)}.lb-year__g em{font-style:normal;font-size:11.5px;color:var(--ash)}
+.lb-year__l{list-style:none;margin:8px 0 0;padding:0}.lb-year__l li{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--edge-soft)}
+.lb-year__l b{font-family:var(--f-serif);font-size:15px;font-weight:600;color:var(--bone)}.lb-year__l span{font-size:13px;color:var(--ash);white-space:nowrap}
+.lb-year .dy-note{margin:8px 0 0}
+.lb-parts{list-style:none;margin:4px 0 8px;padding:0}.lb-parts li{display:flex;align-items:center;gap:10px;min-height:50px;border-bottom:1px solid var(--edge-soft)}
+.lb-parts button{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:46px;text-align:left}
+.lb-parts i{flex:none;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--ash);display:grid;place-items:center}
+.lb-parts .is-on i{border-color:var(--gold-2);background:linear-gradient(180deg,var(--gold-2),var(--gold))}.lb-parts .is-on i::after{content:"";width:6px;height:10px;margin-top:-3px;border:solid #060c1a;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.lb-parts b{font-family:var(--f-serif);font-size:16px;font-weight:500;color:var(--bone)}
+.lb-parts .dy-in,.lb-when .dy-in{flex:none;width:auto;min-height:40px;margin:0;padding:6px 10px;font-size:16px;color-scheme:dark}
+.lb-when{display:flex;align-items:center;justify-content:center;gap:10px;margin:6px 0 12px;color:var(--ash);font-size:14px}
+.lb-n{display:flex;align-items:center;justify-content:center;gap:8px;margin:6px 0 12px;color:var(--ash);font-size:14px}
+.lb-n button{width:44px;height:44px;border-radius:50%;border:1px solid var(--edge);font-size:20px;color:var(--gold-2)}.lb-n button:disabled{opacity:.25}
+.lb-n b{min-width:24px;text-align:center;font-size:18px;color:var(--bone)}.lb-n span{margin-right:6px}
 /* ===== звання, хроніка ===== */
 .dy-ranks li{cursor:pointer}
 .rk-art{display:block;width:40px;height:40px;margin:0 auto 3px;border-radius:50%;overflow:hidden}

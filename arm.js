@@ -1,9 +1,10 @@
 /* ============================================================================
-   ORDO — Спортвідсік (тренування) і Бібліотека (книжки, ігри).
+   ORDO — Спортвідсік (тренування) і Бібліотека (книжки, ігри, фільми, серіали, вистави).
    Спортвідсік: вправи з робочими вагами (останні / найкращі), план наступного залу від брата Кофі
    (спліт A/B, графік нд · вт · пт, пауза плечей 5 днів, після 7+ днів — ваги −25%, поганий сон — без прогресії,
    ніч з тривогою: доспав — легкий зал (−10%), короткий сон — відпочинок (−15%); «Сила є» — звичайні ваги, +50 % досвіду; одна прогресія на сесію), місяць проти мети, історія з червня.
-   Бібліотека: що читаю (полиця Дня), прочитане, черга; пройдені ігри — статуетки (кинуте не заносимо).
+   Бібліотека: що читаю (полиця Дня), прочитане, черга; пройдені ігри — статуетки (кинуте не заносимо);
+   «Екран і сцена» (1.01.2027) — фільми, серіали, вистави, інше: діорами; підсумок року.
    Стартові дані — у зашифрованому вмісті (D.ARMORY, D.LIBRARY); правки власника — ordo.arm / ordo.lib (синхронізуються).
    ========================================================================== */
 (function () {
@@ -36,9 +37,9 @@
 
   /* правки власника (синхронізуються): вправи — ручні ваги / прихована; ігри; книжки бібліотеки (прочитане до корабля й черга) */
   let ARM = LS.get("ordo.arm", null) || {}; ARM.ex = ARM.ex || {};
-  let LIB = LS.get("ordo.lib", null) || {}; LIB.games = LIB.games || {}; LIB.books = LIB.books || {};
+  let LIB = LS.get("ordo.lib", null) || {}; LIB.games = LIB.games || {}; LIB.books = LIB.books || {}; LIB.watch = LIB.watch || {};
   const saveA = () => LS.set("ordo.arm", ARM), saveL = () => LS.set("ordo.lib", LIB);
-  function reload() { ARM = LS.get("ordo.arm", null) || {}; ARM.ex = ARM.ex || {}; LIB = LS.get("ordo.lib", null) || {}; LIB.games = LIB.games || {}; LIB.books = LIB.books || {}; }
+  function reload() { ARM = LS.get("ordo.arm", null) || {}; ARM.ex = ARM.ex || {}; LIB = LS.get("ordo.lib", null) || {}; LIB.games = LIB.games || {}; LIB.books = LIB.books || {}; LIB.watch = LIB.watch || {}; }
 
   /* ============================================================= СПОРТВІДСІК == */
   const NORM = new Map(), norm = (s) => { s = String(s || ""); let v = NORM.get(s); if (v == null) { v = s.toLowerCase().replace(/[^a-zа-яіїєґ0-9]/g, ""); if (NORM.size > 2000) NORM.clear(); NORM.set(s, v); } return v; };      // назви ті самі тисячі разів за один план
@@ -235,13 +236,13 @@
     Object.keys(LIB.books).filter((id) => !seeds.some((s) => s.id === id) && LIB.books[id].t).forEach((id) => { const o = LIB.books[id]; if (o.st !== "drop" || all) out.push(Object.assign({ id, src: "lib" }, o)); });
     return out;
   }
-  /* гра чи книжка без картинки — база малює сама (функція art: Gemini вигадує статуетку чи емблему й малює, ~15–30 с), не чекаючи ночі писаря.
+  /* гра, книжка чи перегляд без картинки — база малює сама (функція art: Gemini вигадує статуетку чи емблему й малює, ~15–30 с), не чекаючи ночі писаря.
      Кожну — не частіше ніж раз на 6 год і не більше трьох за раз; уже намальоване база не малює вдруге */
   let genBusy = false;
   async function genLib() {
     const C = window.ORDO_CLOUD, G = GD(); if (genBusy || !C || !C.active() || !C.call || !G || !G.artRetry) return;
     let tried = {}; try { tried = JSON.parse(localStorage.getItem("ordo.k.artGen") || "{}") || {}; } catch (e) {}
-    const todo = libGames().filter((g) => !g.art && g.t).map((g) => ({ kind: "game", t: g.t, key: "game:" + g.t.toLowerCase() }))
+    const todo = libWatch().sort((x, y) => (y.mt || 0) - (x.mt || 0)).map((w) => ({ kind: wk(w), t: w.t, key: wKey(w) })).concat(libGames().filter((g) => !g.art && g.t).map((g) => ({ kind: "game", t: g.t, key: "game:" + g.t.toLowerCase() })))
       .concat(libBooks().filter((b) => !b.art && b.t).map((b) => ({ kind: "book", t: b.t, a: b.a || "", key: "book:" + String(b.t).toLowerCase().trim() })))
       .filter((x) => !art(x.key) && Date.now() - (tried[x.key] || 0) > 6 * 3600e3).slice(0, 3);
     if (!todo.length) return;
@@ -257,6 +258,25 @@
     const seeds = (D().LIBRARY || {}).games || [], out = [];
     seeds.forEach((s) => { const o = LIB.games[s.id] || {}; const g = Object.assign({}, s, o); if (g.st !== "drop" || all) out.push(g); });
     Object.keys(LIB.games).filter((id) => !seeds.some((s) => s.id === id) && LIB.games[id].t).forEach((id) => { const g = Object.assign({ id }, LIB.games[id]); if (g.st !== "drop" || all) out.push(g); });
+    return out;
+  }
+  /* ----- Екран і сцена (1.01.2027, Андрій: «додай також інші види контенту — фільми, серіали, театральні постанови, що завгодно що я дивлюсь») -----
+     LIB.watch[id] = { t, k, st: queue | play | done | drop, from, d (переглянуто), dd (закинуто), n — частин чи сезонів, p: { номер: день }, pt — назви частин, cm, mt }.
+     Трилогія — один запис із частинами: кожна переглянута частина — окремий фільм у підсумку року */
+  const WK = { film: { n: "фільм", part: "Частина", parts: "Частин" }, series: { n: "серіал", part: "Сезон", parts: "Сезонів" },
+    show: { n: "вистава" }, other: { n: "інше" } };
+  const wk = (w) => (WK[w.k] ? w.k : "other"), wKey = (w) => wk(w) + ":" + String(w.t || "").toLowerCase().trim();
+  const wSeen = (w) => Object.keys(w.p || {}).filter((i) => w.p[i] && +i <= (w.n || 0)).length, wPart = (w, i) => (w.pt && w.pt[i - 1]) || `${(WK[wk(w)] || {}).part || "Частина"} ${i}`;
+  const byD = (f) => (a, b) => (String(f(b) || "") > String(f(a) || "") ? 1 : String(f(b) || "") < String(f(a) || "") ? -1 : 0);
+  function libWatch(all) { return Object.keys(LIB.watch).filter((id) => LIB.watch[id] && LIB.watch[id].t && (all || LIB.watch[id].st !== "drop")).map((id) => Object.assign({ id }, LIB.watch[id])); }
+  /* усе дочитане, пройдене й переглянуте з датою: [{ k, t, d, id }] — і для підсумку року, і для цілей */
+  function seen() {
+    const out = [];
+    libBooks().forEach((b) => { if (b.st === "done" && b.end) out.push({ k: "book", t: b.t, d: b.end, id: b.id }); });
+    libGames().forEach((g) => { if (g.st === "done" && g.d) out.push({ k: "game", t: g.t, d: g.d, id: g.id }); });
+    libWatch(true).forEach((w) => { const k = wk(w);
+      if (w.n > 1) for (let i = 1; i <= w.n; i++) if ((w.p || {})[i]) out.push({ k: k === "series" ? "season" : k, t: w.pt && w.pt[i - 1] ? w.pt[i - 1] : `${w.t} · ${wPart(w, i).toLowerCase()}`, d: w.p[i], id: w.id });
+      if (w.st === "done" && w.d && (k === "series" || !(w.n > 1))) out.push({ k, t: w.t, d: w.d, id: w.id }); });
     return out;
   }
   /* для цілей: «Пройти Elden Ring…» — закривається, коли гру позначено пройденою */
@@ -276,6 +296,7 @@
     cnt = { prs, gmon: ms.filter((m) => m.gym >= ((AR().goal || {}).gym || 8)).length,
       gymTotal: ms.reduce((a, m) => a + m.gym, 0), cardioTotal: ms.reduce((a, m) => a + m.cardio, 0),
       games: games.filter((g) => g.st === "done").length, books: books.filter((b) => b.st === "done").length,
+      watched: seen().filter((x) => WK[x.k]).length,
       booksYear: Math.max(0, ...Object.values(byYear)), knight: books.filter((b) => b.st === "done" && b.knight).length };
     cntAt = Date.now(); return cnt;
   }
@@ -285,6 +306,7 @@
     if (src === "gym" || src === "cardio") { let n = 0; months().forEach((m) => { if (`${m.key}-01` > b || `${m.key}-31` < a) return; n += src === "gym" ? m.gym : m.cardio; }); return n; }
     if (src === "books") return libBooks().filter((x) => x.st === "done" && x.end && x.end >= a && x.end <= b).length;
     if (src === "games") return libGames().filter((x) => x.st === "done" && x.d && x.d.length === 10 && x.d >= a && x.d <= b).length;
+    const W = { films: "film", series: "series", shows: "show" }[src]; if (W) return seen().filter((x) => x.k === W && x.d.length === 10 && x.d >= a && x.d <= b).length;
     return null;
   }
 
@@ -346,18 +368,20 @@
   }
   function show(m, arg) { sheet(); mode = m; sel = arg; render(); const sc = $("scrim"); if (sc) { sc.classList.add("open"); sc.onclick = () => { close(); sc.onclick = null; }; } requestAnimationFrame(() => el.classList.add("open")); fx("open"); }
   function close() { if (!el) return;
-    if (mode === "game" || mode === "book") { saveNote(); mode = "lib"; render(); el.classList.add("open"); el.style.transform = ""; el.scrollTop = 0; const sc = $("scrim"); if (sc) { sc.classList.add("open"); sc.onclick = () => { close(); sc.onclick = null; }; } return; }     // з гри чи книги — назад у бібліотеку, не в Журнал
+    if (BOX[mode]) { saveNote(); mode = "lib"; render(); el.classList.add("open"); el.style.transform = ""; el.scrollTop = 0; const sc = $("scrim"); if (sc) { sc.classList.add("open"); sc.onclick = () => { close(); sc.onclick = null; }; } return; }     // з гри чи книги — назад у бібліотеку, не в Журнал
     el.classList.remove("open"); const sc = $("scrim"); if (sc && !document.querySelector(".sheet.open")) sc.classList.remove("open"); refresh(); }
   const grip = `<div class="sheet__grip"></div>`;
+  const BOX = { game: "games", book: "books", watch: "watch" };       // картка бібліотеки → де лежить її запис
   /* коментар до гри чи книги: зберігається при виході з картки й по ходу (за паузою) */
   function saveNote() {
-    const t = $("lbCm"); if (!t || !sel || (mode !== "game" && mode !== "book")) return;
-    const box = mode === "game" ? LIB.games : LIB.books, v = t.value.trim(), o = box[sel] = box[sel] || {};
+    const t = $("lbCm"); if (!t || !sel || !BOX[mode]) return;
+    const box = LIB[BOX[mode]], v = t.value.trim(), o = box[sel] = box[sel] || {};
     if ((o.cm || "") === v) return; o.cm = v; o.mt = Date.now(); saveL();
   }
   let noteT = 0; document.addEventListener("input", (e) => { if (e.target && e.target.id === "lbCm") { clearTimeout(noteT); noteT = setTimeout(saveNote, 700); } });
   function render() {
     if (!el) return;
+    if ($("lbT")) draft = $("lbT").value;                 // набрана назва переживає перемальовування бібліотеки
     let h = grip;
     if (mode === "ex") {
       const e = catalog().find((x) => x.id === sel) || {}, s = stats(e), H = s.H.slice(-12);
@@ -380,25 +404,31 @@
         ${DS.length < 6 ? `<button type="button" class="gl-new" data-ar="spadd"><svg><use href="#i-plus"/></svg>День ${nextDay(DS)}</button>` : ""}
         <button type="button" class="btn btn--gold" data-ar="spsave">Зберегти</button><button type="button" class="btn btn--ghost" data-ar="close">Закрити</button>`;
     } else if (mode === "lib") {
-      want(libBooks(true).map((b) => "book:" + (b.art || String(b.t || "").toLowerCase().trim())).concat(libGames(true).filter((g) => g.t).map((g) => "game:" + (g.art || g.t.toLowerCase()))));   // і закинутим — уже намальоване не пропадає
+      want(libBooks(true).map((b) => "book:" + (b.art || String(b.t || "").toLowerCase().trim())).concat(libGames(true).filter((g) => g.t).map((g) => "game:" + (g.art || g.t.toLowerCase()))).concat(libWatch(true).map(wKey)));   // і закинутим — уже намальоване не пропадає
       setTimeout(genLib, 8000);
       const B = libBooks(), G = libGames(), reading = B.filter((b) => b.st === "read"), done = B.filter((b) => b.st === "done").sort((a, b) => ((b.end || "") > (a.end || "") ? 1 : -1)), q = B.filter((b) => b.st === "queue");
       const gd = G.filter((g) => g.st === "done"), gp = G.filter((g) => g.st === "play");
       const cover = (b) => { const a = art("book:" + (b.art || String(b.t || "").toLowerCase().trim())); return `<span class="lb-cover${a ? " has-art" : ""}">${a ? `<img src="${a}" alt="">` : `<b>${esc((b.t || "?").slice(0, 1))}</b>`}</span>`; };
       const statue = (g) => { const a = art("game:" + (g.art || g.t.toLowerCase())); return `<span class="lb-statue${a ? " has-art" : ""}${g.st === "play" ? " is-play" : ""}">${a ? `<img src="${a}" alt="">` : `<svg viewBox="0 0 40 52"><path d="M20 4a6 6 0 1 1 0 12a6 6 0 0 1 0-12zM12 20h16l3 18H9zM6 42h28v6H6z"/></svg>`}</span>`; };
-      h += `<div class="gs-kicker">Бібліотека корабля</div><div class="sheet__title dy-sht">Прочитане й пройдене</div>
+      const W = libWatch(), wp = W.filter((w) => w.st === "play").sort(byD((w) => w.from)), wd1 = W.filter((w) => w.st === "done").sort(byD((w) => w.d)), wq = W.filter((w) => w.st === "queue");
+      const dio = (w, sm) => { const a = art(wKey(w)); return `<span class="lb-statue${sm ? " lb-statue--sm" : ""}${a ? " has-art" : ""}${w.st === "play" ? " is-play" : ""}">${a ? `<img src="${a}" alt="">` : `<svg viewBox="0 0 40 52"><path d="${wk(w) === "show" ? "M4 8h32v4c0 12-3 20-6 24 1-8-1-15-6-20h-8c-5 5-7 12-6 20-3-4-6-12-6-24zM4 42h32v5H4z" : "M4 12h32v24H4zm12 6v12l10-6zM12 41h16v4H12z"}" fill-rule="evenodd"/></svg>`}</span>`; };
+      h += `<div class="gs-kicker">Бібліотека корабля</div><div class="sheet__title dy-sht">Прочитане, пройдене, переглянуте</div>${yearHTML()}
         <div class="st-h st-h--sub">Читаю</div>${reading.length ? `<ul class="lb-books">${reading.map((b) => `<li data-lbbook="${esc(b.id)}">${cover(b)}<div><b>${esc(b.t)}</b><span>${esc(b.a || "")}</span></div></li>`).join("")}</ul>` : `<p class="dy-note">Зараз нічого — візьми з черги.</p>`}
         <div class="st-h st-h--sub">Прочитано <em>${done.length}</em></div>${done.length ? `<ul class="lb-books">${done.map((b) => `<li data-lbbook="${esc(b.id)}">${cover(b)}<div><b>${esc(b.t)}</b><span>${esc(b.a || "")}${b.end ? ` · ${human(b.end)}` : ""}</span></div></li>`).join("")}</ul>` : ""}
         ${q.length ? `<div class="st-h st-h--sub">На черзі</div><ul class="lb-books lb-books--q">${q.map((b) => `<li data-lbbook="${esc(b.id)}">${cover(b)}<div><b>${esc(b.t)}</b><span>${esc(b.a || "")}</span></div></li>`).join("")}</ul>` : ""}
         <div class="st-h st-h--sub">Зал трофеїв <em>${gd.length} пройдено</em></div>
         <div class="lb-games">${gp.concat(gd).map((g) => `<button type="button" data-lbgame="${esc(g.id)}">${statue(g)}<b>${esc(g.t)}</b><span>${g.st === "play" ? "у процесі" : esc(g.d && g.d.length === 10 ? human(g.d) : g.d || "")}</span></button>`).join("")}</div>
+        <div class="st-h st-h--sub">Екран і сцена <em>${wd1.length} переглянуто</em></div>
+        ${wp.length || wd1.length ? `<div class="lb-games">${wp.concat(watchAll ? wd1 : wd1.slice(0, 9)).map((w) => `<button type="button" data-lbwatch="${esc(w.id)}">${dio(w)}<b>${esc(w.t)}</b><span>${w.st === "play" ? (w.n > 1 ? `${WK[wk(w)].n} · ${wSeen(w)} з ${w.n}` : "дивлюсь") : `${WK[wk(w)].n}${w.d ? " · " + human(w.d) : ""}`}</span></button>`).join("")}</div>` : `<p class="dy-note">Фільми, серіали, вистави — усе, що дивишся. Додай нижче.</p>`}
+        ${wd1.length > 9 ? `<button type="button" class="dy-more-t lb-drop-t" data-ar="wall">${watchAll ? "‹ згорнути" : `ще ${wd1.length - 9} ›`}</button>` : ""}
+        ${wq.length ? `<div class="st-h st-h--sub">Подивитись</div><ul class="lb-books lb-books--q">${wq.map((w) => `<li data-lbwatch="${esc(w.id)}">${dio(w, 1)}<div><b>${esc(w.t)}</b><span>${WK[wk(w)].n}</span></div></li>`).join("")}</ul>` : ""}
         ${(() => { const dropAt = (x) => x.dd || (x.mt ? new Date(x.mt).toLocaleDateString("sv-SE") : "");
-          const dg = libGames(true).filter((g) => g.st === "drop" && g.t && g.t.length > 2), db = libBooks(true).filter((b) => b.st === "drop" && b.t);
-          if (!dg.length && !db.length) return "";
-          const L = dg.map((g) => ({ k: "g", id: g.id, t: g.t, d: dropAt(g), x: g })).concat(db.map((b) => ({ k: "b", id: b.id, t: b.t, d: dropAt(b), x: b }))).sort((a, b) => (b.d > a.d ? 1 : -1));
+          const dg = libGames(true).filter((g) => g.st === "drop" && g.t && g.t.length > 2), db = libBooks(true).filter((b) => b.st === "drop" && b.t), dw = libWatch(true).filter((w) => w.st === "drop");
+          if (!dg.length && !db.length && !dw.length) return "";
+          const L = dg.map((g) => ({ k: "g", id: g.id, t: g.t, d: dropAt(g), x: g })).concat(db.map((b) => ({ k: "b", id: b.id, t: b.t, d: dropAt(b), x: b }))).concat(dw.map((w) => ({ k: "w", id: w.id, t: w.t, d: dropAt(w), x: w }))).sort((a, b) => (b.d > a.d ? 1 : -1));
           if (!dropOpen) return `<button type="button" class="dy-more-t lb-drop-t" data-ar="dropt">закинуте · ${L.length} ›</button>`;
-          return `<button type="button" class="dy-more-t lb-drop-t" data-ar="dropt">закинуте · ${L.length} ‹ сховати</button><ul class="lb-books lb-drop">${L.map((e) => `<li ${e.k === "g" ? "data-lbgame" : "data-lbbook"}="${esc(e.id)}">${e.k === "g" ? statue(e.x) : cover(e.x)}<div><b>${esc(e.t)}</b><span>${e.k === "g" ? "гра" : "книжка"}${e.d ? ` · закинуто ${human(e.d)}` : ""}</span></div></li>`).join("")}</ul>`; })()}
-        <div class="lb-add"><input class="dy-in" id="lbT" placeholder="Нова гра чи книжка в чергу"><div class="ar-ab"><button type="button" data-ar="addg">+ гра</button><button type="button" data-ar="addb">+ книжка</button></div></div>
+          return `<button type="button" class="dy-more-t lb-drop-t" data-ar="dropt">закинуте · ${L.length} ‹ сховати</button><ul class="lb-books lb-drop">${L.map((e) => `<li ${{ g: "data-lbgame", b: "data-lbbook", w: "data-lbwatch" }[e.k]}="${esc(e.id)}">${e.k === "g" ? statue(e.x) : e.k === "w" ? dio(e.x) : cover(e.x)}<div><b>${esc(e.t)}</b><span>${e.k === "g" ? "гра" : e.k === "w" ? WK[wk(e.x)].n : "книжка"}${e.d ? ` · закинуто ${human(e.d)}` : ""}</span></div></li>`).join("")}</ul>`; })()}
+        <div class="lb-add"><input class="dy-in" id="lbT" placeholder="Назва: фільм, серіал, гра, книжка…" value="${esc(draft)}"><div class="ar-ab lb-add__k">${Object.keys(WK).map((k) => `<button type="button" data-ar="addw" data-k="${k}">+ ${WK[k].n}</button>`).join("")}<button type="button" data-ar="addg">+ гра</button><button type="button" data-ar="addb">+ книжка</button></div></div>
         <button type="button" class="btn btn--ghost" data-ar="close">Закрити</button>`;
     } else if (mode === "game") {
       const g = libGames(true).find((x) => x.id === sel) || {}, a = art("game:" + (g.art || (g.t || "").toLowerCase()));
@@ -407,6 +437,20 @@
         <div class="sheet__title dy-sht">${esc(g.t)}</div>${g.note ? `<p class="dy-note dy-note--t">${esc(g.note)}</p>` : ""}
         <textarea class="dy-in dy-in--note lb-cm" id="lbCm" rows="3" placeholder="Мій коментар: враження, що запамʼяталось, оцінка">${esc((LIB.games[sel] || {}).cm || "")}</textarea>
         ${g.st === "play" ? `<button type="button" class="btn btn--gold" data-ar="gdone">Пройдено!</button><button type="button" class="btn btn--line" data-ar="gdrop">Закинув</button>` : g.st === "drop" ? `<button type="button" class="btn btn--line" data-ar="gundo">Повернутись — знову в процесі</button>` : `<button type="button" class="btn btn--line" data-ar="gundo">Ще не пройдено</button>`}
+        <button type="button" class="btn btn--ghost" data-ar="lib">До бібліотеки</button>`;
+    } else if (mode === "watch") {
+      const w = libWatch(true).find((x) => x.id === sel) || {}, K = WK[wk(w)], a = art(wKey(w)), multi = w.n > 1, n1 = wSeen(w), dd = w.dd || "";
+      if (w.t) { want([wKey(w)]); setTimeout(genLib, 1500); }        // щойно додане — діорама малюється одразу, поки дивишся на картку
+      h += `<div class="lb-big">${a ? `<img src="${a}" alt="">` : ""}</div><div class="gs-kicker">${K.n} · ${w.st === "play" ? "дивлюсь" + (w.from ? " з " + human(w.from) : "") : w.st === "drop" ? "закинуто" + (dd ? " · " + human(dd) : "") : w.st === "done" ? "переглянуто" : "на черзі"}</div>
+        <div class="sheet__title dy-sht">${esc(w.t)}</div>${a ? "" : `<p class="dy-note">Діорама малюється — зʼявиться тут за пів хвилини.</p>`}
+        ${multi ? `<div class="gs-h">${K.parts || "Частин"}: ${n1} з ${w.n}</div><ul class="lb-parts">${Array.from({ length: w.n }, (_, j) => j + 1).map((i) => { const d = (w.p || {})[i];
+          return `<li class="${d ? "is-on" : ""}"><button type="button" data-wpart="${i}" aria-pressed="${!!d}"><i></i><b>${esc(wPart(w, i))}</b></button>${d ? `<input type="date" class="dy-in" data-wpd="${i}" value="${esc(d)}" max="${today()}" aria-label="Коли переглянув">` : ""}</li>`; }).join("")}</ul>`
+          : w.st === "done" ? `<label class="lb-when"><span>Коли</span><input type="date" class="dy-in" data-wd="1" value="${esc(w.d || "")}" max="${today()}"></label>` : ""}
+        ${K.parts && w.st !== "done" && w.st !== "drop" ? `<div class="lb-n"><span>${K.parts}</span><button type="button" data-wn="-1" aria-label="Менше"${(w.n || 1) <= Math.max(1, ...Object.keys(w.p || {}).map(Number)) ? " disabled" : ""}>−</button><b>${w.n || 1}</b><button type="button" data-wn="1" aria-label="Більше">+</button></div>` : ""}
+        <textarea class="dy-in dy-in--note lb-cm" id="lbCm" rows="3" placeholder="Мій коментар: враження, сцена, що запамʼяталась, оцінка">${esc((LIB.watch[sel] || {}).cm || "")}</textarea>
+        ${w.st === "queue" ? `<button type="button" class="btn btn--gold" data-ar="wplay">Починаю дивитись</button>` : ""}
+        ${w.st === "queue" || w.st === "play" ? `<button type="button" class="btn ${w.st === "play" ? "btn--gold" : "btn--line"}" data-ar="wdone">${multi ? "Переглянуто все" : "Переглянуто!"}</button><button type="button" class="btn btn--line" data-ar="wdrop">${w.st === "play" ? "Закинув" : "Передумав"}</button>`
+          : `<button type="button" class="btn btn--line" data-ar="wplay">${w.st === "drop" ? "Повернутись — знову дивлюсь" : "Ще не додивився"}</button>`}
         <button type="button" class="btn btn--ghost" data-ar="lib">До бібліотеки</button>`;
     } else if (mode === "book") {
       const b = libBooks(true).find((x) => x.id === sel) || {}, a = art("book:" + (b.art || String(b.t || "").toLowerCase().trim()));
@@ -421,11 +465,39 @@
     }
     el.innerHTML = h;
   }
+  /* підсумок року: скільки дочитано, пройдено, переглянуто; тап по числу — що саме */
+  let yr = 0, yk = null, watchAll = false, draft = "";
+  const YT = [["book", "Книжки"], ["game", "Ігри"], ["film", "Фільми"], ["series", "Серіали"], ["show", "Вистави"], ["other", "Інше"]];
+  function yearHTML() {
+    const now = +today().slice(0, 4), S = seen(), y = yr || now, min = Math.min(now, ...S.map((x) => +x.d.slice(0, 4) || now)), L = S.filter((x) => x.d.slice(0, 4) === String(y));
+    const Y = DY(), pg = Y && Y.periodPages ? Y.periodPages(`${y}-01-01`, `${y}-12-31`) : 0, ss = L.filter((x) => x.k === "season").length;
+    const sub = { book: pg ? `${fmtN(pg)} стор.` : "", series: ss ? `сезонів ${ss}` : "" };
+    const list = yk ? L.filter((x) => x.k === yk || (yk === "series" && x.k === "season")).sort(byD((x) => x.d)) : [];
+    return `<section class="lb-year"><div class="lb-year__h"><button type="button" data-lby="-1" aria-label="Попередній рік"${y <= min ? " disabled" : ""}>‹</button><b>${y}</b><button type="button" data-lby="1" aria-label="Наступний рік"${y >= now ? " disabled" : ""}>›</button></div>
+      <div class="lb-year__g">${YT.map(([k, n]) => { const c = L.filter((x) => x.k === k).length; return `<button type="button" data-lbyk="${k}" class="${yk === k ? "is-on" : ""}${c ? "" : " is-0"}" aria-expanded="${yk === k}"><b>${c}</b><span>${n}</span>${sub[k] ? `<em>${sub[k]}</em>` : ""}</button>`; }).join("")}</div>
+      ${yk ? (list.length ? `<ul class="lb-year__l">${list.map((x) => `<li><b>${esc(x.t)}</b><span>${x.d.length === 10 ? human(x.d) : esc(x.d)}</span></li>`).join("")}</ul>` : `<p class="dy-note">${y === now ? "Поки порожньо — рік ще пише." : "Того року нічого не записано."}</p>`) : ""}</section>`;
+  }
+  /* правка запису «Екран і сцена»; частини вирішують стан самі: усі є — переглянуто останнього дня, бракує — знову дивлюсь */
+  function wSet(f) {
+    const o = LIB.watch[sel]; if (!o) return; saveNote(); f(o);
+    if (o.n > 1) { const all = wSeen(o) >= o.n, ds = Object.values(o.p || {}).filter(Boolean).sort();
+      if (all) { o.st = "done"; o.d = ds[ds.length - 1]; } else { if (o.st === "done" || (ds.length && o.st === "queue")) o.st = "play"; o.d = null; }
+      if (ds.length && (!o.from || o.from > ds[0])) o.from = ds[0]; }
+    o.mt = Date.now(); saveL(); cnt = null;
+  }
+  document.addEventListener("change", (e) => { const t = e.target; if (!t || !t.matches || !t.matches("[data-wd],[data-wpd]") || mode !== "watch") return;
+    const v = t.value; if (!/^\d{4}-\d\d-\d\d$/.test(v) || v > today()) { render(); return; }
+    wSet((o) => { if (t.dataset.wpd) (o.p = o.p || {})[t.dataset.wpd] = v; else { o.d = v; if (o.from > v) o.from = v; } }); render(); });
   async function onSheet(e) {
     const ab = e.target.closest("[data-arday]");
     if (ab) { const o = ARM.ex[sel] = ARM.ex[sel] || {}; o.day = ab.dataset.arday; o.mt = Date.now(); saveA(); fx(null); render(); return; }
     const lb = e.target.closest("[data-lbbook]"); if (lb) { mode = "book"; sel = lb.dataset.lbbook; render(); return; }
     const lg = e.target.closest("[data-lbgame]"); if (lg) { mode = "game"; sel = lg.dataset.lbgame; render(); return; }
+    const lw = e.target.closest("[data-lbwatch]"); if (lw) { mode = "watch"; sel = lw.dataset.lbwatch; render(); el.scrollTop = 0; return; }
+    const ly = e.target.closest("[data-lby]"); if (ly) { yr = (yr || +today().slice(0, 4)) + +ly.dataset.lby; fx(null); render(); return; }
+    const lk = e.target.closest("[data-lbyk]"); if (lk) { yk = yk === lk.dataset.lbyk ? null : lk.dataset.lbyk; fx(null); render(); return; }
+    const wp = e.target.closest("[data-wpart]"); if (wp) { const i = wp.dataset.wpart; wSet((o) => { o.p = o.p || {}; if (o.p[i]) delete o.p[i]; else o.p[i] = today(); if (o.st === "drop") { o.st = "play"; o.dd = null; } }); fx(LIB.watch[sel].st === "done" ? "date" : "yes", "medium"); render(); refresh(); return; }
+    const wn = e.target.closest("[data-wn]"); if (wn) { wSet((o) => { o.n = Math.min(40, Math.max(1, ...Object.keys(o.p || {}).map(Number), (o.n || 1) + +wn.dataset.wn)); }); fx(null); render(); return; }
     const spd = e.target.closest("[data-spdel]");
     if (spd) { readSplit(); const d = spd.dataset.spdel; if (isHome(d)) ARM.split.off = (ARM.split.off || []).concat([d]); ARM.split.order = ARM.split.order.filter((x) => x !== d); catalog().filter((x) => x.day === d).forEach((x) => { const o = ARM.ex[x.id] = ARM.ex[x.id] || {}; o.day = ""; o.mt = Date.now(); });
       ARM.split.mt = Date.now(); saveA(); render(); return; }
@@ -449,6 +521,21 @@
       fx(a === "gdone" ? "date" : null, "medium"); if (a === "gdrop") { mode = "lib"; } render(); refresh(); return;
     }
     if (a === "bstart") { const bk = libBooks().find((x) => x.id === sel); const Y = DY(); if (bk && Y && Y.bookStart) { Y.bookStart(bk.t, null, bk.art || null); const o = LIB.books[sel] = LIB.books[sel] || {}; o.st = "drop"; o.moved = 1; o.mt = Date.now(); saveL(); fx("yes", "medium"); mode = "lib"; render(); } return; }
+    if (a === "wall") { watchAll = !watchAll; render(); return; }
+    if (a === "addw") {
+      const t = ($("lbT").value || "").trim(); if (!t) { $("lbT").focus(); return; }
+      const dup = libWatch(true).find((w) => wk(w) === b.dataset.k && norm(w.t) === norm(t)); $("lbT").value = "";        // уже є — відкриваємо наявне, не плодимо
+      if (dup) sel = dup.id; else { sel = "w" + Date.now().toString(36); LIB.watch[sel] = { t, k: b.dataset.k, st: "queue", mt: Date.now() }; saveL(); }
+      fx("yes"); mode = "watch"; render(); el.scrollTop = 0; return;                                                // одразу картка: дивлюсь, переглянуто чи хай чекає
+    }
+    if (a === "wdrop" && (LIB.watch[sel] || {}).st === "play" && window.ORDO_WHY && !(await window.ORDO_WHY({ what: "watch", t: LIB.watch[sel].t, title: "Закинути", ok: "Закинути" }))) return;
+    if (a === "wplay" || a === "wdone" || a === "wdrop") {
+      saveNote(); const o = LIB.watch[sel]; if (!o) return; const t0 = today();
+      if (a === "wplay") { o.st = "play"; o.from = o.from || t0; o.d = null; if (o.n > 1 && wSeen(o) >= o.n) delete o.p[o.n]; }
+      else if (a === "wdone") { o.st = "done"; o.from = o.from || t0; if (o.n > 1) { o.p = o.p || {}; for (let i = 1; i <= o.n; i++) o.p[i] = o.p[i] || t0; } o.d = t0; }
+      else o.st = "drop";
+      o.dd = a === "wdrop" ? t0 : null; o.mt = Date.now(); saveL(); fx(a === "wdone" ? "date" : null, "medium"); if (a === "wdrop") mode = "lib"; render(); refresh(); return;
+    }
     if (a === "dropt") { dropOpen = !dropOpen; render(); return; }
     if (a === "bdrop") { const o = LIB.books[sel] = LIB.books[sel] || {}; o.st = "drop"; o.dd = today(); o.mt = Date.now(); saveL(); mode = "lib"; render(); return; }
     if (a === "bback") { const o = LIB.books[sel] = LIB.books[sel] || {}; o.st = "queue"; o.dd = null; o.mt = Date.now(); saveL(); render(); return; }
@@ -456,7 +543,7 @@
       const t = ($("lbT").value || "").trim(); if (!t) { $("lbT").focus(); return; }
       const id = (a === "addg" ? "g" : "b") + Date.now().toString(36);
       if (a === "addg") LIB.games[id] = { t, st: "play", mt: Date.now() }; else LIB.books[id] = { t, st: "queue", mt: Date.now() };
-      saveL(); fx("yes"); render(); return;
+      $("lbT").value = ""; saveL(); fx("yes"); render(); return;
     }
   }
   function readSplit() {
@@ -491,6 +578,7 @@
       lifts: catalog().map((e) => { const s = stats(e); return { n: e.n, day: e.day, last: s.last ? [s.last.w, s.last.reps.join("/")] : null, best: s.best ? [s.best.w, s.best.reps.join("/")] : null }; }),
       counts: counts(),
       books: libBooks().map((b) => ({ t: b.t, st: b.st, end: b.end || null, art: b.art || null, cm: (LIB.books[b.id] || {}).cm || null })), games: libGames().map((g) => ({ t: g.t, st: g.st, d: g.d || null, art: g.art || null, cm: (LIB.games[g.id] || {}).cm || null })),
+      watch: libWatch().map((w) => ({ t: w.t, k: wk(w), st: w.st, from: w.from || null, d: w.d || null, parts: w.n > 1 ? `${wSeen(w)}/${w.n}` : undefined, last: w.n > 1 ? Object.values(w.p || {}).sort().pop() : undefined, cm: w.cm || null })),
       cardio: (() => { const Y = DY(); return Y && Y.cardioLog ? Y.cardioLog() : null; })() };   // art — ключ арту: писар бачить, чого бракує
   }
   /* таблиця для аркуша залу з Дня: план Кофі (вправи й ваги) */
@@ -507,5 +595,5 @@
   const setStrong = (on) => { ARM.strong = ARM.strong || {}; if (on) ARM.strong[today()] = Date.now(); else delete ARM.strong[today()]; ARM.mt = Date.now(); saveA(); };
   const strongOn = (k) => !!(ARM.strong && ARM.strong[k]);
   window.ORDO_ARM = { renderArmory, glance: () => { const P = plan(), c = monthCount(today().slice(0, 7)), G = AR().goal || {};
-    return { gym: c.gym, gymN: G.gym || 8, cardio: c.cardio, cardioN: G.cardio || 4, type: P ? P.type : "", home: !!(P && P.home), today: !!(P && P.today), when: P ? (P.today ? "сьогодні" : diff(today(), P.k) === 1 ? "завтра" : human(P.k)) : "" }; }, plan, planTable, setStrong, strongOn, achWhy, months, stats, catalog, counts, count, liftHit, gameDoneFor, libBooks, libGames, openLib: () => show("lib"), writer, reload };
+    return { gym: c.gym, gymN: G.gym || 8, cardio: c.cardio, cardioN: G.cardio || 4, type: P ? P.type : "", home: !!(P && P.home), today: !!(P && P.today), when: P ? (P.today ? "сьогодні" : diff(today(), P.k) === 1 ? "завтра" : human(P.k)) : "" }; }, plan, planTable, setStrong, strongOn, achWhy, months, stats, catalog, counts, count, liftHit, gameDoneFor, libBooks, libGames, libWatch, seen, openLib: () => show("lib"), writer, reload };
 })();

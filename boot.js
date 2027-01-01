@@ -248,7 +248,7 @@
     }
     if (L["ordo.lib"] || R["ordo.lib"]) {
       const a = P(L, "ordo.lib", {}), b = P(R, "ordo.lib", {});
-      out["ordo.lib"] = JSON.stringify(Object.assign({}, b, a, { games: byMt(a.games || {}, b.games || {}), books: byMt(a.books || {}, b.books || {}) }));
+      out["ordo.lib"] = JSON.stringify(Object.assign({}, b, a, { games: byMt(a.games || {}, b.games || {}), books: byMt(a.books || {}, b.books || {}), watch: byMt(a.watch || {}, b.watch || {}) }));
     }
     if (L["ordo.books"] || R["ordo.books"]) {          // книжки: опис — новіша правка; сторінка дня — новіший запис; поточна — новіший вибір
       const a = P(L, "ordo.books", {}), b = P(R, "ordo.books", {}), list = Object.assign({}, b.list, a.list), log = {};

@@ -437,6 +437,22 @@
       onTap = () => { $("hallBox").classList.remove("has-tap"); closeResolve = null; res("next"); };
     });
   }
+  /* 1.01.2027 (Андрій: «я здається не бачив ніч старту»): сцена «Ніч старту» — дві фрази без назви — зайшла впритул за розмовою про місію
+     й проклацалась разом із нею. Тепер сцена з назвою починається титром: зала темніє, назва, ~2 с. Дотик пропускає титр,
+     але не раніше ніж за 0,7 с — клацання з попередньої розмови його не зʼїдає. "closed" — залу закрито */
+  function chapter(title, kicker) {
+    if (!isOpen() || !title) return Promise.resolve("next");
+    if (typing) typing();
+    $("hallActs").innerHTML = ""; $("hallSay").textContent = ""; $("hallBox").classList.remove("has-tap"); onTap = null;
+    const el = document.createElement("div"); el.className = "hall__ch"; el.innerHTML = `<span>${esc(kicker || "Сцена")}</span><b>${esc(title)}</b>`; hall.appendChild(el);
+    void el.offsetWidth; el.classList.add("on");
+    return new Promise((res) => {
+      const t0 = performance.now(); let done = false;
+      const end = (r) => { if (done) return; done = true; clearTimeout(t); onTap = null; closeResolve = null; el.classList.remove("on"); setTimeout(() => el.remove(), 450); res(r); };
+      const t = setTimeout(() => end("next"), 2200), tap = () => { if (performance.now() - t0 < 700) onTap = tap; else end("next"); };
+      closeResolve = () => end("closed"); onTap = tap;
+    });
+  }
   /* запитати з варіантами */
   function ask1(text, options, cls) {
     return new Promise(async (res) => {
@@ -955,5 +971,5 @@
     Object.entries(D().KEEPERS || {}).forEach(([id, k]) => put(k, id)); put(D().CHRONICLER, "chronicler"); put(D().SENESCHAL, "seneschal");
   }
   window.ORDO_CREW.faces = faces;                                        // кличе app.js на старті, щойно вміст розшифровано
-  window.ORDO_HALL = { commander, stage, say, choose, runDialog, figure, panic, callKeeper, fall, morningSupreme, council, verdict, summon, letter, card, isOpen, close, fresh, gainAt };
+  window.ORDO_HALL = { commander, stage, chapter, say, choose, runDialog, figure, panic, callKeeper, fall, morningSupreme, council, verdict, summon, letter, card, isOpen, close, fresh, gainAt };
 })();

@@ -1228,7 +1228,7 @@
     { id: "s2gym1", g: "x", ic: "swords", tier: "bronze", n: "Перше тренування експедиції", h: "Зал або кардіо від 1 грудня", ok: (c) => c.s2gym >= 1, xp: 40 },
     { id: "s2gym12", g: "x", ic: "swords", tier: "gold", n: "Готовий до перевантажень", h: "12 тренувань від 1 грудня", ok: (c) => c.s2gym >= 12, xp: 300 },
     { id: "s2crew", g: "x", ic: "eye", tier: "silver", n: "Знайомство з екіпажем", h: "Почути шістьох різних членів екіпажу від 1 грудня", ok: (c) => c.s2crew >= 6, xp: 100 },
-    { id: "s2narr", g: "x", ic: "dream", tier: "legend", n: "Голос з темряви", h: "Почути Оповідача", ok: (c) => c.s2narr >= 1, xp: 120, rar: "legend" },
+    { id: "s2narr", g: "x", ic: "dream", tier: "legend", n: "Голос з темряви", h: "Побачити першу сцену з Оповідачем", ok: (c) => c.s2narr >= 1, xp: 120, rar: "legend" },
     { id: "s2sing", g: "x", ic: "dream", tier: "sing", n: "Сингулярність", h: "Пройти сингулярну місію чи подію", ok: (c) => c.qd("sing") >= 1 || c.singH >= 1, xp: 1000, rar: "sing" },
     { id: "s2launch", g: "x", ic: "bolt", tier: "myth", n: "Старт!", h: "Пройти передстартову підготовку й вилетіти з Землі", ok: (c) => c.s2launch >= 1, xp: 800, rar: "myth" },
     /* 11.12.2026 — нові медалі експедиції */
@@ -2363,6 +2363,7 @@
       : m.art && window.ORDO_GOLD && window.ORDO_GOLD.artFor ? await window.ORDO_GOLD.artFor("moment", m.mid || m.id) : null;      // легендарне й міфічне — картина на весь фон
     const gl = rarOk(m.rar) === "common" ? null : rarOk(m.rar);
     h.stage(m.who || "supreme", Object.assign({}, gl ? { glow: gl } : {}, art ? { scene: art } : {}));
+    if (m.title && h.chapter) await h.chapter(String(m.title).replace(/\*/g, ""), replay ? "Сцена · ще раз" : "Сцена");      // 1.01.2027: титр — щоб сцена не зливалась із попередньою розмовою
     const pk = replay || isTestMo(m.id) ? null : picker("m:" + m.id, m.n);
     /* 4.12.2026: перечитування з архіву — лише читання: вибори не міняють стосунків і прапорців удруге */
     const strip = (ns) => (ns || []).map((x) => Object.assign({}, x, x.c ? { c: x.c.map((c) => { const o = Object.assign({}, c); delete o.ap; delete o.set; delete o.unset; delete o.if; if (o.n) o.n = strip(o.n); return o; }) } : {}));
@@ -2376,6 +2377,7 @@
     if (!replay && m.gift && window.ORDO_GOLD) window.ORDO_GOLD.gift(m.gift, m.id);
     if (h.isOpen() && !replay) h.close();
     refreshViews();
+    if (!replay && /^s2-st-/.test(m.id)) writerSync(true);                      // сцена сюжету — зведення одразу: конектор і Каллі знають, що її вже показано
     /* 30.11.2026: сцена старту → Командор і цілі року (ENTRY_EARLY) — одразу після неї */
     if (!replay && m.then === "entry") { LS.set("ordo.k.entryGo", Date.now()); try { localStorage.removeItem("ordo.k.entryAsk"); } catch (e) {} setTimeout(() => document.dispatchEvent(new Event("visibilitychange")), 1200); }
     return res;
@@ -2398,7 +2400,16 @@
     return Object.entries(out).map(([id, ps]) => ({ id, t: (S.arcT[id] || {}).t || "Історія без назви", done: !!(S.arcT[id] || {}).done, parts: ps.sort((a, b) => a.at - b.at) }))
       .sort((a, b) => b.parts[b.parts.length - 1].at - a.parts[a.parts.length - 1].at);
   }
-  const replayArchive = (key) => { const e = (S.arch || {})[key]; if (!e) return null; return e.n ? playMoment({ id: key, mid: e.mid, who: e.as || e.who, rar: e.rar, n: e.n, art: e.art }, true) : null; };
+  const replayArchive = (key) => { const e = (S.arch || {})[key]; if (!e) return null; return e.n ? playMoment({ id: key, mid: e.mid, who: e.as || e.who, rar: e.rar, n: e.n, art: e.art, title: sceneName(e) }, true) : null; };
+  /* назва сцени з архіву: без власної назви в title лежить початок тексту — це не титр */
+  const sceneName = (e) => (e.title && !String((e.n && e.n[0] && e.n[0].s) || "").replace(/\*/g, "").startsWith(e.title) ? e.title : "");
+  /* 1.01.2027: медаль за сцену — з кнопкою «Переглянути сцену» в її картці: інакше перечитати Оповідача було ніде */
+  const ACH_SCENE = { s2narr: () => archiveFor("narrator").slice(-1)[0], s2launch: () => Object.assign({ key: "m:s2-st-1231-launch" }, (S.arch || {})["m:s2-st-1231-launch"]) };
+  const achScene = (id) => { const e = ACH[id] && ACH_SCENE[id] ? ACH_SCENE[id]() : null; return e && e.n ? e : null; };
+  const achSceneBtn = (id, cls) => { const e = achScene(id); return e ? `<button class="btn ${cls}" type="button" data-ach-play="${esc(e.key)}">Переглянути сцену</button>` : ""; };
+  document.addEventListener("click", async (ev) => { const b = ev.target.closest && ev.target.closest("[data-ach-play]"), h = H(); if (!b || !h || h.isOpen()) return;
+    if (b.closest("#dSheet")) closeSheet();
+    await replayArchive(b.dataset.achPlay); if (h.isOpen()) h.close(); });
   /* показане до появи архіву — теж в архів (з поточної видачі писаря) */
   function backfillArchive() {
     if (!DROP) return; let ch = false; S.arch = S.arch || {};
@@ -3003,7 +3014,7 @@
         ${(() => { const w = window.ORDO_ARM && window.ORDO_ARM.achWhy ? window.ORDO_ARM.achWhy(a.id) : ""; return w ? `<p class="ach-src">${esc(w)}</p>` : ""; })()}
         ${got ? `<p class="ach-when">здобуто ${human(got)}</p>` : pr && pr[1] > 1 ? `<div class="gl-bar ach-bar"><i style="width:${Math.round((pr[0] / pr[1]) * 100)}%"></i></div><p class="ach-when">${fmtN(pr[0])} з ${fmtN(pr[1])}</p>` : `<p class="ach-when">${a.shut && !a.lock ? "десь на маршруті" : "ще попереду"}</p>`}
         <p class="ach-rew">${a.shut ? "Нагорода — теж поки таємниця" : a.xp || gold ? `${got ? "Дала" : "Дасть"}${gold ? ` <b>+${fmtN(gold)}</b> ${CRED(gold)}` : ""}${a.xp ? `${gold ? " ·" : ""} <b>+${fmtN(a.xp)}</b> досвіду` : ""}` : "Почесна — без досвіду, на згадку"}</p>
-        <button class="btn btn--ghost" type="button" data-ds="close">Закрити</button>`;
+        ${got ? achSceneBtn(a.id, "btn--gold") : ""}<button class="btn btn--ghost" type="button" data-ds="close">Закрити</button>`;
     } else if (sh.mode === "fix") {
       const t = S.tasks[sh.id], r = rec(sh.k, sh.id);
       h += `<div class="gs-kicker">Виконано з поправкою</div><div class="sheet__title dy-sht">${esc(t.t)}</div>

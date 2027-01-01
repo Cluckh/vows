@@ -1119,6 +1119,11 @@ body.in-hall{overflow:hidden}
 .hall__acts--tools button:last-child{grid-column:1 / -1;background:linear-gradient(180deg,var(--gold-2),var(--gold));color:#060c1a;border-color:var(--gold-2)}
 .hall__x{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;width:38px;height:38px;display:grid;place-items:center;color:var(--ash-2);z-index:2}
 .hall__x svg{width:18px;height:18px}
+/* титр сцени (1.01.2027) */
+.hall__ch{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:0 28px;text-align:center;background:#04060c;opacity:0;transition:opacity .4s ease}
+.hall__ch.on{opacity:1}
+.hall__ch span{font-family:var(--f-display);font-weight:600;font-size:13px;letter-spacing:.24em;text-transform:uppercase;color:var(--gold)}
+.hall__ch b{font-family:var(--f-display);font-weight:700;font-size:clamp(26px,7.5vw,40px);line-height:1.2;letter-spacing:.04em;color:var(--bone);text-wrap:balance}
 /* варта */
 .hall__acts--watch{align-items:center}
 .hw{position:relative;width:120px;height:120px}

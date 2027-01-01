@@ -3,8 +3,8 @@
    одразу є в текстовому варіанті й навпаки. Свого сюжету чи своїх даних прогулянка не має.
    Вантажиться лише на вхід: import("./walk.js").open(). Карта коду — DEV.md «Прогулянка в 3D». */
 import * as T from "./three.min.js";
-import { inflate, clips, makeFigure } from "./walk-crew.js?v=2";
-import { makeRoomKit } from "./walk-rooms.js?v=3";
+import { inflate, clips, makeFigure } from "./walk-crew.js?v=3";
+import { makeRoomKit } from "./walk-rooms.js?v=4";
 import { makeSpace } from "./walk-space.js";
 const OUT = () => import("./walk-out.js?v=2");                                // вихід назовні й події за бортом: вантажиться, коли палуба вже ожила
 const $ = (id) => document.getElementById(id), API = () => window.ORDO_API || {}, DY = () => window.ORDO_DAY || {}, HL = () => window.ORDO_HALL || {}, CR = () => window.ORDO_CREW || {}, DD = () => (typeof API().D === "function" ? API().D() : API().D) || {};
@@ -77,7 +77,7 @@ async function build(el) {
   const fig = async (w) => { const bin = w === "pilot" ? sealed(`${BASE}pilot.enc${VER}`) : get(`${BASE}${w}.bin${VER}`).then(inflate); const [b] = await Promise.all([bin, mv]); let body = b, tex;
     if (w === "pilot") { const n = new DataView(b.buffer, b.byteOffset).getUint32(0, true); body = await inflate(b.slice(4, 4 + n)); tex = await picture("", new Blob([b.slice(4 + n)], { type: "image/webp" })); } else tex = await picture(`${BASE}${w}.webp${VER}`);
     if (!g.alive) return null; tex = lean(tex, mob); tex.colorSpace = T.SRGBColorSpace; tex.wrapS = T.RepeatWrapping; tex.anisotropy = 4;
-    if (!g.moves) { const { unpack } = await import("./walk-crew.js?v=2"); const o = unpack(body).H.order || unpack(body).H.bones.map((x) => (Array.isArray(x) ? x[0] : x.n || x)); g.moves = clips(raw.moves, o); }
+    if (!g.moves) { const { unpack } = await import("./walk-crew.js?v=3"); const o = unpack(body).H.order || unpack(body).H.bones.map((x) => (Array.isArray(x) ? x[0] : x.n || x)); g.moves = clips(raw.moves, o); }
     let nm, bt; if (w === "pilot") { bt = lean(await picture(`${BASE}pilot-b.webp${VER}`), mob); bt.colorSpace = T.SRGBColorSpace; bt.anisotropy = 4; } if (N2.has(w)) { nm = await picture(`${BASE}${w}-n.webp${VER}`); nm.anisotropy = 2; if (!g.alive) return null; } return makeFigure(body, tex, g.moves, g.UF, nm, bt); };
   g.fig = fig;
   const first = Promise.all([room("corr").then(tick), room("bridge").then(tick), room("cabins").then(tick), fig("pilot").then((F) => { g.me = hero(g, F); tick(); })]);

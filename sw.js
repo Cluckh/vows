@@ -3,12 +3,12 @@
    тож нова версія приходить одразу після деплою; кеш — запасний для офлайну.
    Версію бампати при кожній зміні (+1 до номера нижче): так телефон дізнається
    про оновлення й тихо перезавантажить додаток. */
-const CACHE = "ordo-v448";
+const CACHE = "ordo-v449";
 const SLOW = 4000;
 let deaf = 0;                    // коли мережа востаннє промовчала: далі пів хвилини чекаємо недовго, інакше паузи складаються
 const ASSETS = [
   "./", "./index.html", "./styles.css", "./desk.css", "./rules.js", "./app.js", "./hall.js", "./day.js", "./treasury.js", "./gold.js", "./arm.js", "./boot.js", "./story.js", "./panel.js", "./trainer.js", "./sb.js", "./cloud.js", "./vault.json",
-  "./gate.js", "./gate.css", "./ship.html", "./ship.js", "./ship-world.js", "./ship-event.js", "./ship-sound.js", "./three.min.js", "./walk.js", "./walk-crew.js", "./walk-rooms.js", "./walk-space.js", "./walk-out.js",
+  "./gate.js", "./gate.css", "./ship.html", "./ship.js", "./ship-world.js", "./ship-event.js", "./ship-sound.js", "./three.min.js", "./walk.js", "./walk-crew.js", "./walk-rooms.js", "./walk-space.js", "./walk-out.js", "./walk-toys.js",
   "./manifest.webmanifest", "./art/s/bg-day.webp", "./art/s/bg-night.webp", "./art/s/bg-p1.webp", "./art/s/bg-p2.webp", "./art/s/bg-p3.webp", "./art/s/bg-p4.webp",
   "./art/s/commander.webp", "./art/s/commander-full.webp", "./art/s/doctor.webp", "./art/s/navigator.webp", "./art/s/engineer.webp", "./art/s/alien.webp",
   "./art/s/quartermaster.webp", "./art/s/ai.webp", "./art/s/narrator.webp", "./art/s/letter.webp", "./art/s/hall-day.webp", "./art/s/hall-night.webp",

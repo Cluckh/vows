@@ -3198,7 +3198,7 @@ body.in-walk .tabs{visibility:hidden}
 .wk-m--seat::after{width:6px;height:6px;opacity:.6}
 .wk-m--dot b{color:#dff5fb}
 @keyframes wkBob{50%{transform:translateY(-4px)}}
-.wk-act{position:absolute;left:0;right:0;bottom:max(22px,calc(env(safe-area-inset-bottom) + 10px));display:flex;justify-content:center;pointer-events:none}
+.wk-act{gap:10px;position:absolute;left:0;right:0;bottom:max(22px,calc(env(safe-area-inset-bottom) + 10px));display:flex;justify-content:center;pointer-events:none}
 .wk-act button{pointer-events:auto;min-height:50px;max-width:calc(100vw - 40px);padding:0 24px;border-radius:14px;border:1px solid rgba(110,215,235,.55);background:linear-gradient(180deg,rgba(18,42,58,.94),rgba(8,20,32,.94));color:#eafaff;font:700 16px/1.2 var(--f-display);letter-spacing:.03em;box-shadow:0 8px 30px rgba(0,0,0,.5)}
 .wk-act button:active{background:#1c4a60}
 .wk-card{position:absolute;left:50%;bottom:max(92px,calc(env(safe-area-inset-bottom) + 84px));transform:translateX(-50%);width:min(440px,calc(100vw - 32px));padding:16px 18px;border-radius:14px;border:1px solid rgba(110,215,235,.35);background:rgba(6,14,24,.94);box-shadow:0 14px 44px rgba(0,0,0,.6);cursor:pointer}
@@ -3217,6 +3217,7 @@ body.in-walk .tabs{visibility:hidden}
 .wk-list__c i{font:700 12px/1 var(--f-display);font-style:normal;padding:6px 9px;border-radius:9px;color:#0a0f16;background:var(--rk,#cfe3ee);white-space:nowrap}
 .wk-rooms{display:flex;flex-wrap:wrap;gap:6px;padding:10px 6px 4px;border-top:1px solid rgba(110,190,220,.18);margin-top:6px}
 .wk-rooms button{padding:0 13px;min-height:38px;border-radius:10px;border:1px solid rgba(110,190,220,.28);font:600 13.5px/1 var(--f-display);color:#cfe3ee}
+.wk-rooms .wk-jr{border-color:rgba(232,205,160,.55);color:#f0dcb8}
 .wk-back{position:fixed;left:50%;bottom:max(86px,calc(env(safe-area-inset-bottom) + 78px));transform:translateX(-50%);z-index:49;display:none;min-height:46px;padding:0 22px;border-radius:14px;border:1px solid rgba(110,215,235,.6);background:rgba(8,22,34,.96);color:#eafaff;font:700 15px/1 var(--f-display);box-shadow:0 10px 34px rgba(0,0,0,.6)}
 body.walk-peek .wk-back{display:block}
 /* зала розмов над палубою: тло прозоре, замість портрета — сам співрозмовник; хто далеко — говорить портретом */

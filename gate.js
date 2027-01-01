@@ -29,7 +29,8 @@
   async function open(line) { if (!st || st === 3) return; if (st === 1) await closing; if (st !== 2) return; const me = ++job; if (line) text(null, line); aim = val = 1; tick(); st = 3; clearInterval(timer); const n = $(".gt__n"); clearTimeout(n._t); n.classList.remove("on"); $(".gt__x").hidden = true; el.classList.remove("still"); el.classList.add("ready"); await wait(300); if (me !== job) return; hiss(true); el.classList.add("wide"); el.classList.remove("shut"); await wait(calm() ? 260 : 1020); if (me !== job) return; el.hidden = true; el.classList.remove("ready", "wide"); st = 0; aim = 0; }
   window.ORDO_GATE = { shut, set, open, text: (b, s) => el && text(b, s), get busy() { return st > 0; }, warm: load };
   /* повернення зі сторінки корабля: стулки, зачинені перед відходом, відчиняються вже тут */
-  addEventListener("pageshow", (e) => { if (e.persisted && st) { st = 2; open(); } });
+  addEventListener("pageshow", (e) => { if (e.persisted) try { sessionStorage.removeItem("ordo.gate"); } catch (x) {}          // інакше двері «З поверненням» грали б ще раз на наступному перезапуску
+    if (e.persisted && st) { st = 2; open(); } });
   addEventListener("load", () => setTimeout(load, 2500));          // картинка дверей заздалегідь, щоб перше натискання їх уже мало
   const KEY = "ordo.gate"; let from = null; try { from = sessionStorage.getItem(KEY); sessionStorage.removeItem(KEY); } catch (e) {}
   if (from === "app" && !document.documentElement.dataset.gate) { shut({ title: "Стала", line: "З поверненням" }, true); const go = () => setTimeout(() => open(), 350); if (document.readyState === "complete") go(); else addEventListener("load", go); setTimeout(() => { if (st === 2) open(); }, 5000); }

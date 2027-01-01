@@ -2687,7 +2687,7 @@ window.ORDO_START = function () {
     const sw = navigator.serviceWorker;
     let hadCtl = !!sw.controller, reloadPending = false, reloading = false;
     /* 24.12.2026: недописаний текст (доповідь, коментар, присяга) чи відкрита сцена — оновлення чекає до наступного згортання */
-    const busyNow = () => (window.ORDO_HALL && window.ORDO_HALL.isOpen && window.ORDO_HALL.isOpen()) || [...document.querySelectorAll(".open textarea, .open input:not([type=range]):not([type=checkbox])")].some((x) => x.value.trim() && x.value !== x.defaultValue);
+    const busyNow = () => (window.ORDO_GATE && window.ORDO_GATE.busy) || document.body.classList.contains("in-walk") || (window.ORDO_HALL && window.ORDO_HALL.isOpen && window.ORDO_HALL.isOpen()) || [...document.querySelectorAll(".open textarea, .open input:not([type=range]):not([type=checkbox])")].some((x) => x.value.trim() && x.value !== x.defaultValue);
     const reloadNow = () => { if (reloading || busyNow()) { reloadPending = true; return; } reloading = true; location.reload(); };
     sw.addEventListener("controllerchange", () => {
       if (!hadCtl) { hadCtl = true; return; }   // перша установка — сторінка вже свіжа

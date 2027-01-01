@@ -319,20 +319,27 @@
   }
   /* підтягнуті дані показуємо перезапуском — але не посеред дії */
   let reloadPending = false, visAt = Date.now();
+  /* 1.01.2027 (Андрій: «тисну корабель чи палуба — все мигає і не відкривається»): свіже з бази приїздило саме тоді, коли зачинялись двері шлюзу, і
+     перезапуск скасовував перехід. Поки двері в русі, на палубі чи на сторінці, відкритій з неї, — чекаємо; довго був деінде (10 хв) — уже ні */
+  let hidAt = 0, awayMs = 0;
+  const in3d = () => { const G = window.ORDO_GATE, c = document.body.classList; if (G && G.busy) return true;
+    if (awayMs > 10 * 60e3 && Date.now() - visAt < 15e3) return false;
+    return c.contains("in-walk") || (c.contains("walk-peek") && Date.now() - inputAt < 60e3); };
   const calm = () => { const i = document.getElementById("intro"), a = document.activeElement;
-    return !(i && !i.hasAttribute("hidden")) && !document.querySelector(".rite.open, .sheet.open, .confirm.open, .kc, .hall.open") && !(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)); };
+    return !in3d() && !(i && !i.hasAttribute("hidden")) && !document.querySelector(".rite.open, .sheet.open, .confirm.open, .kc, .hall.open") && !(a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)); };
   /* щойно відкрив (≤15 с) і нічого не відкрито — перезапуск одразу, щоб не жити зі старим станом; інакше — коли згорнеш */
-  let inputAt = Date.now(), idleT = 0;
+  let inputAt = 0, idleT = 0;
+  const still = () => Date.now() - inputAt > 1500;          // палець чи миша щойно щось натиснули — не перезапускаємось під рукою, чекаємо 5 с тиші
   ["pointerdown", "keydown", "touchstart", "wheel", "scroll"].forEach((ev) => window.addEventListener(ev, () => { inputAt = Date.now(); }, { passive: true, capture: true }));
   /* чекає спокійної миті: нічого не відкрито, і 5 с жодного дотику чи прокрутки — тоді свіже з іншого пристрою зʼявляється саме, без згортання */
   function reloadWhenCalm() {
     /* 20.11.2026: і перед миттєвим перезапуском — модулі ще можуть встигнути записати старий стан (так стерлось виведення кредитів) — тож зливаємо */
     reloadPending = true; guardWrites();
-    if (document.hidden || (calm() && (Date.now() - visAt < 15e3 || !document.hasFocus()))) { location.reload(); return; }
+    if ((document.hidden && !in3d()) || (calm() && still() && (Date.now() - visAt < 15e3 || !document.hasFocus()))) { location.reload(); return; }
     clearInterval(idleT); idleT = setInterval(() => { if (reloadPending && calm() && Date.now() - inputAt > 5000) location.reload(); }, 1000);
   }
   /* вікно на компі лежало під іншими (браузер вважає його видимим) — повернувся в нього: спершу свіже */
-  window.addEventListener("focus", () => { visAt = Date.now(); if (reloadPending && calm()) location.reload(); });
+  window.addEventListener("focus", () => { visAt = Date.now(); setTimeout(() => { if (reloadPending && calm() && still()) location.reload(); }, 350); });      // клік, що повернув вікно, міг влучити в кнопку
   /* до перезапуску модулі тримають у памʼяті старий стан: кожен їхній запис зливаємо з щойно підтягнутим, а не затираємо його */
   let guarded = false;
   function guardWrites() {
@@ -739,8 +746,8 @@
     window.addEventListener("ordo-cloud", (e) => { const ks = (e.detail && e.detail.keys) || []; if (ks.length && window.__ordoStarted) reloadWhenCalm(); if ($("vaultModal") && $("vaultModal").classList.contains("open")) renderVault(); });
     visAt = Date.now();
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) visAt = Date.now();
-      if (document.hidden) { if (reloadPending) location.reload(); else syncNow("now"); }
+      if (document.hidden) hidAt = Date.now(); else { visAt = Date.now(); awayMs = hidAt ? visAt - hidAt : 0; if (reloadPending) reloadWhenCalm(); }
+      if (document.hidden) { if (reloadPending && !in3d()) location.reload(); else syncNow("now"); }
       else checkInbox();
     });
   }

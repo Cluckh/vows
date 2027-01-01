@@ -3,8 +3,8 @@
    одразу є в текстовому варіанті й навпаки. Свого сюжету чи своїх даних прогулянка не має.
    Вантажиться лише на вхід: import("./walk.js").open(). Карта коду — DEV.md «Прогулянка в 3D». */
 import * as T from "./three.min.js";
-import { inflate, clips, makeFigure } from "./walk-crew.js?v=4";
-import { makeRoomKit } from "./walk-rooms.js?v=5";
+import { inflate, clips, makeFigure } from "./walk-crew.js?v=5";
+import { makeRoomKit } from "./walk-rooms.js?v=6";
 import { makeSpace } from "./walk-space.js";
 import { FINDS, say, makeToys } from "./walk-toys.js?v=1";
 const OUT = () => import("./walk-out.js?v=4");                                // вихід назовні й події за бортом: вантажиться, коли палуба вже ожила
@@ -49,7 +49,7 @@ async function get(url) { for (let i = 0; ; i++) { try { const r = await fetch(u
 /* шлюз: спільний перехід (gate.js); нема його — відкриваємо без нього */
 const GATE = () => window.ORDO_GATE || { shut: () => Promise.resolve(), set() {}, open: () => Promise.resolve(), text() {} };
 /* скільки перших файлів уже доїхало — за байтами, тож смужка в замку чесна */
-const FIRST = 3.2e6; let got = null;
+const FIRST = 3.1e6; let got = null;
 const VER = "?v=4", RVER = "?v=5", BASE = "./walk/", N2 = new Set(["pilot", "kofi", "sol", "hiro", "marta", "mateus", "viss"]);
 async function picture(src, blob) { const im = new Image(); im.decoding = "async"; const u = blob ? URL.createObjectURL(blob) : src; im.src = u; await im.decode(); if (blob) URL.revokeObjectURL(u); const t = new T.Texture(im); t.flipY = false; t.needsUpdate = true; return t; }
 
@@ -75,10 +75,10 @@ async function build(el) {
   g.late = []; const goods = {}, goodsOf = (k) => goods[k] || (goods[k] = Promise.all([get(`${BASE}p-${k}.bin${VER}`).then(inflate), picture(`${BASE}p-${k}.webp${VER}`), picture(`${BASE}p-${k}-n.webp${VER}`)]).then(([a, t, n]) => g.kit.thing(a, t, n)));
   const furnish = (R) => (R.H.props || []).forEach((d) => goodsOf(d.k).then((q) => { if (g.alive) g.kit.put(q, R, d); }).catch((e) => console.warn("річ", d.k, e)));
   const mv = get(`${BASE}moves.bin${VER}`).then(inflate).then((b) => { raw.moves = b; tick(); });
-  const fig = async (w) => { const bin = w === "pilot" ? sealed(`${BASE}pilot.enc${VER}`) : get(`${BASE}${w}.bin${VER}`).then(inflate); const [b] = await Promise.all([bin, mv]); let body = b, tex, nm;
+  const fig = async (w) => { const bin = w === "pilot" ? sealed(`${BASE}pilot.enc?v=5`) : get(`${BASE}${w}.bin${VER}`).then(inflate); const [b] = await Promise.all([bin, mv]); let body = b, tex, nm;
     if (w === "pilot") { const v = new DataView(b.buffer, b.byteOffset), n = v.getUint32(0, true), m = v.getUint32(4, true), q = (x) => picture("", new Blob([x], { type: "image/webp" })); body = await inflate(b.slice(8, 8 + n)); tex = await q(b.slice(8 + n, 8 + n + m)); nm = await q(b.slice(8 + n + m)); } else tex = await picture(`${BASE}${w}.webp${VER}`);
     if (!g.alive) return null; tex = lean(tex, mob); tex.colorSpace = T.SRGBColorSpace; tex.wrapS = T.RepeatWrapping; tex.anisotropy = 4;
-    if (!g.moves) { const { unpack } = await import("./walk-crew.js?v=4"); const o = unpack(body).H.order || unpack(body).H.bones.map((x) => (Array.isArray(x) ? x[0] : x.n || x)); g.moves = clips(raw.moves, o); }
+    if (!g.moves) { const { unpack } = await import("./walk-crew.js?v=5"); const o = unpack(body).H.order || unpack(body).H.bones.map((x) => (Array.isArray(x) ? x[0] : x.n || x)); g.moves = clips(raw.moves, o); }
     if (!nm && N2.has(w)) nm = await picture(`${BASE}${w}-n.webp${VER}`); if (nm) nm.anisotropy = 2; if (!g.alive) return null; return makeFigure(body, tex, g.moves, g.UF, nm); };
   g.fig = fig;
   const first = Promise.all([room("corr").then(tick), room("bridge").then(tick), room("cabins").then(tick), fig("pilot").then((F) => { g.me = hero(g, F); tick(); })]);

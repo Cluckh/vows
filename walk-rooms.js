@@ -1,6 +1,6 @@
 /* Відсіки «Сталої»: сітки з порахованим світлом, екрани, двері. Файли — walk/r-*.bin і r-*.webp. */
 import * as T from "./three.min.js";
-import { inflate, unpack } from "./walk-crew.js?v=3";
+import { inflate, unpack } from "./walk-crew.js?v=4";
 /* дрібний рельєф металу: подряпини, плями, порошинки */
 function grime() { const c = document.createElement("canvas"); c.width = c.height = 512; const g = c.getContext("2d"), d = g.createImageData(512, 512); let s = 9; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; const G = [8, 32, 128].map((n) => ({ n, v: Float32Array.from({ length: n * n }, r) })); const at = (o, x, y) => { const f = o.n / 512, X = x * f, Y = y * f, i = Math.floor(X), j = Math.floor(Y), a = X - i, b = Y - j, q = (u, v) => o.v[(v % o.n) * o.n + (u % o.n)], sm = (t) => t * t * (3 - 2 * t), A = sm(a), B = sm(b); return (q(i, j) * (1 - A) + q(i + 1, j) * A) * (1 - B) + (q(i, j + 1) * (1 - A) + q(i + 1, j + 1) * A) * B; };
   for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) { const k = (y * 512 + x) * 4, v = at(G[0], x, y) * .5 + at(G[1], x, y) * .3 + at(G[2], x, y) * .2; d.data[k] = v * 255; d.data[k + 1] = 128 + (r() - .5) * 46; d.data[k + 2] = 0; d.data[k + 3] = 255; } g.putImageData(d, 0, 0);

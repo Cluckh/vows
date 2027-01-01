@@ -21,7 +21,7 @@
       return o;
     },
     armory() {
-      const a = AR().glance(); return [{ v: a.when || "—", l: a.type ? `зал, день ${a.type}` : "зал", go: "#armoryBody .ar-next", w: 1, t: a.today ? "hot" : "" },
+      const a = AR().glance(); return [{ v: a.when || "—", l: a.type ? `${a.home ? "вдома" : "зал"}, день ${a.type}` : "зал", go: "#armoryBody .ar-next", w: 1, t: a.today ? "hot" : "" },
         { v: `${a.gym}/${a.gymN}`, l: "зали місяця", p: a.gym / a.gymN, go: "fold:armory:ar-month" }, { v: `${a.cardio}/${a.cardioN}`, l: "кардіо", p: a.cardio / a.cardioN, go: "fold:armory:ar-month" }];
     },
     stats() {

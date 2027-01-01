@@ -63,7 +63,11 @@
   const snapW = (e, w) => { const st = stepAt(e, w); return Math.round(w / st) * st; };
   const upW = (e, w) => { const st = stepAt(e, w); return Math.floor(w / st + 1e-9) * st + st; };
   /* спліт: дні (A, B, C…) і назви — стартові з логу, далі — твої (ordo.arm.split) */
-  const days = () => (ARM.split && ARM.split.order && ARM.split.order.length ? ARM.split.order : Object.keys(AR().split || { A: "", B: "" }));
+  /* 1.01.2027: день удома (ARMORY.home, зараз C) — у списку днів є завжди, навіть якщо спліт уже збережено без нього; прибрав його сам — ARM.split.off */
+  const homeDay = () => { const H = AR().home; return H && H.day && !((ARM.split && ARM.split.off) || []).includes(H.day) ? H.day : null; };
+  const isHome = (d) => !!d && d === homeDay();
+  const days = () => { const L = ARM.split && ARM.split.order && ARM.split.order.length ? ARM.split.order : Object.keys(AR().split || { A: "", B: "" }), h = homeDay(); return h && !L.includes(h) ? L.concat([h]) : L; };
+  const rota = () => { const L = days().filter((d) => !isHome(d)); return L.length ? L : days(); };      // черга спліту: день удома її не зсуває
   const dayLabel = (d) => { const L = (ARM.split && ARM.split.labels) || {}; return L[d] != null ? L[d] : (AR().split || {})[d] || ""; };
   const restDay = (d) => catalog().some((e) => e.day === d && e.g === "shoulders");          // плечі в цьому дні — 5 днів паузи
   const topDay = (cnt) => { const L = Object.entries(cnt).sort((a, b) => b[1] - a[1]); return L.length && L[0][1] > 0 && (!L[1] || L[0][1] > L[1][1]) ? L[0][0] : null; };
@@ -91,7 +95,7 @@
     return { last, best, prs, H };
   }
   const unit = (e) => (e.body ? "" : e.inv ? " кг компенс." : e.per ? " кг/стор" : " кг");
-  const setsTxt = (x, e) => !x ? "—" : `${e.body || (!x.w && !e.inv) ? "" : fmtN(x.w) + unit(e) + " · "}${x.reps.every((r) => r === x.reps[0]) ? `${x.reps.length}×${x.reps[0]}` : x.reps.join("+")}`;
+  const setsTxt = (x, e) => !x ? "—" : `${e.body || (!x.w && !e.inv) ? "" : fmtN(x.w) + unit(e) + " · "}${x.reps.every((r) => r === x.reps[0]) ? `${x.reps.length}×${x.reps[0]}` : x.reps.join("+")}${e.u || ""}`;
   const typeOf = (exs, cat) => { const cnt = {}; (exs || []).forEach((x) => { const e = findEx(x.n, cat); if (e && e.day && e.day !== "*") cnt[e.day] = (cnt[e.day] || 0) + 1; }); return topDay(cnt); };
 
   /* план наступного залу */
@@ -100,11 +104,13 @@
     const td = Y.trainDays(add(t0, -70), t0), gym = td.gym, ss = Y.sessions ? Y.sessions() : [], cat = catalog();      // каталог — один на план: збирати його на кожну вправу кожного залу до літа 2027 зависало б
     const typed = ss.filter((s) => s.ex && s.ex.length && !s.custom).map((s) => ({ k: s.k, type: typeOf(s.ex, cat) })).filter((x) => x.type);     // довільний день не зсуває черги спліту
     const lastK = gym.length ? gym[gym.length - 1] : A.seedTo || null;
-    const lastT = typed.length ? typed[typed.length - 1] : null, DS = days();
+    /* тренування вдома — не зал із вагами: черга A/B і відлік паузи (−25 % після 7 діб) його не бачать */
+    const homeKs = new Set(homeDay() ? ss.filter((s) => s.ex && s.ex.length && isHome(typeOf(s.ex, cat))).map((s) => s.k) : []), iron = gym.filter((g) => !homeKs.has(g)), lastIron = iron.length ? iron[iron.length - 1] : A.seedTo || null;
+    const turn = typed.filter((x) => !isHome(x.type)), lastT = turn.length ? turn[turn.length - 1] : null, DS = rota();
     const doneToday = gym.includes(t0);
     /* ручний вибір A/B діє, доки після нього не було залу (обрав уже після сьогоднішнього — на наступний) */
     const N = ARM.next, g2 = N && N.from ? gym.filter((g) => g >= N.from) : [], manual = !!(N && N.type && (!g2.length || (N.after && g2.every((g) => g === N.from))));
-    let type = manual && DS.includes(N.type) ? N.type : lastT && DS.includes(lastT.type) ? DS[(DS.indexOf(lastT.type) + 1) % DS.length] : DS[0];
+    let type = manual && days().includes(N.type) ? N.type : lastT && DS.includes(lastT.type) ? DS[(DS.indexOf(lastT.type) + 1) % DS.length] : DS[0];
     const reasons = [], warn = [];
     if (manual) reasons.push("день обрано вручну");
     else if (lastT) reasons.push(`за чергою: минулого разу день ${lastT.type} (${human(lastT.k)})`);
@@ -116,26 +122,32 @@
     if (ng) k = ng.k;
     else { src = "plan"; for (let i = doneToday ? 1 : 0; i <= 9 && !k; i++) { const c = add(t0, i); if ((A.days || []).includes(wd(c)) && !(lastK && diff(lastK, c) < 2)) k = c; } }
     if (!k) k = add(t0, doneToday ? 1 : 0);
+    if (!manual && homeDay() && ((A.home || {}).on || []).includes(k)) { type = homeDay(); reasons[0] = "зал зачинено — день удома"; }
+    const home = isHome(type);
+    if (home && manual && !doneToday) { k = t0; src = "home"; }                       // удома графік залу не потрібен: обрав — можна сьогодні
     if (k === t0 && siren) {                                                         // ніч з тривогою: зал лишається в плані — легший; короткий сон — порада перенести
       const sm = Y.sleepMin ? Y.sleepMin(t0) : null; light = true; lightPct = sm != null && sm < 330 ? 0.15 : 0.1;     // 24.11, власник: доспав — лише −10 %
       warn.push(sm != null && sm < 330 ? `Ніч з тривогою і лише ${Math.floor(sm / 60)} год ${p2(sm % 60)} сну. Якщо розбитий — перенеси справу «зал» на завтра; підеш — легкий зал: ваги −15%, без рекордів.`
         : sm != null ? `Ніч з тривогою, але ти доспав (${Math.floor(sm / 60)} год ${p2(sm % 60)}) — легкий зал: ваги −10%, без рекордів.` : "Ніч з тривогою — легкий зал: ваги −10%, без рекордів.");
     }
+    if (home && warn.length) { warn.length = 0; warn.push("Ніч була важкою — досить двох кіл."); }
     /* плечі — 5 днів паузи: якщо день спліту з плечима випадає зарано — інший день без плечей */
     const lastB = [...typed].reverse().find((x) => restDay(x.type));
-    if (!manual && restDay(type) && lastB && diff(lastB.k, k) < 5) { const alt = DS.find((d) => !restDay(d)); if (alt && alt !== type) { reasons.push(`плечам пауза 5 днів після ${human(lastB.k)} — замість дня ${type} день ${alt}`); type = alt; } }
-    reasons.push(src === "task" ? `дата — з твоєї справи «${(ng && ng.t) || "зал"}»` : `справи з міткою «зал» нема — за графіком ${(A.days || []).map((d) => WDS[d]).join(" · ")}`);
+    if (!manual && !home && restDay(type) && lastB && diff(lastB.k, k) < 5) { const alt = DS.find((d) => !restDay(d)); if (alt && alt !== type) { reasons.push(`плечам пауза 5 днів після ${human(lastB.k)} — замість дня ${type} день ${alt}`); type = alt; } }
+    if (home) reasons.push("черга залу не зсувається");
+    else reasons.push(src === "task" ? `дата — з твоєї справи «${(ng && ng.t) || "зал"}»` : `справи з міткою «зал» нема — за графіком ${(A.days || []).map((d) => WDS[d]).join(" · ")}`);
     const loh = k === t0 && Y.lohOn && Y.lohOn();
-    if (loh) { light = true; lightPct = 0.15; warn.unshift("✋ Тривожний протокол: легкий зал — ваги −15%, по 2 підходи, без рекордів. Зовсім не можеш — перенеси справу «зал»."); }
+    if (loh && home) { light = true; warn.length = 0; warn.push("✋ Тривожний протокол: досить двох кіл."); }
+    else if (loh) { light = true; lightPct = 0.15; warn.unshift("✋ Тривожний протокол: легкий зал — ваги −15%, по 2 підходи, без рекордів. Зовсім не можеш — перенеси справу «зал»."); }
     if (k !== t0) light = false;
-    const pause = lastK ? diff(lastK, k) : 0, deload = pause >= 7;
+    const pause = lastIron ? diff(lastIron, k) : 0, deload = !home && pause >= 7;
     let rough = k === t0 && Y.roughNight && Y.roughNight(t0) && !light;
     /* «Сила є» (з 24.11.2026): після тривожної чи важкої ночі власник сам каже, що сили вистачає — звичайний план без зниження ваг,
        а справа «зал» того дня дає +50 % досвіду. Не для Тривожний протокол і не для паузи 7+ днів (там зниження — захист суглобів) */
     const soft = k === t0 && (light || rough) && !loh, strong = soft && !!(ARM.strong && ARM.strong[t0]);
     if (strong) { light = false; rough = false; warn.length = 0; reasons.push("«Сила є» — звичайні ваги після важкої ночі, +50 % досвіду за зал"); }
     if (deload) warn.push(`Пауза ${pause} ${API().daysWord ? API().daysWord(pause) : "днів"} — ваги −25%, далі кроками вгору.`);
-    if (rough) warn.push("Ніч була важкою — тільки закріплені ваги, без прогресії.");
+    if (rough) warn.push(home ? "Ніч була важкою — досить двох кіл." : "Ніч була важкою — тільки закріплені ваги, без прогресії.");
     /* вправи дня: базові — завжди, далі ізоляція за чергою (давно не було — першою); усього 6, прес — фінішер */
     const day = catalog().filter((e) => e.day === type), withS = day.map((e) => ({ e, s: stats(e) }));
     /* ізоляція — по групах по черзі: група з найменшою кількістю вправ у плані (руки — не більше однієї), у групі — що давно не робив */
@@ -150,11 +162,12 @@
       const nx = rest.find((x) => x.e.g === gs[0]); pick.push(nx); cnt[nx.e.g] = (cnt[nx.e.g] || 0) + 1; rest = rest.filter((x) => x !== nx);
     }
     const order = (A.ex || []).map((e) => e.id);
+    if (home) pick.splice(0, pick.length, ...withS);                                 // удома — усі вправи дня, за порядком списку
     pick.sort((a, b) => (a.e.core === b.e.core ? order.indexOf(a.e.id) - order.indexOf(b.e.id) : a.e.core ? -1 : 1));
-    const abs = catalog().find((e) => e.day === "*"); if (abs) pick.push({ e: abs, s: stats(abs) });
+    const abs = catalog().find((e) => e.day === "*"); if (abs && !home) pick.push({ e: abs, s: stats(abs) });
     let prog = null;
     const ex = pick.map(({ e, s }) => {
-      const L = s.last || { w: 0, reps: [10, 10, 10] }, n = loh ? 2 : Math.max(3, L.reps.length);
+      const L = s.last || { w: 0, reps: e.plan || [10, 10, 10] }, n = loh || (home && (light || rough)) ? 2 : Math.max(3, L.reps.length);
       let w = L.w, reps = Array.from({ length: n }, (_, i) => L.reps[i] || L.reps[L.reps.length - 1] || 10);
       if (deload && !e.body) { w = Math.max(0, snapW(e, e.inv ? w * 1.25 : w * 0.75)); reps = reps.map(() => 10); }
       else if (light && !e.body) w = Math.max(0, snapW(e, e.inv ? w * (1 + lightPct) : w * (1 - lightPct)));
@@ -173,15 +186,15 @@
     });
     if (ramp.length) reasons.push(`повертаємось до робочих ваг: ${ramp.map((x) => x.n.toLowerCase()).join(", ")} — +10 % за тренування, до твого найкращого`);
     if (!deload && !rough && !light) {
-      const wcand = ex.find((x) => !x.e.body && !x.prog && x.reps.length >= 3 && x.reps.every((r) => r >= 12));
+      const wcand = ex.find((x) => !x.e.body && !x.prog && (!home || (x.last && x.w)) && x.reps.length >= 3 && x.reps.every((r) => r >= 12));
       if (wcand) { wcand.w = Math.max(0, wcand.e.inv ? wcand.w - (wcand.e.step || 2.5) : upW(wcand.e, wcand.w)); wcand.reps = wcand.reps.map(() => 10); wcand.prog = "w"; prog = wcand; }
-      else { const rc = ex.find((x) => !x.e.body && !x.prog && x.reps.some((r) => r < 12)); if (rc) { rc.reps = rc.reps.map((r) => Math.min(12, r + 1)); rc.prog = "r"; prog = rc; } }
+      else { const rc = ex.find((x) => !x.e.body && !x.prog && (!home || x.last) && x.reps.some((r) => r < 12)); if (rc) { rc.reps = rc.reps.map((r) => Math.min(12, r + 1)); rc.prog = "r"; prog = rc; } }
     }
     const nc = Y.nextCardio ? Y.nextCardio(t0) : null;
-    return { k, type, label: dayLabel(type), cardio: nc, reasons, warn, ex, prog, deload, rough, light, lightPct, soft, strong, lastK, today: k === t0, doneToday };
+    return { k, type, home, note: home ? (A.home || {}).note || "" : "", label: dayLabel(type), cardio: nc, reasons, warn, ex, prog, deload, rough, light, lightPct, soft, strong, lastK, today: k === t0, doneToday };
   }
   /* план → таблиця для аркуша залу: підходи з цільовими повторами й вагою */
-  const planSets = (p) => p.ex.map((x) => ({ n: x.n, sets: x.reps.map((r) => ({ r, w: x.e.body ? null : x.w })) }));
+  const planSets = (p) => p.ex.map((x) => ({ n: x.n, sets: x.reps.map((r) => ({ r, w: x.e.body || (x.e.plan && !x.w) ? null : x.w })) }));
 
   /* місяць: зали й кардіо (до 21.10 — з логу, далі — корабель) */
   function monthCount(key) {
@@ -285,16 +298,17 @@
     if (!P) { box.innerHTML = `<p class="dy-note">Спортвідсік відчиняється…</p>`; return; }
     const when = P.today ? "сьогодні" : diff(today(), P.k) === 1 ? "завтра" : WDN[wd(P.k)];
     const head = P.warn.length && P.today ? P.warn[0]
-      : `${when.charAt(0).toUpperCase() + when.slice(1)} — зал. День ${P.type}: ${P.label}.${P.ex.some((x) => x.prog === "back") ? ` Повернення до робочих ваг: ${P.ex.filter((x) => x.prog === "back").length} ${exW(P.ex.filter((x) => x.prog === "back").length)} +10 %.` : ""}${P.prog ? ` Одна прогресія: ${P.prog.n.toLowerCase()} — ${P.prog.prog === "w" ? fmtN(P.prog.w) + unit(P.prog.e) : "на повтор більше"}.` : P.rough ? " Без прогресії — тримай закріплене." : ""}`;
+      : `${when.charAt(0).toUpperCase() + when.slice(1)} — ${P.home ? "вдома" : "зал"}. День ${P.type}: ${P.label}.${P.ex.some((x) => x.prog === "back") ? ` Повернення до робочих ваг: ${P.ex.filter((x) => x.prog === "back").length} ${exW(P.ex.filter((x) => x.prog === "back").length)} +10 %.` : ""}${P.prog ? ` Одна прогресія: ${P.prog.n.toLowerCase()} — ${P.prog.prog === "w" ? fmtN(P.prog.w) + unit(P.prog.e) : "на повтор більше"}.` : P.rough ? " Без прогресії — тримай закріплене." : ""}`;
     let h = `${exArt() ? `<img class="ar-scene" src="${exArt()}" alt="">` : ""}
       <div class="md md--voice ar-voice"><div class="md__fig"${K.art ? ` data-card="sobriety"` : ""}>${K.art ? `<img class="md__img" src="${esc(K.art)}" alt="">` : ""}</div><div class="md__txt"><div class="md__who">${esc(K.name || "лікар Кофі Менса")} · спортвідсік</div><p class="md__say">${esc(head)}</p></div></div>
-      <section class="ar-next"><div class="ar-next__h"><span class="gs-kicker">Наступний зал</span><b>${esc(when)}${P.today ? "" : `, ${human(P.k)}`}</b>
+      <section class="ar-next"><div class="ar-next__h"><span class="gs-kicker">${P.home ? "Тренування вдома" : "Наступний зал"}</span><b>${esc(when)}${P.today ? "" : `, ${human(P.k)}`}</b>
         <div class="ar-ab" role="group">${days().map((t) => `<button type="button" data-arab="${t}" class="${P.type === t ? "is-on" : ""}">День ${t}</button>`).join("")}</div></div>
         <p class="ar-split">${esc(P.label)}</p>
+        ${P.note ? `<p class="ar-note">${esc(P.note)}</p>` : ""}
         ${P.warn.map((w) => `<p class="ar-warn">${esc(w)}</p>`).join("")}
-        ${P.soft && !P.strong ? `<button type="button" class="btn btn--line gy-strong" data-arstrong="1">💪 Сила є — звичайні ваги · +50 % досвіду за зал</button>` : P.strong ? `<p class="ar-warn ar-warn--ok">💪 Сила є — звичайні ваги, +50 % досвіду за зал. <button type="button" class="gy-alt" data-arstrong="0">скасувати</button></p>` : ""}
+        ${P.soft && !P.strong ? `<button type="button" class="btn btn--line gy-strong" data-arstrong="1">💪 Сила є — ${P.home ? "усі три кола" : "звичайні ваги"} · +50 % досвіду за зал</button>` : P.strong ? `<p class="ar-warn ar-warn--ok">💪 Сила є — ${P.home ? "усі три кола" : "звичайні ваги"}, +50 % досвіду за зал. <button type="button" class="gy-alt" data-arstrong="0">скасувати</button></p>` : ""}
         <ul class="ar-plan">${P.ex.map((x) => `<li class="${x.prog ? "is-prog" : ""}" data-arex="${x.id}"><span class="ar-plan__n">${esc(x.n)}</span>
-          <span class="ar-plan__l">${x.last ? esc(setsTxt(x.last, x.e)) : "—"}</span><span class="ar-plan__t">${x.prog ? "↑ " : "→ "}${esc(setsTxt({ w: x.w, reps: x.reps }, x.e))}</span></li>`).join("")}</ul>
+          <span class="ar-plan__l">${x.last ? esc(setsTxt(x.last, x.e)) : esc(x.e.tip || "—")}</span><span class="ar-plan__t">${x.prog ? "↑ " : "→ "}${esc(setsTxt({ w: x.w, reps: x.reps }, x.e))}</span></li>`).join("")}</ul>
         <p class="ar-why">${P.reasons.map(esc).join(" · ")}</p>
         <div class="ar-alt"><button type="button" class="btn btn--line" data-ar="cardio">Кардіо</button><button type="button" class="btn btn--ghost" data-ar="custom">Довільне</button></div>
         ${P.cardio ? `<p class="ar-cardio">Кардіо — ${P.cardio.k === today() ? "сьогодні" : diff(today(), P.cardio.k) === 1 ? "завтра" : `${WDN[wd(P.cardio.k)]}, ${human(P.cardio.k)}`} <em>(${esc(P.cardio.t)})</em></p>` : ""}
@@ -361,7 +375,7 @@
     } else if (mode === "split") {
       const DS = days();
       h += `<div class="gs-kicker">Спортвідсік</div><div class="sheet__title dy-sht">Спліт</div>
-        <p class="dy-note">Дні йдуть по черзі: ${DS.join(" → ")} → ${DS[0]}… Назва — що тренуєш. Вправи до дня — тап на вправу в списку робочих ваг.</p>
+        <p class="dy-note">Дні йдуть по черзі: ${rota().join(" → ")} → ${rota()[0]}…${homeDay() ? ` День ${homeDay()} — вдома, поза чергою.` : ""} Назва — що тренуєш. Вправи до дня — тап на вправу в списку робочих ваг.</p>
         <ul class="ar-spe">${DS.map((d) => `<li><b>${esc(d)}</b><input class="dy-in" data-spl="${esc(d)}" value="${esc(dayLabel(d))}" placeholder="напр.: груди · спина"><em>${catalog().filter((e) => e.day === d).length} впр.</em>${DS.length > 1 ? `<button type="button" class="gy-x" data-spdel="${esc(d)}" aria-label="Прибрати день">×</button>` : ""}</li>`).join("")}</ul>
         ${DS.length < 6 ? `<button type="button" class="gl-new" data-ar="spadd"><svg><use href="#i-plus"/></svg>День ${nextDay(DS)}</button>` : ""}
         <button type="button" class="btn btn--gold" data-ar="spsave">Зберегти</button><button type="button" class="btn btn--ghost" data-ar="close">Закрити</button>`;
@@ -413,7 +427,7 @@
     const lb = e.target.closest("[data-lbbook]"); if (lb) { mode = "book"; sel = lb.dataset.lbbook; render(); return; }
     const lg = e.target.closest("[data-lbgame]"); if (lg) { mode = "game"; sel = lg.dataset.lbgame; render(); return; }
     const spd = e.target.closest("[data-spdel]");
-    if (spd) { readSplit(); const d = spd.dataset.spdel; ARM.split.order = ARM.split.order.filter((x) => x !== d); catalog().filter((x) => x.day === d).forEach((x) => { const o = ARM.ex[x.id] = ARM.ex[x.id] || {}; o.day = ""; o.mt = Date.now(); });
+    if (spd) { readSplit(); const d = spd.dataset.spdel; if (isHome(d)) ARM.split.off = (ARM.split.off || []).concat([d]); ARM.split.order = ARM.split.order.filter((x) => x !== d); catalog().filter((x) => x.day === d).forEach((x) => { const o = ARM.ex[x.id] = ARM.ex[x.id] || {}; o.day = ""; o.mt = Date.now(); });
       ARM.split.mt = Date.now(); saveA(); render(); return; }
     const b = e.target.closest("[data-ar]"); if (!b) return;
     const a = b.dataset.ar;
@@ -471,7 +485,7 @@
   /* для писаря: зведення Спортвідсіку й бібліотеки */
   function writer() {
     const P = plan(), t0 = today();
-    return { next: P ? { k: P.k, type: P.type, label: P.label, warn: P.warn, prog: P.prog ? { n: P.prog.n, kind: P.prog.prog, w: P.prog.w, reps: P.prog.reps } : null,
+    return { next: P ? { k: P.k, type: P.type, home: P.home || undefined, label: P.label, warn: P.warn, prog: P.prog ? { n: P.prog.n, kind: P.prog.prog, w: P.prog.w, reps: P.prog.reps } : null,
         ex: P.ex.map((x) => ({ n: x.n, last: x.last ? { w: x.last.w, reps: x.last.reps, d: x.last.seed ? "лог" : x.last.k } : null, target: { w: x.w, reps: x.reps } })) } : null,
       month: monthCount(t0.slice(0, 7)), goal: AR().goal, months: months().map((m) => [m.key, m.gym, m.cardio]),
       lifts: catalog().map((e) => { const s = stats(e); return { n: e.n, day: e.day, last: s.last ? [s.last.w, s.last.reps.join("/")] : null, best: s.best ? [s.best.w, s.best.reps.join("/")] : null }; }),
@@ -493,5 +507,5 @@
   const setStrong = (on) => { ARM.strong = ARM.strong || {}; if (on) ARM.strong[today()] = Date.now(); else delete ARM.strong[today()]; ARM.mt = Date.now(); saveA(); };
   const strongOn = (k) => !!(ARM.strong && ARM.strong[k]);
   window.ORDO_ARM = { renderArmory, glance: () => { const P = plan(), c = monthCount(today().slice(0, 7)), G = AR().goal || {};
-    return { gym: c.gym, gymN: G.gym || 8, cardio: c.cardio, cardioN: G.cardio || 4, type: P ? P.type : "", today: !!(P && P.today), when: P ? (P.today ? "сьогодні" : diff(today(), P.k) === 1 ? "завтра" : human(P.k)) : "" }; }, plan, planTable, setStrong, strongOn, achWhy, months, stats, catalog, counts, count, liftHit, gameDoneFor, libBooks, libGames, openLib: () => show("lib"), writer, reload };
+    return { gym: c.gym, gymN: G.gym || 8, cardio: c.cardio, cardioN: G.cardio || 4, type: P ? P.type : "", home: !!(P && P.home), today: !!(P && P.today), when: P ? (P.today ? "сьогодні" : diff(today(), P.k) === 1 ? "завтра" : human(P.k)) : "" }; }, plan, planTable, setStrong, strongOn, achWhy, months, stats, catalog, counts, count, liftHit, gameDoneFor, libBooks, libGames, openLib: () => show("lib"), writer, reload };
 })();

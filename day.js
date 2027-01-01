@@ -84,6 +84,7 @@
   /* стан екземпляра: open | done | fix | part | moved | cancel | miss */
   const stOf = (t, r, k) => R.stOf(S, t, r, k, today());
   const isWin = (st) => st === "done" || st === "fix";          // справу закрито (для екрана)
+  const inPlay = (st) => st !== "moved" && st !== "cancel";     // 1.01.2027: перенесене, скасоване й зараховане іншим днем не входить у «9/11» — інакше лічильник вічно недобирає одну, хоча доба вже ідеальна
   const isFull = (st) => st === "done";                         // виконано повністю: лише це йде в ланцюжки, чисті дні, медалі, цілі й квести; «з поправкою» дає тільки частку досвіду
 
   /* ===================================================== ДЖЕРЕЛА ДАНИХ ===== */
@@ -2163,7 +2164,7 @@
     if (wr && (wr.text || "").trim()) bits.push(wr.fin ? "записано" : "✎ запис триває");
     if (r && r.from) bits.push(`перенесено з ${human(r.from)}`);
     if (r && r.st === "moved" && r.to) bits.push(r.early ? `зроблено наперед ${human(r.to)}` : `перенесено на ${human(r.to)}${r.ext ? " · не від мене" : ""}`);
-    if (r && r.st === "done" && r.early) bits.push(`зроблено наперед ${human(r.early)}`);
+    if (r && r.st === "done" && typeof r.early === "string") bits.push(`зроблено наперед ${human(r.early)}`);
     if (r && r.note) bits.push(`<i>${esc(r.note)}</i>`);
     else if (t.notes && t.notes.length <= 40) bits.push(`<i>${esc(t.notes)}</i>`);
     return bits.join(" · ");
@@ -2573,7 +2574,7 @@
     const its = items(k);
     const open = its.filter(({ t, r }) => { const s = stOf(t, r, k); return s === "open" || s === "part" && k >= today(); });
     const shut = its.filter((x) => !open.includes(x));
-    const doneN = its.filter(({ t, r }) => isWin(stOf(t, r, k))).length;
+    const doneN = its.filter(({ t, r }) => isWin(stOf(t, r, k))).length, allN = its.filter(({ t, r }) => inPlay(stOf(t, r, k))).length;
     const live = Q.list.filter((q) => (q.st === "active" || (q.st === "done" && q.end === k)) && (q.from || q.offerOn || "9999") >= "2026-11-30");   // квести епохи Ордену — не показуємо
     const dayXP = Object.values(X.e).filter((e) => e.d === k).reduce((a, e) => a + e.xp, 0);
     const segR = ""; let h = "";                 // 21.11: рівень і звання — у Журналі, не на Дні
@@ -2647,7 +2648,7 @@
     const qSum = RQ.map((r) => [r, live.filter((q) => q.rar === r && q.st === "active").length]).filter(([, n]) => n).map(([r, n]) => `<span class="dy-qs1__r rar-${r}"><i></i><u>${RQN[r]}${n > 1 ? "і" : "ий"}</u> ${n}</span>`).join("");
     const qDoneN = live.filter((q) => q.st === "done").length, qFail = live.filter((q) => q.st === "fail").length;
     const segQ = (k === today() ? teaserHTML("day") : "") + (live.length ? `<section class="dy-sec dy-qsec${qOpen ? " is-open" : ""}"><button type="button" class="dy-qs1" data-dqtog><span class="gl-sec__kind">Місії</span>${qSum}${qDoneN ? `<span class="dy-qs1__r">✓ ${qDoneN}</span>` : ""}${qFail ? `<span class="dy-qs1__r">друге дихання ${qFail}</span>` : ""}<i>${qOpen ? "‹" : "›"}</i></button>${qOpen ? `<ul class="dy-qs">${live.map(questHTML).join("")}</ul>` : ""}</section>` : "");
-    h += `<section class="dy-sec dy-tasks"><div class="gl-sec__head"><span class="gl-sec__kind">${k === today() ? "Справи дня" : k < today() ? "Того дня" : "Заплановано"}</span><span class="gl-sec__meta">${its.length ? `${doneN}/${its.length}` : ""}</span></div>`;
+    h += `<section class="dy-sec dy-tasks"><div class="gl-sec__head"><span class="gl-sec__kind">${k === today() ? "Справи дня" : k < today() ? "Того дня" : "Заплановано"}</span><span class="gl-sec__meta">${allN ? `${doneN}/${allN}` : ""}</span></div>`;
     if (!its.length) h += `<p class="gl-empty">${k < today() ? "Того дня справ не було." : "Справ на цей день немає."}</p>`;
     h += `<ul class="dy-list">${open.map(({ t, r }) => rowHTML(t, r, k)).join("")}</ul>`;
     if (shut.length) h += `<ul class="dy-list dy-list--shut">${shut.map(({ t, r }) => rowHTML(t, r, k)).join("")}</ul>`;
@@ -2679,14 +2680,17 @@
     fx("yes"); buzz("medium"); after(before);
     if (isGym(t) && !(rec(t0, id) || {}).st) setTimeout(() => openSheet("gym", id, t0), 400);   // тренування — запис і «Готово» вже сьогодні
   }
+  /* 1.01.2027: справу цього дня вже зараховано іншим днем (ревю місяця — листом 31-го, зал — раніше за розклад). Другий дотик давав подвійний залік і ламав екран дня */
+  const paidOn = (id, k) => { const t = S.tasks[id], r = rec(k, id); return t && r && r.st === "moved" && r.to && isWin(stOf(t, rec(r.to, id), r.to)) ? r.to : null; };
   function mark(id, k) {
     const t = S.tasks[id]; if (!t) return;
     if (k > today()) { earlyDone(id, k); return; }
     if (isGym(t) && k <= today()) { openSheet("gym", id, k); return; }           // тренування закривається кнопкою «Готово» в записі
     if (srcOf(t) === "journal" && k <= today()) { openJournal(k); return; }       // доповідь закриває ціль сама
+    const pd = paidOn(id, k); if (pd) { buzz("light"); toast(`Уже зараховано <b>${human(pd)}</b> — удруге не треба`); return; }
     const before = totalXP(), r = rec(k, id), st = stOf(t, r, k);
     if (st === "done" || st === "fix") { setRec(k, id, { st: null, note: null }); buzz("light"); }
-    else { setRec(k, id, { st: "done" }); fx("yes"); buzz("medium"); if (isGym(t)) setTimeout(() => openSheet("gym", id, k), 500); }
+    else { setRec(k, id, Object.assign({ st: "done" }, r && r.early ? { early: null } : null)); fx("yes"); buzz("medium"); if (isGym(t)) setTimeout(() => openSheet("gym", id, k), 500); }
     after(before);
   }
   function plus(id, k, n) {
@@ -2791,7 +2795,9 @@
           h += `<label class="dy-ext"><input type="checkbox" id="dsExt2"${sr.ext ? " checked" : ""}><span>Перенос ${sk === k ? "" : `з ${human(sk)} `}— причина не від мене</span></label>`; } }
       if (isRead(t) && !fut) h += bookBlock(k);
       if (cnt) h += `<div class="dy-f dy-f--row dy-f--cur"><label>Зараз</label><input class="dy-in dy-in--n" id="dsC" inputmode="decimal" value="${(r && r.cur) || 0}"><span class="dy-unit">/ ${fmtN(t.target)} ${esc(t.unit || "")}</span></div>`;
-      if (!fut) {
+      const pd = !fut && paidOn(t.id, k);
+      if (pd) h += `<p class="dy-note">Уже зараховано ${human(pd)} — удруге відмічати не треба.</p>`;
+      else if (!fut) {
         h += `<div class="dy-acts">`;
         if (cnt) h += `<button type="button" class="btn btn--gold" data-ds="cur">Записати</button>`;
         else h += st === "done" || st === "fix" ? `<button type="button" class="btn btn--line" data-ds="undo">Зняти відмітку</button>` : `<button type="button" class="btn btn--gold" data-ds="done">Виконано</button>`;
@@ -3242,7 +3248,7 @@
       saveS(); buzz("medium"); closeSheet(); after(before); return;
     }
     if (a === "edit") { openSheet("edit", id, k); return; }
-    if (a === "done") { setRec(k, id, { st: "done" }); fx("yes"); buzz("medium"); closeSheet(); after(before); if (isGym(S.tasks[id])) setTimeout(() => openSheet("gym", id, k), 500); return; }
+    if (a === "done") { const r0 = rec(k, id); setRec(k, id, Object.assign({ st: "done" }, r0 && r0.early ? { early: null } : null)); fx("yes"); buzz("medium"); closeSheet(); after(before); if (isGym(S.tasks[id])) setTimeout(() => openSheet("gym", id, k), 500); return; }
     if (a === "undo") { setRec(k, id, { st: null, note: null }); buzz("light"); closeSheet(); after(before); return; }
     if (a === "fixq") { sh.mode = "fix"; renderSheet(); setTimeout(() => { const f = $("dsF"); if (f) f.focus(); }, 300); return; }
     if (a === "fix") { const n = ($("dsF") || {}).value || ""; setRec(k, id, { st: "fix", note: n.trim() || null }); fx("yes"); buzz("medium"); closeSheet(); after(before); if (isGym(S.tasks[id])) setTimeout(() => openSheet("gym", id, k), 500); return; }
@@ -3460,7 +3466,7 @@
   /* 23.12.2026: зведення «на один погляд» для ряду показників і меню вкладок (panel.js) — лише читання */
   function glance() {
     const k = today(), L = items(k), f = faith(), lv = levelOf(totalXP());
-    return { done: L.filter(({ t, r }) => isWin(stOf(t, r, k))).length, all: L.length, quests: Q.list.filter((q) => q.st === "active" && (q.from || q.offerOn || "9999") >= "2026-11-30").length,
+    return { done: L.filter(({ t, r }) => isWin(stOf(t, r, k))).length, all: L.filter(({ t, r }) => inPlay(stOf(t, r, k))).length, quests: Q.list.filter((q) => q.st === "active" && (q.from || q.offerOn || "9999") >= "2026-11-30").length,
       valor: valor(k), d30: f.d30, n30: f.n30, lv: lv.L, rank: lv.rank.name, lvp: Math.max(0, Math.min(1, (lv.xp - lv.from) / (lv.to - lv.from))) };
   }
   function gloryHTML() {

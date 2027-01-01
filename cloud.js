@@ -404,6 +404,7 @@
        живі зміни з іншого пристрою вмикались лише після першого оновлення ключа (до години) */
     try { await sb.realtime.setAuth(); } catch (e) {}
     subscribe();
+    try { window.dispatchEvent(new Event("ordo-cloud-on")); } catch (e) {}      // 1.01.2027: звʼязок є — арти, що чекали на базу (gold.js)
     return { active: true, changed };
   }
   async function signIn(email, password) {
@@ -477,10 +478,11 @@
     try { const { error } = await sb.from("push_subs").upsert(Object.assign({ user_id: user.id, dev, at: new Date().toISOString() }, row), { onConflict: "user_id,dev" }); return !error; } catch (e) { return false; }
   }
 
-  /* арти (з 20.11.2026): Storage, бакет art, <user_id>/<name>; читає лише власник. null — такої картинки ще нема */
+  /* арти (з 20.11.2026): Storage, бакет art, <user_id>/<name>; читає лише власник. null — такої картинки ще нема; undefined — не дійшли (мережа, вхід): спитати ще раз (1.01.2027) */
   async function artBlob(n) {
-    if (!active) return null;
-    try { const { data, error } = await sb.storage.from("art").download(`${user.id}/${n}`); return error || !data || !data.size ? null : data; } catch (e) { return null; }
+    if (!active) return undefined;
+    try { const { data, error } = await sb.storage.from("art").download(`${user.id}/${n}`); if (!error) return data && data.size ? data : null;
+      return error.status === 400 || error.status === 404 ? null : undefined; } catch (e) { return undefined; }
   }
 
   /* «Звірити з базою» (26.11.2026): пристрій стає точно таким, як база. Тягнемо все; кожен ключ даних збираємо з рядків бази;

@@ -493,7 +493,7 @@
   /* кнопка дії на місії (day.js gearHTML): обличчя предмета чи жетон, скільки лишилось; null — ні предмета, ні жетона */
   function act(kind) {
     const s = srcInfo(kind); if (!s.cap && !s.tk) return null;
-    const r = actFrom(kind) || owned().find((x) => chargeOf(x, kind)), tok = s.from === "token" || !r;
+    const r = actFrom(kind) || owned().find((x) => chargeOf(x, kind)), tok = s.from === "token" || !r; if (!tok) needFace(r);
     return { ok: !!s.from, face: tok ? tkIc(kind) : face(r, "ac-img"), n: tok ? "жетон" : r.n, rar: tok ? "common" : r.rar, left: tok ? s.tk : s.left, renew: s.renew };
   }
   const srcShort = (kind) => { const s = srcInfo(kind); return s.from === "relic" ? "обладнання" : s.from === "token" ? `жетон ×${s.tk}` : ""; };
@@ -573,7 +573,8 @@
   const WANT = new Set(); let wantT = null;
   const artKey = (key) => ART[key] || null;
   /* повторний запит — наверх черги: те, що екран показує зараз, вантажиться першим */
-  function want(keys) { let n = 0; keys.forEach((k) => { if (k && !ART[k]) { if (WANT.has(k)) WANT.delete(k); else n++; WANT.add(k); } }); if (n) { clearTimeout(wantT); const go = () => { if (artBusy) wantT = setTimeout(go, 800); else loadArts(); }; wantT = setTimeout(go, 500); } }
+  function want(keys) { let n = 0; keys.forEach((k) => { if (k && !ART[k]) { if (WANT.has(k)) WANT.delete(k); else n++; WANT.add(k); } }); if (n) askArts(500); }
+  function askArts(ms) { clearTimeout(wantT); const go = () => { if (artBusy) wantT = setTimeout(go, 800); else loadArts(); }; wantT = setTimeout(go, ms); }
   /* 30.11.2026: нова епоха — арти медалей, звань, хроніки, крамниці, сцен і обладнання в стилі «Сталої» (ключ «s2…»);
      медалі, отримані до 1.12 (Feats of Strength сезону Ордену), лишаються зі старим артом («ach0» → давній «ach») */
   const S2K = new Set(["ach", "rank", "chron", "shop", "scene", "relic"]);
@@ -587,20 +588,23 @@
   /* звідки арти: з бази (Storage, з 20.11.2026); без входу в базу — зашифровані файли приватного сховища на GitHub, як раніше */
   const CLA = () => window.ORDO_CLOUD && window.ORDO_CLOUD.active() && window.ORDO_CLOUD.artBlob ? window.ORDO_CLOUD : null;
   const artSrc = () => !!CLA();
-  async function fetchArt(n) { const C = CLA(); return C ? C.artBlob(n) : null; }
+  async function fetchArt(n) { const C = CLA(); return C ? C.artBlob(n) : undefined; }
   /* щойно намальоване (бібліотека): забути «не знайдено» й підтягнути знову */
   function artRetry(keys) { const miss = LS.get("ordo.k.artMiss", {}); keys.forEach((k) => { const i = k.indexOf(":"); delete miss[artName(k.slice(0, i), k.slice(i + 1))]; WANT.delete(k); }); LS.set("ordo.k.artMiss", miss); want(keys); }
   /* арт за запитом (ілюстрації моментів писаря): той самий кеш «ordo-art», що й для реліквій */
   async function artFor(kind, id) {
     const k = kind + ":" + id; if (ART[k]) return ART[k];
-    if (!artSrc()) return null;
     const n = artName(kind, id), req = new Request(`${location.origin}/__art/${n}`);
     let cache = null, blob = null; try { cache = await caches.open("ordo-art"); const r = await cache.match(req); if (r) blob = await r.blob(); } catch (e) {}
     if (!blob) { try { blob = await fetchArt(n); } catch (e) {} if (blob && cache) { try { await cache.put(req, new Response(blob, { headers: { "Content-Type": blob.type } })); } catch (e) {} } }
     return blob ? (ART[k] = URL.createObjectURL(blob)) : null;
   }
+  /* 1.01.2027: без звʼязку з базою — усе одно з кешу. Раніше старт (600 мс) випереджав вхід у базу, виходив ні з чим,
+     і обладнання в місіях стояло самоцвітами, доки не відкриєш Трюм. Мережеве — коли база озветься (ordo-cloud-on) */
+  let faceAt = 0;
+  const needFace = (r) => { if (!ART[r.id] && Date.now() - faceAt > 20e3) { faceAt = Date.now(); askArts(300); } };      // екран показує предмет без арту
   async function loadArts() {
-    if (artBusy || !artSrc()) return;
+    if (artBusy) return;
     const want = relics().filter((r) => !ART[r.id] && (G.own[r.id] || (shopSeen && showcase().includes(r)))).map((r) => r.id).map((id) => ["relic", id]).concat(SCENES.filter((x) => !ART["scene:" + x]).map((x) => ["scene", x]))
       .concat([...WANT].filter((k) => !ART[k]).map((k) => [k.slice(0, k.indexOf(":")), k.slice(k.indexOf(":") + 1)]));
     if (!want.length) return;
@@ -620,6 +624,7 @@
       items.forEach((it, i) => { if (hits[i]) { ART[it.id] = URL.createObjectURL(hits[i]); ch = true; } });
       if (ch) notify();
       /* 2) чого нема — зі сховища, по чотири паралельно, і в кеш; що екран попросить тим часом — на початок черги */
+      if (!artSrc()) return;
       const net = items.filter((it, i) => !hits[i] && !(miss[it.n] && Date.now() - miss[it.n] < 1800e3));
       const seen = new Set(items.map((it) => it.id)); let got = false, shown = Date.now();
       /* наступна — реліквія, далі те, що екран попросив найостанніше (порядок WANT живий: want() піднімає ключ наверх) */
@@ -629,11 +634,11 @@
         const order = [...WANT], rank = (it) => it.id.indexOf(":") < 0 ? 1e9 : order.indexOf(it.id);
         let bi = 0; net.forEach((it, j) => { if (rank(it) > rank(net[bi])) bi = j; }); return net.splice(bi, 1)[0];
       };
-      const worker = async () => { for (let it = next(); it; it = next()) { let blob = null;
+      const worker = async () => { for (let it = next(); it; it = next()) { let blob;
         if (it.late && cache) { try { const r = await cache.match(reqOf(it.n)); if (r) blob = await r.blob(); } catch (e) {} }
         if (!blob && !(it.late && miss[it.n] && Date.now() - miss[it.n] < 1800e3)) {
           try { blob = await fetchArt(it.n); } catch (e) {}
-          if (blob) { delete miss[it.n]; if (cache) { try { await cache.put(reqOf(it.n), new Response(blob, { headers: { "Content-Type": blob.type } })); } catch (e) {} } } else miss[it.n] = Date.now();
+          if (blob) { delete miss[it.n]; if (cache) { try { await cache.put(reqOf(it.n), new Response(blob, { headers: { "Content-Type": blob.type } })); } catch (e) {} } } else if (blob === null) miss[it.n] = Date.now();
         }
         if (blob) { ART[it.id] = URL.createObjectURL(blob); got = true; if (Date.now() - shown > 800) { shown = Date.now(); notify(); } }     // показуємо поступово, не чекаючи всієї черги
       } };
@@ -1056,6 +1061,7 @@
     if (r) { reveals.push(Object.assign(r, { why: "Дар офіцера" })); setTimeout(nextReveal, 800); }
   }
   setTimeout(loadArts, 600);                                   // з кешу — майже одразу
+  window.addEventListener("ordo-cloud-on", () => askArts(200));      // решта — щойно база озвалась
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}     // попросити браузер не викидати кеш артів
   /* кредити за конкретний запис книги досвіду (з бонусом реліквій і благословенням) — для розшифровки дня */
   const goldFor = (id) => { const x = ledger().find((y) => y.id === id); return x ? x.g + (G.bon["rb:" + id] || 0) + (G.bon["bl:" + id] || 0) : 0; };

@@ -68,6 +68,7 @@
     "ordo.bank": { seen: 1 },
     "ordo.pledge": { list: 1 },
     "ordo.crew": { log: 1, flags: 1 },
+    "ordo.scn": { seen: 1, trail: 1 },          // 1.01.2027: стан 3D-сцен (story.js ORDO_SCN)
     "ordo.log": "list", "ordo.logdel": "set", "ordo.roll": "list", "ordo.fin": { jar: 1, cash: 1, nw: 1, ops: 1 },   // cash, nw — 15.12.2026: ручні рахунки й знімок net worth; ops — 17.12.2026: ручні операції
     "ordo.calls": 1, "ordo.starts": 1, "ordo.best": 1, "ordo.ach": 1, "ordo.spent": 1
   };

@@ -155,6 +155,10 @@
     /* 9.12.2026: стосунки з екіпажем — обʼєднання журналу схвалень і прапорців (раніше перемагав цілий запис одного пристрою) */
     if (L["ordo.crew"] && R["ordo.crew"]) { const a = P(L, "ordo.crew", {}), b = P(R, "ordo.crew", {});
       out["ordo.crew"] = JSON.stringify(Object.assign({}, b, a, { log: Object.assign({}, b.log, a.log), flags: Object.assign({}, b.flags, a.flags) })); }
+    /* 1.01.2027: стан 3D-сцен: зіграна сцена зіграна всюди (найраніша дата), сліди й місце пілота — новіші */
+    if (L["ordo.scn"] && R["ordo.scn"]) { const a = P(L, "ordo.scn", {}), b = P(R, "ordo.scn", {}), seen = Object.assign({}, b.seen, a.seen), trail = Object.assign({}, b.trail, a.trail), t = (x) => (x && x.t) || 0;
+      Object.keys(b.seen || {}).forEach((k) => { if (b.seen[k] < seen[k]) seen[k] = b.seen[k]; }); Object.keys(b.trail || {}).forEach((k) => { if (t(b.trail[k]) > t(trail[k])) trail[k] = b.trail[k]; });
+      out["ordo.scn"] = JSON.stringify(Object.assign({}, b, a, { seen, trail }, t(b.at) > t(a.at) ? { at: b.at } : {})); }
     const gL = P(L, "ordo.goals", { y: {}, m: {} }), gR = P(R, "ordo.goals", { y: {}, m: {} }), g = { y: {}, m: {}, gone: Object.assign({}, gR.gone, gL.gone) };
     ["y", "m"].forEach((kind) => {
       const A = gL[kind] || {}, B = gR[kind] || {};
@@ -318,6 +322,7 @@
     return !reloadPending;
   }
   /* підтягнуті дані показуємо перезапуском — але не посеред дії */
+  const heavy = (ks) => (ks || []).some((k) => k !== "ordo.scn");          // стан 3D-сцен ніхто не тримає в памʼяті — заради нього не перезапускаємось
   let reloadPending = false, visAt = Date.now();
   /* 1.01.2027 (Андрій: «тисну корабель чи палуба — все мигає і не відкривається»): свіже з бази приїздило саме тоді, коли зачинялись двері шлюзу, і
      перезапуск скасовував перехід. Поки двері в русі, на палубі чи на сторінці, відкритій з неї, — чекаємо; довго був деінде (10 хв) — уже ні */
@@ -743,7 +748,7 @@
     wireVault(); status(); setTimeout(() => pushRefresh(), 4000); setTimeout(checkInbox, 1200); setTimeout(pushDot, 2500);
     setInterval(() => { if (!document.hidden) { syncNow("now"); pushRefresh(0, true); } }, 5 * 60e3);           // резервна копія (сама вирішує, чи вже час) + свіжий прогноз віх
     document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => pushRefresh(0, true), 3000); });
-    window.addEventListener("ordo-cloud", (e) => { const ks = (e.detail && e.detail.keys) || []; if (ks.length && window.__ordoStarted) reloadWhenCalm(); if ($("vaultModal") && $("vaultModal").classList.contains("open")) renderVault(); });
+    window.addEventListener("ordo-cloud", (e) => { const ks = (e.detail && e.detail.keys) || []; if (heavy(ks) && window.__ordoStarted) reloadWhenCalm(); if ($("vaultModal") && $("vaultModal").classList.contains("open")) renderVault(); });
     visAt = Date.now();
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) hidAt = Date.now(); else { visAt = Date.now(); awayMs = hidAt ? visAt - hidAt : 0; if (reloadPending) reloadWhenCalm(); }
@@ -805,7 +810,7 @@
       /* 25.11.2026: модулі (кредити, Спортвідсік, трюм, книжки) читають свій стан ще під час завантаження сторінки — до того, як база
          принесла свіже з іншого пристрою. Тож комп відкривав учорашню контейнер вдруге. Прийшло нове перед стартом — один чистий перезапуск
          (не частіше ніж раз на 30 с, щоб не зациклитись) */
-      const late = !!(cloudOn && CL.active() && r && r.changed && r.changed.length); let last = 0;
+      const late = !!(cloudOn && CL.active() && r && heavy(r.changed)); let last = 0;
       if (late) {
         try { last = +sessionStorage.getItem("ordo.bootReload") || 0; } catch (e) {}
         if (Math.abs(Date.now() - last) > 30e3) { try { sessionStorage.setItem("ordo.bootReload", String(Date.now())); } catch (e) {} location.reload(); return; }

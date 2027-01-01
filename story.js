@@ -126,8 +126,20 @@
     const pr = progress(q), j = Math.min(Math.floor(pr), st.length - 1), a = st[j], b = st[j + 1] || (St.periods[n + 1] || { stops: [] }).stops[0] || null;
     return { st: "fly", idx: n, lib: a.lib || "", t: a.t, next: b ? b.lib || "" : "", nt: b ? b.t : "", nd: b ? b.d : "", ad: st[j + 1] ? a.d : "", f: st[j + 1] ? pr - j : 0 };          // ad — від якого дня летимо: 3D рахує місце на маршруті до хвилини
   }
-  function mark() {                  // нічого в дані: ordo.k.* лишається на пристрої
-    if (!S0() || !DY().valor) return; const p = place(); document.body.dataset.place = p.st === "fly" ? "p" + p.idx : p.st;
+  /* СТАН 3D-СЦЕН (1.01.2027, Андрій: «стани сцен мають синкатись»): ordo.scn — спільний для телефона й ПК.
+     seen — разові сцени, які вже зіграли (launch — старт), trail — сліди назовні за місцем, at — де на палубі стоїть пілот.
+     ship.html у дані не пише (там нема бази): лишає позначку ordo.k.ship.flown, а сюди її переносить застосунок */
+  const scn = () => { const v = LS.get("ordo.scn", null) || {}; return Object.assign({}, v, { seen: Object.assign({}, v.seen), trail: Object.assign({}, v.trail) }); };
+  const scnPut = (f) => { const v = scn(), was = JSON.stringify(v); f(v); if (JSON.stringify(v) !== was) LS.set("ordo.scn", v); };
+  function scnTake() {
+    if (LS.get("ordo.k.ship.flown", 0) && !scn().seen.launch) scnPut((v) => { v.seen.launch = today(); });
+    const old = LS.get("ordo.k.walkTrail", null);          // сліди, що досі жили лише на цьому пристрої
+    if (old) { scnPut((v) => { Object.keys(old).forEach((k) => { if (old[k] && !(v.trail[k] && v.trail[k].t >= old[k].t)) v.trail[k] = old[k]; }); }); try { localStorage.removeItem("ordo.k.walkTrail"); } catch (e) {} }
+  }
+  window.ORDO_SCN = { get: scn, put: scnPut };
+  window.addEventListener("pageshow", (e) => { if (e.persisted) mark(); });          // назад із ship.html
+  function mark() {                  // ordo.k.* лишається на пристрої
+    scnTake(); if (!S0() || !DY().valor) return; const p = place(); document.body.dataset.place = p.st === "fly" ? "p" + p.idx : p.st;
     LS.set("ordo.k.ship", Object.assign(p, { power: Math.round(DY().valor(today()) || 0), day: today() }));
   }
   setInterval(() => { if (!document.hidden) mark(); }, 30e3); document.addEventListener("visibilitychange", () => { if (!document.hidden) mark(); }); [1500, 6000].forEach((ms) => setTimeout(mark, ms));

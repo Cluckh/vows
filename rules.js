@@ -147,13 +147,17 @@
     return c;
   }
   /* ПЕРЕНОСИ (з 23.11.2026): ручні переноси рахуються за тижнем дня, З ЯКОГО перенесли, у порядку, як їх робив; понад free — той день не може бути ідеальним.
-     Не рахуються: самоперенос разових (auto), «наперед» (early), «причина не від мене» (ext) */
-  const MOVE_FROM = "2026-11-23", MOVE_FREE = 2;
-  function moveIdx(S, free) {
+     Не рахуються: самоперенос разових (auto), «наперед» (early), «причина не від мене» (ext).
+     З тижня 28.12.2026 (Андрій 1.01.2027: «хочу більше гнучкості») — 5 на тиждень замість 2, і рахується лише відкладання справи, чий день уже настав:
+     перенос на раніше (to < k) і зсув майбутньої справи (pre — ставиться в мить переносу) вільні завжди. Давніші тижні — за старим правилом, щоб історія не змінилась */
+  const MOVE_FROM = "2026-11-23", MOVE_NEW = "2026-12-28", moveFree = (k) => (k >= MOVE_NEW ? 5 : 2);
+  const moveCounts = (k, r) => !!r && k >= MOVE_FROM && r.st === "moved" && !r.auto && !r.early && !r.ext && !(k >= MOVE_NEW && (r.pre || (r.to && r.to < k)));
+  /* extra — скільки безкоштовних додає обладнання */
+  function moveIdx(S, extra) {
     const wk = {}, m = { bad: {}, wk: {} };
     Object.keys(S.log).forEach((k) => { if (k < MOVE_FROM) return; const day = S.log[k];
-      Object.keys(day).forEach((id) => { const r = day[id]; if (r && r.st === "moved" && !r.auto && !r.early && !r.ext && S.tasks[id]) (wk[wkKey(k)] || (wk[wkKey(k)] = [])).push({ k, at: r.at || 0 }); }); });
-    Object.keys(wk).forEach((w) => { const l = wk[w].sort((a, b) => a.at - b.at || (a.k < b.k ? -1 : 1)); m.wk[w] = { n: l.length, free };
+      Object.keys(day).forEach((id) => { const r = day[id]; if (moveCounts(k, r) && S.tasks[id]) (wk[wkKey(k)] || (wk[wkKey(k)] = [])).push({ k, at: r.at || 0 }); }); });
+    Object.keys(wk).forEach((w) => { const free = moveFree(w) + (extra || 0), l = wk[w].sort((a, b) => a.at - b.at || (a.k < b.k ? -1 : 1)); m.wk[w] = { n: l.length, free };
       l.forEach((x, i) => { if (i >= free) m.bad[x.k] = (m.bad[x.k] || 0) + 1; }); });
     return m;
   }
@@ -302,6 +306,6 @@
   }
 
   root.ORDO_RULES = { p2, dt, add, diff, wd, dim, endOfMonth, wkKey, WD, MG, human, many, pl, ECON, RK, rarOf, effRar, XP_START_DAY, RANKS, need, levelOf,
-    VKEYS, ver, lohHalf, lohCut, occurs, repText, rec, items, stOf, carryPlan, chainBefore, MOVE_FROM, MOVE_FREE, moveIdx, srcOf, isGym, qAuto,
+    VKEYS, ver, lohHalf, lohCut, occurs, repText, rec, items, stOf, carryPlan, chainBefore, MOVE_FROM, moveFree, moveCounts, moveIdx, srcOf, isGym, qAuto,
     r2, streak, streakAt, winOf, windowsUsed, plusIn, limitOf, overWin, logOn, usedToday, sinceMark, spentOn, markPlan, MEAL_FROM, FOODS, foodMark, foodZone, mealCost, HOLD_FROM, HOLD_TASKS, HOLD_LATE, holdOf, CREW_FROM, CREW_MAX, VOW2CREW, crewLevel, crewSim, goalSrc };
 })(globalThis);

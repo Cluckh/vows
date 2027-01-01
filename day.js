@@ -972,15 +972,16 @@
     }
   }
   /* ПЕРЕНОСИ (з 23.11.2026, власник: «3 переноси зривають ідеальність»): ручні переноси справ рахуються за тижнем дня, З ЯКОГО перенесли,
-     у порядку, як їх робив. Перші MOVE_FREE на тиждень — без наслідків; третій і далі — день, з якого перенесено, не може бути ідеальним.
-     Не рахуються: самоперенос разових цілей (auto), «зроблено наперед» (early), скасування. Обладнання moveGuard — ще v безкоштовних на тиждень */
-  const { MOVE_FROM, MOVE_FREE } = R;
+     у порядку, як їх робив. Перші moveFree на тиждень (5; до 28.12.2026 — 2) — без наслідків; далі — день, з якого перенесено, не може бути ідеальним.
+     Не рахуються: самоперенос разових цілей (auto), «зроблено наперед» (early), скасування, перенос на раніше й зсув ще не сьогоднішньої справи (pre). Обладнання moveGuard — ще v безкоштовних на тиждень */
+  const { MOVE_FROM } = R;
   let moveMemo = null;
   function moveIdx() {
     if (moveMemo && moveMemo.v === logVer && Date.now() - moveMemo.at < 3000) return moveMemo.m;
-    const m = R.moveIdx(S, MOVE_FREE + GEAR("moveGuard"));
+    const m = R.moveIdx(S, GEAR("moveGuard"));
     moveMemo = { v: logVer, at: Date.now(), m }; return m;
   }
+  const extMatters = (k, r) => R.moveCounts(k, Object.assign({}, r, { ext: null }));      // без позначки «не від мене» цей перенос рахувався б
   const movesOver = (k) => moveIdx().bad[k] || 0;                    // скільки «зайвих» переносів зроблено з цього дня
   /* чистий день: щонайменше 3 справи, усі (крім перенесених і скасованих) виконані, і з дня не було «зайвого» переносу */
   function perfect(k) {
@@ -2782,7 +2783,7 @@
         ${t.link === "goals" ? `<button type="button" class="btn btn--line" data-ds="goals">Відкрити Цілі</button>` : ""}`;
       /* 2.12.2026: уже зроблений перенос — можна позначити «причина не від мене» (тоді не рахується в ліміт переносів) */
       { const sk = r && r.st === "moved" ? k : r && r.from ? r.from : null, sr = sk ? rec(sk, t.id) : null;
-        if (sr && sr.st === "moved" && !sr.auto && !sr.early && sk >= MOVE_FROM) { sh.extK = sk;
+        if (sr && extMatters(sk, sr)) { sh.extK = sk;
           h += `<label class="dy-ext"><input type="checkbox" id="dsExt2"${sr.ext ? " checked" : ""}><span>Перенос ${sk === k ? "" : `з ${human(sk)} `}— причина не від мене</span></label>`; } }
       if (isRead(t) && !fut) h += bookBlock(k);
       if (cnt) h += `<div class="dy-f dy-f--row dy-f--cur"><label>Зараз</label><input class="dy-in dy-in--n" id="dsC" inputmode="decimal" value="${(r && r.cur) || 0}"><span class="dy-unit">/ ${fmtN(t.target)} ${esc(t.unit || "")}</span></div>`;
@@ -3024,14 +3025,14 @@
     } else if (sh.mode === "move") {
       const k = sh.k, t1 = add(today(), 1), base = k < today() ? today() : k;
       const nextMon = add(base, 8 - wd(base));
-      const mw = k >= MOVE_FROM ? (moveIdx().wk[wkKey(k)] || { n: 0, free: MOVE_FREE + GEAR("moveGuard") }) : null;
-      const mNote = !mw ? "" : mw.n >= mw.free ? `<p class="dy-note dy-note--t">Це вже ${mw.n + 1}-й перенос цього тижня (без наслідків — ${mw.free}). Перенесеш — ${k === today() ? "сьогодні" : human(k)} не буде ідеальним днем.</p>`
-        : `<p class="dy-note">Переносів цього тижня: ${mw.n} з ${mw.free} без наслідків.</p>`;
-      const extN = Object.keys(S.log).filter((d) => d >= MOVE_FROM && wkKey(d) === wkKey(k)).reduce((n, d) => n + Object.values(S.log[d] || {}).filter((r) => r && r.ext).length, 0);
+      const ahead = k > today(), mw = k >= MOVE_FROM && !ahead ? (moveIdx().wk[wkKey(k)] || { n: 0, free: R.moveFree(wkKey(k)) + GEAR("moveGuard") }) : null;
+      const mNote = ahead ? `<p class="dy-note">Справа ще попереду: перенос вільний, у ліміт не йде.</p>` : !mw ? "" : mw.n >= mw.free ? `<p class="dy-note dy-note--t">Це вже ${mw.n + 1}-й перенос цього тижня (без наслідків — ${mw.free}). Перенесеш — ${k === today() ? "сьогодні" : human(k)} не буде ідеальним днем.</p>`
+        : `<p class="dy-note">Відкладено цього тижня: ${mw.n} з ${mw.free} без наслідків.</p>`;
+      const extN = Object.keys(S.log).filter((d) => d >= MOVE_FROM && wkKey(d) === wkKey(k)).reduce((n, d) => n + Object.values(S.log[d] || {}).filter((r) => r && r.ext && extMatters(d, r)).length, 0);
       h += `<div class="gs-kicker">Перенести</div><div class="sheet__title dy-sht">${esc(S.tasks[sh.id].t)}</div>${mNote}
-        <label class="dy-ext"><input type="checkbox" id="dsExt"><span>Причина не від мене — без наслідків${extN ? ` <em>(цього тижня вже ${extN})</em>` : ""}</span></label>
+        ${ahead ? "" : `<label class="dy-ext"><input type="checkbox" id="dsExt"><span>Причина не від мене — без наслідків${extN ? ` <em>(цього тижня вже ${extN})</em>` : ""}</span></label>`}
         <div class="dy-acts dy-acts--col">
-          ${k < today() ? `<button type="button" class="btn btn--line" data-dmv="${today()}">На сьогодні</button>` : ""}
+          ${k < today() || (ahead && !items(today()).some((x) => x.t.id === sh.id)) ? `<button type="button" class="btn btn--line" data-dmv="${today()}">На сьогодні</button>` : ""}
           <button type="button" class="btn btn--line" data-dmv="${k < t1 ? t1 : add(k, 1)}">На ${k < t1 ? "завтра" : "наступний день"}</button>
           <button type="button" class="btn btn--line" data-dmv="${nextMon}">На понеділок, ${human(nextMon)}</button></div>
         <div class="dy-f dy-f--row"><label>Інша дата</label><input class="dy-in" id="dsM" type="date" min="${today()}" value=""></div>
@@ -3126,7 +3127,7 @@
     const id = sh.id, k = sh.k, before = totalXP();
     if (k2 === k) return;
     const ext = !!($("dsExt") && $("dsExt").checked);          // 2.12.2026: причина не від власника (нараду перенесли) — перенос не рахується
-    setRec(k, id, Object.assign({ st: "moved", to: k2 }, ext ? { ext: 1 } : {}));
+    setRec(k, id, { st: "moved", to: k2, ext: ext ? 1 : null, pre: k > today() ? 1 : null });      // pre: справа ще не сьогоднішня — у ліміт не йде
     setRec(k2, id, { from: k, st: null });
     buzz("light"); closeSheet(); after(before);
   }

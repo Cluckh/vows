@@ -41,7 +41,7 @@ function state(V) {
   const on = (k, v) => LOG.some((e) => e.k === k && e.v === v.id && e.d === today);
   const mods = V.slice(0, 8).map((v) => ({ id: v.id, name: v.name, icon: v.icon, days: R.streak(LOG, v, ST[v.id] || v.start, today), lost: on("breach", v), ice: on("mark", v) }));
   /* Імпульс — як у day.js valorMap, без бонусів обладнання */
-  const S = Object.assign({ tasks: {}, log: {}, loh: {} }, LS("ordo.day", {})), bad = R.moveIdx(S, R.MOVE_FREE).bad, br = new Set(LOG.filter((e) => e.k === "breach").map((e) => e.d)); let power = 0;
+  const S = Object.assign({ tasks: {}, log: {}, loh: {} }, LS("ordo.day", {})), bad = R.moveIdx(S).bad, br = new Set(LOG.filter((e) => e.k === "breach").map((e) => e.d)); let power = 0;
   const perfect = (k) => { if (bad[k]) return false; const s = R.items(S, k).map(({ t, r }) => R.stOf(S, t, r, k, today)).filter((x) => x !== "moved" && x !== "cancel"); return s.length >= 3 && s.every((x) => x === "done"); };
   for (let k = "2026-11-21"; k < today; k = R.add(k, 1)) { if (br.has(k)) power = 0; else if (S.loh && S.loh[k]) continue; else power = perfect(k) ? Math.min(80, power + 1) : Math.max(0, power - 10); }
   const app = LS("ordo.k.ship", null); if (app && app.day === today && isFinite(app.power)) power = clamp(+app.power, 0, 90);          // із застосунку приходить точне число (з бонусами обладнання)
